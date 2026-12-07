@@ -348,6 +348,12 @@ export default function AuthView({ onLogin }: Props) {
               </div>
             )}
             <p>Access is based on your assigned role.</p>
+            <p className="login-help">
+              <span className="login-help-label">Platform or group admin?</span>
+              <a className="link login-help-link" href="/platform-admin">Platform console</a>
+              {" · "}
+              <a className="link login-help-link" href="/org">Group console</a>
+            </p>
             <p className="login-footer-brand">HospAI • Connected care, simplified</p>
             {/* Narrow screens hide the left panel, so the Kalpra Tech logo moves here. */}
             <img className="login-footer-kalpra" src={`${LOGO_BASE}kalpra_logo.png`} alt="Kalpra Tech" loading="lazy" />
