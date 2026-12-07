@@ -207,7 +207,7 @@ def consolidated_report(db: Session, hospitals: list[dict], start: date, end: da
         SELECT hospital_id, COUNT(*), COALESCE(SUM(total_amount), 0), COALESCE(SUM(paid_amount), 0),
                COALESCE(SUM(due_amount), 0), COALESCE(SUM(refunded_amount), 0)
         FROM invoices WHERE hospital_id = ANY(:ids) AND created_at::date BETWEEN :s AND :e
-          AND COALESCE(is_master_invoice, false) = false
+          AND COALESCE(is_master_invoice, 0) = 0
         GROUP BY hospital_id"""), params)}
     rows = []
     for h in hospitals:

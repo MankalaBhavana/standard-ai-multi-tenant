@@ -52,7 +52,11 @@ class LabRoutingDbTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         schema_setup.ensure_schema()
+        import security
+        with database.db_session() as _d:
+            _hospital = security.resolve_hospital_id(_d)
         cls.db = database.SessionLocal()
+        cls.db.info[database.HOSPITAL_KEY] = _hospital  # outside a request the hospital must be bound explicitly
         cls.tag = uuid.uuid4().hex[:8].upper()
         db = cls.db
         cls.patient_id = f"TLO-{cls.tag}"
@@ -247,7 +251,11 @@ class LabServiceOrderDbTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         schema_setup.ensure_schema()
+        import security
+        with database.db_session() as _d:
+            _hospital = security.resolve_hospital_id(_d)
         cls.db = database.SessionLocal()
+        cls.db.info[database.HOSPITAL_KEY] = _hospital  # outside a request the hospital must be bound explicitly
         cls.tag = uuid.uuid4().hex[:8].upper()
         db = cls.db
         cls.patient_id = f"TSO-{cls.tag}"

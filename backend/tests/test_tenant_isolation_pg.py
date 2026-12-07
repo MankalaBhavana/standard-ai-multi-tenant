@@ -36,11 +36,11 @@ class TenantIsolationPgTests(unittest.TestCase):
             cls.a, _ = security.create_hospital(db, f"iso-a-{cls.tag}", "Iso A")
             cls.b, _ = security.create_hospital(db, f"iso-b-{cls.tag}", "Iso B")
             cls.bypasses = bool(db.execute(text("SELECT rolsuper OR rolbypassrls FROM pg_roles WHERE rolname = current_user")).scalar())
-        tenant_isolation._apply_policy(database.engine, TABLE, True)
+        tenant_isolation._apply_policy(database.admin_engine, TABLE, True)
 
     @classmethod
     def tearDownClass(cls):
-        tenant_isolation._apply_policy(database.engine, TABLE, tenant_isolation.rls_mode() == "on")
+        tenant_isolation._apply_policy(database.admin_engine, TABLE, tenant_isolation.rls_mode() == "on")
         with database.db_session(bypass_rls=True) as db:
             db.execute(text(f"DELETE FROM {TABLE} WHERE key LIKE :k"), {"k": f"iso-{cls.tag}%"})
             db.execute(text("DELETE FROM hospitals WHERE id IN (:a, :b)"), {"a": cls.a, "b": cls.b})

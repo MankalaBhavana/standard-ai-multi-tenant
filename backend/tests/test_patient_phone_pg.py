@@ -165,7 +165,10 @@ class OtherPhoneFieldsTests(unittest.TestCase):
                                                  "phone": "50123", "phone_country_code": "+971"}, hospital_id=self.hospital_id)
         self.assertFalse(bad["success"])
         # Promote sends only role fields: everything else must survive.
-        auth_api.admin_promote_user(emp_id, db=self.db)
+        from starlette.requests import Request
+        request = Request({"type": "http", "headers": [], "client": ("127.0.0.1", 1)})
+        auth_api.admin_promote_user(emp_id, request, db=self.db, hospital_id=self.hospital_id,
+                                    user={"username": "test-super", "user_type": "super_admin"})
         emp = lq.get_employee(self.db, employee_id=emp_id)
         self.assertEqual((emp["user_type"], emp["full_name"], emp["email"], emp["phone"], emp["phone_country_code"], emp["department"], emp["status"]),
                          ("super_admin", "Asha Staff", f"{username}@example.com", "501234567", "+971", "Lab", "active"))

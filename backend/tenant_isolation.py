@@ -279,7 +279,8 @@ def apply(engine) -> dict:
                 except Exception as exc:
                     logger.error("[tenant] %s: policy failed: %s", table, exc)
                     summary["skipped"].append(f"{table} policy: {exc}")
-            with engine.connect() as conn:
+            from database import engine as runtime_engine  # the role the APP runs as, not the owner running this setup
+            with runtime_engine.connect() as conn:
                 if enforce and _role_bypasses_rls(conn):
                     logger.error("[tenant] TENANT_RLS=on but the database role is a superuser or has BYPASSRLS: row-level "
                                  "security is NOT effective. Connect the application as a non-superuser role.")
