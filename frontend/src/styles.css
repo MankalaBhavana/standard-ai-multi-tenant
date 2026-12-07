@@ -18294,3 +18294,30 @@ label,
   padding-right: 0 !important;
 }
 .hosp-snap button.hosp-rev-due-row { padding-left: 0; padding-right: 0; }
+
+/* ═══════════════════════════════════════════════════════
+   Navy buttons always carry white text.
+   Modal rules (".ui-modal .ui-button.secondary { color: dark !important }") out-rank the navy
+   "last button" rules, which produced dark text on a navy background (e.g. Download PDF).
+   These selectors are more specific than either, so the white text always wins.
+   ═══════════════════════════════════════════════════════ */
+.ui-modal .hosp-revenue-pop-actions button:last-child,
+.ui-modal .hosp-revenue-pop-actions .ui-button:last-child,
+.ui-modal .hosp-patient-detail-actions button:last-child,
+.ui-modal .hosp-patient-detail-actions .ui-button:last-child,
+.modal-card .hosp-revenue-pop-actions button:last-child,
+.modal-card .hosp-patient-detail-actions button:last-child {
+  background: #1B3B5A !important;
+  border-color: #1B3B5A !important;
+  color: #FFFFFF !important;
+}
+.ui-modal .hosp-revenue-pop-actions button:last-child:hover,
+.ui-modal .hosp-revenue-pop-actions .ui-button:last-child:hover,
+.ui-modal .hosp-patient-detail-actions button:last-child:hover,
+.ui-modal .hosp-patient-detail-actions .ui-button:last-child:hover {
+  background: #1E4E79 !important;
+  border-color: #1E4E79 !important;
+  color: #FFFFFF !important;
+}
+.ui-modal .hosp-revenue-pop-actions button:last-child *,
+.ui-modal .hosp-patient-detail-actions button:last-child * { color: inherit !important; }

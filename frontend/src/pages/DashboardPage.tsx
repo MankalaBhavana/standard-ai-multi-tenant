@@ -14,6 +14,7 @@ import { apiFetch, reportError } from "../lib/api";
 import { buildPrintDocumentHtml } from "../lib/printTemplates";
 import DateCalendarPicker, { toIsoDate, parseIsoDate } from "../components/DateCalendarPicker";
 import { KpiCard } from "../components/DashboardWidgets";
+import { brandSystemLabel } from "../lib/branding";
 import SnapshotIcon, { paymentIconFor } from "../components/SnapshotIcons";
 import type { SnapshotIconName } from "../components/SnapshotIcons";
 import RoleDashboard, { isExecutiveDashboardUser } from "./dashboard/RoleDashboard";
@@ -582,6 +583,16 @@ function ExecutiveDashboard({
       subtitle: `Hospital Performance & Revenue Summary for ${currentDateLabel}`,
       filename: "Executive_Dashboard",
       operator_name: user?.full_name || "HospAI",
+      // Same printed layout as the Analysis report: title block, Period, KPI boxes, numbered tables.
+      layout: "analysis",
+      period: currentDateLabel,
+      generated_by: brandSystemLabel(),
+      kpis: [
+        { label: dashboardDateIsToday ? "Today's Revenue" : "Revenue", value: formatCurrency(todayRevenue) },
+        { label: "Monthly Revenue", value: formatCurrency(monthlyRevenue) },
+        { label: "Bed Occupancy (now)", value: `${bedOccupied}/${bedCapacity} (${bedOccupancyRate}%)` },
+        { label: "Outstanding Amount", value: formatCurrency(dueRevenue) },
+      ],
       sections: [
         {
           title: "Dashboard Summary",
