@@ -4,7 +4,7 @@ import os
 from sqlalchemy import text
 import logging
 
-from database import engine
+from database import admin_engine as engine
 
 logger = logging.getLogger(__name__)
 

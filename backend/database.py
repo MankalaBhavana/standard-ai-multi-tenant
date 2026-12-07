@@ -51,6 +51,28 @@ engine = create_engine(
     pool_timeout=float(os.getenv("DB_POOL_TIMEOUT") or 10),
     pool_recycle=1800,
 )
+
+
+def _normalize_url(url: str) -> str:
+    if url.startswith("postgres://"):
+        return "postgresql+psycopg2://" + url[len("postgres://"):]
+    if url.startswith("postgresql://") and not url.startswith("postgresql+"):
+        return "postgresql+psycopg2://" + url[len("postgresql://"):]
+    return url
+
+
+# Schema setup (migrations, tenant isolation) needs a role that OWNS the tables. The app itself should run as
+# a plain role (DATABASE_URL), because Postgres never applies row-level security to a superuser or table
+# owner. Set MIGRATION_DATABASE_URL to the owner; when unset, one connection serves both (single-role setups).
+_MIGRATION_URL = (os.getenv("MIGRATION_DATABASE_URL") or "").strip()
+if _MIGRATION_URL:
+    admin_engine = create_engine(
+        _normalize_url(_MIGRATION_URL), pool_pre_ping=True, future=True,
+        connect_args={"options": f"-c timezone={APP_TIMEZONE}"}, pool_size=2, max_overflow=2, pool_recycle=1800,
+    )
+else:
+    admin_engine = engine
+
 SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False, future=True)
 
 IST_TIMEZONE = timezone(timedelta(hours=5, minutes=30))
