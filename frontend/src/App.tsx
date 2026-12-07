@@ -1030,7 +1030,12 @@ function App() {
     }
   };
 
-  const handleLogin = async (username: string, password: string) => {
+  const handleLogin = async (username: string, password: string, hospitalCodeInput?: string) => {
+    if (hospitalCodeInput) {
+      // The hospital this person signs in to; remembered so the next visit starts on the same hospital.
+      setHospitalCode(hospitalCodeInput);
+      setHospitalCodeState(hospitalCodeInput);
+    }
     // An e-mail always signs in to a multi-hospital account (hospital chosen after login, role taken from
     // the membership the server finds). A plain username is tried first as the usual hospital-scoped login
     // (hospital resolved server-side, see request_hospital_id()); if that fails it is tried as an account username.

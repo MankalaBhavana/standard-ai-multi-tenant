@@ -2,9 +2,10 @@ import { useState, useRef } from "react";
 import type { FormEvent, KeyboardEvent } from "react";
 import { Button, Input } from "./ui";
 import BrandLogo from "./BrandLogo";
+import { getHospitalCode } from "../lib/api";
 
 type Props = {
-  onLogin: (username: string, password: string) => Promise<void>;
+  onLogin: (username: string, password: string, hospitalCode?: string) => Promise<void>;
 };
 
 const LOGO_BASE = import.meta.env.BASE_URL || "./";
@@ -33,6 +34,7 @@ export default function AuthView({ onLogin }: Props) {
     const form = event.currentTarget;
     const username = ((form.elements.namedItem("username") as HTMLInputElement)?.value || "").trim();
     const password = (form.elements.namedItem("password") as HTMLInputElement)?.value || "";
+    const hospitalCode = ((form.elements.namedItem("hospital_code") as HTMLInputElement)?.value || "").trim().toLowerCase();
     if (!username) {
       setError("Please enter your username.");
       document.getElementById("login-username")?.focus();
@@ -46,7 +48,7 @@ export default function AuthView({ onLogin }: Props) {
     setSubmitting(true);
     setError(null);
     try {
-      await onLogin(username, password);
+      await onLogin(username, password, hospitalCode || undefined);
     } catch {
       // Generic on purpose -- never reveal which field was wrong.
       setError("Invalid credentials");
@@ -268,6 +270,18 @@ export default function AuthView({ onLogin }: Props) {
                     }
                   }
                 }}
+              />
+            </label>
+            <label className="ui-label" htmlFor="login-hospital">
+              Hospital code
+              <Input
+                id="login-hospital"
+                name="hospital_code"
+                placeholder="hospital code"
+                defaultValue={getHospitalCode()}
+                autoComplete="off"
+                autoCapitalize="none"
+                spellCheck={false}
               />
             </label>
             <label className="ui-label" htmlFor="login-password">
