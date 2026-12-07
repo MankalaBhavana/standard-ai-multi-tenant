@@ -18171,3 +18171,126 @@ label,
   border-color: #1B3B5A !important;
   box-shadow: 0 8px 20px rgba(15, 29, 46, 0.08) !important;
 }
+
+/* ═══════════════════════════════════════════════════════
+   Dashboard: Revenue Snapshot + Payment Summary cards
+   (scoped to .hosp-snap so Billing / Analysis snapshots are unchanged)
+   ═══════════════════════════════════════════════════════ */
+.hosp-row-snap { align-items: stretch; gap: 1.1rem; }
+.hosp-snap.hosp-section-card {
+  border-radius: 16px !important;
+  border: 1px solid #dfe5ec !important;
+  box-shadow: 0 1px 2px rgba(15, 29, 46, 0.04) !important;
+  display: flex;
+  flex-direction: column;
+}
+.hosp-snap.hosp-section-card:hover { box-shadow: 0 1px 2px rgba(15, 29, 46, 0.04) !important; }
+.hosp-snap > .ui-card-header {
+  padding: 1.25rem 1rem 1.05rem !important;
+  border-bottom: 1px solid #e3e8ee;
+}
+.hosp-snap .ui-card-title {
+  font-family: var(--font-heading);
+  font-size: 1.12rem;
+  font-weight: 700;
+  color: #111c2c;
+  letter-spacing: -0.005em;
+}
+.hosp-snap .hosp-view-all {
+  color: #1b2635;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+.hosp-snap > .ui-card-content {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  padding: 0.3rem 1.5rem 1.1rem !important;
+}
+
+/* rows: outline icon + label + value, hairline between rows */
+.hosp-snap .hosp-rev-list,
+.hosp-snap .hosp-pay-list { gap: 0; margin-bottom: 0; }
+.hosp-snap .hosp-rev-row,
+.hosp-snap .hosp-pay-row {
+  padding: 0.55rem 0;
+  gap: 0.85rem;
+  border-bottom: 1px solid #e6ebf1;
+  border-radius: 0;
+  font-size: 0.86rem;
+}
+.hosp-snap .hosp-rev-row:last-child,
+.hosp-snap .hosp-pay-row:last-child { border-bottom: none; }
+.hosp-snap .hosp-rev-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  color: #26364a;
+}
+.hosp-snap .hosp-rev-icon--clock { color: #b4691f; }
+.hosp-snap .hosp-rev-label,
+.hosp-snap .hosp-pay-label { color: #1b2635; font-weight: 500; }
+.hosp-snap .hosp-rev-value,
+.hosp-snap .hosp-pay-value { color: #0f1b2b; font-weight: 800; font-size: 0.9rem; }
+
+/* payment rows: icon in a soft rounded tile, taller rows */
+.hosp-snap .hosp-pay-row { padding: 0.72rem 0; gap: 1rem; }
+.hosp-snap .hosp-pay-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: #eef2f7;
+  color: #26364a;
+  flex-shrink: 0;
+}
+.hosp-snap .hosp-pay-value { min-width: 0; }
+
+/* totals */
+.hosp-snap .hosp-rev-total-row,
+.hosp-snap .hosp-pay-total-row {
+  border-top: 1px solid #e3e8ee;
+  margin-top: 0.7rem;
+  padding-top: 1rem;
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: #111c2c;
+}
+.hosp-snap .hosp-rev-total-row span:last-child,
+.hosp-snap .hosp-pay-total-row span:last-child {
+  font-size: 1.2rem;
+  font-weight: 800;
+  color: #0f1b2b !important;
+  min-width: 0;
+}
+.hosp-snap--payments .hosp-pay-total-row { margin-top: auto; }
+.hosp-snap .hosp-rev-due-row {
+  padding-top: 0.55rem;
+  font-size: 0.86rem;
+  font-weight: 500;
+  color: #28384c;
+}
+.hosp-snap .hosp-pay-pill {
+  background: #fde4e4;
+  color: #b4231f;
+  font-size: 0.66rem;
+  font-weight: 800;
+  padding: 3px 9px;
+  letter-spacing: 0.01em;
+}
+.hosp-snap .hosp-rev-due-row span[style] { font-size: 0.95rem; }
+@media (max-width: 900px) {
+  .hosp-snap > .ui-card-header,
+  .hosp-snap > .ui-card-content { padding-left: 0.9rem !important; padding-right: 0.9rem !important; }
+}
+/* the totals are buttons with inline border/background resets; keep their divider and align them with the rows */
+.hosp-snap .hosp-rev-total-row,
+.hosp-snap .hosp-pay-total-row {
+  border-top: 1px solid #e3e8ee !important;
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+}
+.hosp-snap button.hosp-rev-due-row { padding-left: 0; padding-right: 0; }

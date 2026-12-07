@@ -14,6 +14,8 @@ import { apiFetch, reportError } from "../lib/api";
 import { buildPrintDocumentHtml } from "../lib/printTemplates";
 import DateCalendarPicker, { toIsoDate, parseIsoDate } from "../components/DateCalendarPicker";
 import { KpiCard } from "../components/DashboardWidgets";
+import SnapshotIcon, { paymentIconFor } from "../components/SnapshotIcons";
+import type { SnapshotIconName } from "../components/SnapshotIcons";
 import RoleDashboard, { isExecutiveDashboardUser } from "./dashboard/RoleDashboard";
 
 type RevenueBreakdown = {
@@ -566,12 +568,12 @@ function ExecutiveDashboard({
   ];
 
   const revenueSnapshotData = [
-    { label: dashboardDateIsToday ? "Today Revenue" : "Revenue", icon: "🏥", value: todayRevenue },
-    { label: "Pharmacy Sales", icon: "💊", value: pharmacyIncome },
-    { label: "Lab & Diagnostic Billing", icon: "🧪", value: diagIncome },
-    { label: "Monthly Revenue", icon: "📅", value: monthlyRevenue },
-    { label: "Pending Payments", icon: "⚠️", value: dueRevenue },
-    { label: "Doctor Payout Ready", icon: "👨‍⚕️", value: doctorPayoutReady },
+    { label: dashboardDateIsToday ? "Today Revenue" : "Revenue", icon: "🏥", glyph: "receipt" as SnapshotIconName, value: todayRevenue },
+    { label: "Pharmacy Sales", icon: "💊", glyph: "pill" as SnapshotIconName, value: pharmacyIncome },
+    { label: "Lab & Diagnostic Billing", icon: "🧪", glyph: "flask" as SnapshotIconName, value: diagIncome },
+    { label: "Monthly Revenue", icon: "📅", glyph: "calendar" as SnapshotIconName, value: monthlyRevenue },
+    { label: "Pending Payments", icon: "⚠️", glyph: "clock" as SnapshotIconName, value: dueRevenue },
+    { label: "Doctor Payout Ready", icon: "👨‍⚕️", glyph: "stethoscope" as SnapshotIconName, value: doctorPayoutReady },
   ];
 
   const handleGeneratePdf = async () => {
@@ -1026,9 +1028,9 @@ function ExecutiveDashboard({
       </Card>
 
       {/* Row 3: Revenue Snapshot | Payment Summary */}
-      <div className="hosp-row-4col">
+      <div className="hosp-row-4col hosp-row-snap">
         {/* Revenue Snapshot */}
-        <Card className="panel hosp-section-card">
+        <Card className="panel hosp-section-card hosp-snap">
           <CardHeader style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
             <CardTitle>Revenue Snapshot (Today)</CardTitle>
             <button className="hosp-view-all" onClick={() => setRevenuePopup("today")}>View All</button>
@@ -1057,7 +1059,7 @@ function ExecutiveDashboard({
                   }}
                   title={`Click to view ${row.label} details`}
                 >
-                  <span className="hosp-rev-icon">{row.icon}</span>
+                  <span className={`hosp-rev-icon hosp-rev-icon--${row.glyph}`}><SnapshotIcon name={row.glyph} /></span>
                   <span className="hosp-rev-label">{row.label}</span>
                   <span className="hosp-rev-value">{formatCurrency(row.value)}</span>
                 </button>
@@ -1090,7 +1092,7 @@ function ExecutiveDashboard({
         </Card>
 
         {/* Payment Summary */}
-        <Card className="panel hosp-section-card">
+        <Card className="panel hosp-section-card hosp-snap hosp-snap--payments">
           <CardHeader style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
             <CardTitle>Payment Summary (Today)</CardTitle>
             <button className="hosp-view-all" onClick={() => openPaymentModeModal("All")}>View Details</button>
@@ -1105,7 +1107,7 @@ function ExecutiveDashboard({
                   onClick={() => openPaymentModeModal(row.label)}
                   title={`Click to view ${row.label} collection details`}
                 >
-                  <span className="hosp-pay-icon">💳</span>
+                  <span className="hosp-pay-icon"><SnapshotIcon name={paymentIconFor(row.label)} size={18} /></span>
                   <span className="hosp-pay-label">{row.label}</span>
                   <span className="hosp-pay-value">{formatCurrency(row.count)}</span>
                 </button>
