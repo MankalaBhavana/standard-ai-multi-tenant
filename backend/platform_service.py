@@ -188,7 +188,20 @@ def delete_session(db: Session, token: Optional[str]) -> None:
 def drop_admin_sessions(db: Session, admin_id: int, keep_token: Optional[str] = None) -> None:
     keep = _hash_token(keep_token) if keep_token else ""
     db.execute(text("DELETE FROM platform_sessions WHERE platform_admin_id = :i AND token_hash <> :k"), {"i": admin_id, "k": keep})
+    drop_support_sessions(db, admin_id)
     db.commit()
+
+
+def drop_support_sessions(db: Session, admin_id: int) -> None:
+    """End every hospital session this platform admin opened (support sessions)."""
+    db.execute(text("DELETE FROM sessions WHERE platform_admin_id = :i"), {"i": admin_id})
+
+
+def support_target_user(db: Session, hospital_id: int):
+    """The hospital's active Super Admin whose permissions a support session borrows, or None."""
+    from models import Users
+    return (db.query(Users).filter(Users.hospital_id == hospital_id, Users.user_type == "super_admin", Users.status != "inactive")
+            .order_by(Users.id).first())
 
 
 def other_active_root_exists(db: Session, excluding_id: int) -> bool:

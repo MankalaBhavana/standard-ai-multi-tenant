@@ -31,6 +31,10 @@ export default function PlatformAdminPage() {
   const [audit, setAudit] = useState<AuditEntry[]>([]);
   const [orgs, setOrgs] = useState<Org[]>([]);
   const [isolation, setIsolation] = useState<Isolation | null>(null);
+  const [openTarget, setOpenTarget] = useState<HospitalRow | null>(null);
+  const [openReason, setOpenReason] = useState("");
+  const [openError, setOpenError] = useState<string | null>(null);
+  const [opening, setOpening] = useState(false);
 
   const fail = useCallback((error: unknown, fallback: string) => {
     if (error instanceof PlatformApiError && error.status === 401) {
@@ -149,6 +153,24 @@ export default function PlatformAdminPage() {
     }
   };
 
+  const MIN_REASON = 10;
+  const openHospital = (h: HospitalRow) => { setOpenTarget(h); setOpenReason(""); setOpenError(null); };
+  const confirmOpenHospital = async () => {
+    if (!openTarget || opening) return;
+    const reason = openReason.trim();
+    if (reason.length < MIN_REASON) { setOpenError(`Please write at least ${MIN_REASON} characters (${reason.length} so far).`); return; }
+    setOpening(true);
+    setOpenError(null);
+    try {
+      await platformFetch(`/api/platform/hospitals/${openTarget.code}/support-session`, { method: "POST", body: { reason } });
+      window.location.assign("/dashboard");
+    } catch (error) {
+      if (error instanceof PlatformApiError && error.status === 401) { setOpenTarget(null); fail(error, "Session ended."); }
+      else setOpenError(error instanceof Error ? error.message : "Could not open the hospital.");
+      setOpening(false);
+    }
+  };
+
   const rename = (h: HospitalRow) => {
     const name = window.prompt("New hospital name:", h.name);
     if (!name || name.trim() === h.name) return;
@@ -199,6 +221,29 @@ export default function PlatformAdminPage() {
           <Button type="button" variant="ghost" onClick={() => void logout()}>Sign out</Button>
         </div>
 
+        {openTarget && (
+          <div role="dialog" aria-modal="true" aria-label={`Open ${openTarget.name}`}
+            style={{ position: "fixed", inset: 0, background: "rgba(15,23,42,.55)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 10000, padding: "1rem" }}>
+            <form onSubmit={(e) => { e.preventDefault(); void confirmOpenHospital(); }}
+              style={{ background: "#fff", color: "#0f172a", borderRadius: 12, padding: "1.25rem", width: "100%", maxWidth: 480, boxShadow: "0 10px 30px rgba(0,0,0,.3)" }}>
+              <h3 style={{ marginTop: 0 }}>Open {openTarget.name}</h3>
+              <p className="muted">You will manage all of this hospital's modules and records as its Super Admin. Every action is logged under your name, and the session lasts 30 minutes.</p>
+              <label style={{ display: "block", fontWeight: 600 }}>
+                Reason for access
+                <textarea autoFocus value={openReason} onChange={(e) => { setOpenReason(e.target.value); setOpenError(null); }} rows={3}
+                  placeholder="e.g. Investigating billing ticket 42"
+                  style={{ width: "100%", marginTop: 6, padding: 8, borderRadius: 8, border: "1px solid #cbd5e1", font: "inherit" }} />
+              </label>
+              <div className="muted" style={{ textAlign: "right", fontSize: "0.8rem" }}>{openReason.trim().length}/{MIN_REASON} minimum</div>
+              {openError && <div className="login-error" role="alert" style={{ margin: "0.5rem 0" }}>{openError}</div>}
+              <div style={{ display: "flex", gap: "0.5rem", justifyContent: "flex-end", marginTop: "0.75rem" }}>
+                <Button type="button" variant="ghost" onClick={() => setOpenTarget(null)} disabled={opening}>Cancel</Button>
+                <Button type="submit" variant="primary" disabled={opening || openReason.trim().length < MIN_REASON}>{opening ? "Opening..." : "Open hospital"}</Button>
+              </div>
+            </form>
+          </div>
+        )}
+
         <div role="tablist" style={{ display: "flex", gap: "0.5rem", margin: "1rem 0", flexWrap: "wrap" }}>
           {([["hospitals", "Hospitals"], ["organizations", "Organizations"], ["isolation", "Data isolation"], ...(admin.is_root ? [["admins", "Platform admins"]] : []), ["audit", "Audit log"], ["account", "My account"]] as [Tab, string][]).map(([id, label]) => (
             <Button key={id} type="button" role="tab" aria-selected={tab === id} variant={tab === id ? "primary" : "ghost"} onClick={() => { setMessage(null); setTab(id); }}>{label}</Button>
@@ -220,6 +265,9 @@ export default function PlatformAdminPage() {
                       <td>{h.super_admin_count}{h.super_admin_count === 0 ? " ⚠" : ""}</td>
                       <td>{when(h.last_activity)}</td>
                       <td style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap" }}>
+                        {admin.is_root && h.status === "active" && h.super_admin_count > 0 && (
+                          <Button type="button" variant="primary" onClick={() => openHospital(h)}>Open hospital</Button>
+                        )}
                         <Button type="button" variant="ghost" onClick={() => rename(h)}>Rename</Button>
                         {h.super_admin_count === 0 && <Button type="button" variant="ghost" onClick={() => onboardAdmin(h)}>Add Super Admin</Button>}
                         <Button type="button" variant="ghost" onClick={() => resetAdminPassword(h)}>Reset admin password</Button>

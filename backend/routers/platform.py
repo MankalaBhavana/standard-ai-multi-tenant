@@ -63,7 +63,12 @@ def platform_login(request: Request, response: Response, payload: dict = Body(..
 
 @router.post("/auth/logout")
 def platform_logout(request: Request, response: Response, db: Session = Depends(get_db)):
-    ps.delete_session(db, request.cookies.get(ps.PLATFORM_COOKIE_NAME))
+    token = request.cookies.get(ps.PLATFORM_COOKIE_NAME)
+    current = ps.get_session_admin(db, token, extend=False)
+    if current:  # signing out of the console also closes any hospital the admin opened
+        ps.drop_support_sessions(db, current["id"])
+        db.commit()
+    ps.delete_session(db, token)
     response.delete_cookie(ps.PLATFORM_COOKIE_NAME, path="/")
     return {"success": True}
 
@@ -163,6 +168,33 @@ def platform_hospital_update(hospital_code: str, request: Request, payload: dict
     db.commit()
     ps.audit(admin, "hospital.update", hospital_code=hospital.code, ip=client_ip(request), details={"name_from": before, "name_to": name})
     return {"hospital": row_to_dict(hospital)}
+
+
+@router.post("/hospitals/{hospital_code}/support-session")
+def platform_open_hospital(hospital_code: str, request: Request, response: Response, payload: dict = Body(...),
+                           db: Session = Depends(get_db), admin: dict = Depends(require_platform_root)):
+    """Open a hospital to view and manage ALL of its modules and records as its Super Admin.
+
+    Root platform admins only. A written reason is required and is stored in the audit trail; the
+    session is short-lived, every request in it is logged under the platform admin's name, and it
+    cannot reach account-level settings (see the checks in routers/auth.py)."""
+    hospital = _hospital_or_404(db, hospital_code)
+    reason = (payload.get("reason") or "").strip()
+    if len(reason) < 10:
+        raise HTTPException(status_code=400, detail="Give a reason of at least 10 characters (it is kept in the audit log).")
+    if hospital.status != "active":
+        raise HTTPException(status_code=409, detail="This hospital is disabled. Enable it first.")
+    target = ps.support_target_user(db, hospital.id)
+    if not target:
+        raise HTTPException(status_code=409, detail="This hospital has no active Super Admin yet. Add one first.")
+    token, expires_at = security.create_support_session(
+        db, target.id, hospital.id, admin["id"], client_ip(request), request.headers.get("User-Agent"))
+    from routers.auth import _session_cookie_kwargs
+    response.headers["Cache-Control"] = "no-store"
+    response.set_cookie(security.SESSION_COOKIE_NAME, token, **_session_cookie_kwargs(request))
+    ps.audit(admin, "support.open", hospital_code=hospital.code, ip=client_ip(request),
+             details={"reason": reason, "expires_at": expires_at.isoformat()})
+    return {"success": True, "hospital_code": hospital.code, "expires_at": expires_at.isoformat(), "redirect": "/dashboard"}
 
 
 @router.post("/hospitals/{hospital_code}/disable")

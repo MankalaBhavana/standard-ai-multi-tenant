@@ -125,6 +125,8 @@ def select_hospital(request: Request, response: Response, payload: dict = Body(.
 
 @router.get("/auth/memberships")
 def auth_memberships(request: Request, user: dict = Depends(get_current_user), db: Session = Depends(get_db)):
+    if user.get("support_session"):  # a platform support session never exposes the borrowed account
+        return {"memberships": [], "current_hospital_id": user.get("hospital_id")}
     current = accounts.session_membership(db, _request_session_token(request))
     if not current or not current.account_id:
         return {"memberships": [], "current_hospital_id": user.get("hospital_id")}
@@ -137,6 +139,8 @@ def switch_hospital(request: Request, response: Response, payload: dict = Body(.
     """Move the logged-in account to another hospital it belongs to. Works only from a session whose
     login is linked to an account, only to hospitals where that account has an active membership."""
     token = _request_session_token(request)
+    if user.get("support_session"):
+        raise HTTPException(status_code=403, detail="Not available in a platform support session.")
     current = accounts.session_membership(db, token)
     if not current or not current.account_id:
         raise HTTPException(status_code=403, detail="This login is not linked to a multi-hospital account.")
@@ -156,6 +160,8 @@ def switch_hospital(request: Request, response: Response, payload: dict = Body(.
 @router.post("/auth/account/username")
 def account_set_username(request: Request, payload: dict = Body(...), user: dict = Depends(get_current_user), db: Session = Depends(get_db)):
     """Choose the username this account can sign in with (works across all its hospitals)."""
+    if user.get("support_session"):
+        raise HTTPException(status_code=403, detail="Not available in a platform support session.")
     current = accounts.session_membership(db, _request_session_token(request))
     if not current or not current.account_id:
         raise HTTPException(status_code=403, detail="This login is not linked to an account.")
@@ -172,6 +178,8 @@ def account_set_username(request: Request, payload: dict = Body(...), user: dict
 
 @router.post("/auth/account/change-password")
 def account_change_password(request: Request, payload: dict = Body(...), user: dict = Depends(get_current_user), db: Session = Depends(get_db)):
+    if user.get("support_session"):
+        raise HTTPException(status_code=403, detail="Not available in a platform support session.")
     current = accounts.session_membership(db, _request_session_token(request))
     if not current or not current.account_id:
         raise HTTPException(status_code=403, detail="This login is not linked to an account.")
@@ -212,6 +220,12 @@ def auth_session(response: Response, user: Optional[dict] = Depends(get_current_
 def auth_logout(request: Request, response: Response, db: Session = Depends(get_db)):
     from deps import _request_session_token
     token = _request_session_token(request)
+    if accounts.is_support_session(db, token):
+        import platform_service
+        ending = security.get_session_user(db, token, extend=False)
+        if ending:
+            platform_service.audit(None, "support.end", hospital_code=ending.get("hospital_code"), admin_id=ending.get("platform_admin_id"),
+                                   admin_username=ending["username"].split(":", 1)[-1], ip=client_ip(request))
     security.delete_session(db, token)
     response.headers["Cache-Control"] = "no-store"
     response.delete_cookie(security.SESSION_COOKIE_NAME, path="/")

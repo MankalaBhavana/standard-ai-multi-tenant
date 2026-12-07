@@ -80,7 +80,7 @@ def collection_entries(db, target_date, period='today', date_to=None):
 
     parts = [f"""
         SELECT ip.created_at AS at, {_MODULE_CASE} AS category, i.patient_id,
-               {_PATIENT_NAME.format(fallback='i.patient_name')} AS patient_name,
+               {_PATIENT_NAME.format(fallback='NULL')} AS patient_name,
                i.invoice_no AS reference, ip.amount AS amount, ip.payment_mode AS mode, 'payment' AS source
         FROM invoice_payments ip
         JOIN invoices i ON i.id = ip.invoice_id
@@ -91,7 +91,7 @@ def collection_entries(db, target_date, period='today', date_to=None):
 
     parts.append(f"""
             SELECT i.created_at AS at, {_MODULE_CASE} AS category, i.patient_id,
-                   {_PATIENT_NAME.format(fallback='i.patient_name')} AS patient_name,
+                   {_PATIENT_NAME.format(fallback='NULL')} AS patient_name,
                    i.invoice_no AS reference,
                    (i.paid_amount - COALESCE(pt.paid_total, 0)) + i.advance_amount - i.refunded_amount AS amount,
                    COALESCE(i.payment_mode, 'recorded on bill') AS mode, 'bill' AS source
@@ -138,7 +138,7 @@ def due_entries(db, target_date, date_to=None):
         cursor = conn.cursor()
         cursor.execute(f"""
             SELECT i.created_at AS at, 'due' AS category, i.patient_id,
-                   {_PATIENT_NAME.format(fallback='i.patient_name')} AS patient_name,
+                   {_PATIENT_NAME.format(fallback='NULL')} AS patient_name,
                    i.invoice_no AS reference, i.due_amount AS amount, i.module AS mode, 'due' AS source
             FROM invoices i LEFT JOIN patients p ON p.patient_id = i.patient_id
             WHERE {date_clause('i.created_at')} BETWEEN DATE(?) AND DATE(?) AND i.due_amount > 0

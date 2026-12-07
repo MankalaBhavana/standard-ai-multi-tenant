@@ -699,8 +699,8 @@ def create_session(db: Session, user_id: int, hospital_id: int, ip_address: Opti
     # request. The user row lock serialises simultaneous logins so two can't
     # both survive.
     db.query(Users.id).filter(Users.id == user_id).with_for_update().first()
-    db.query(Sessions).filter(Sessions.user_id == user_id, Sessions.hospital_id == hospital_id).delete(
-        synchronize_session=False)
+    db.query(Sessions).filter(Sessions.user_id == user_id, Sessions.hospital_id == hospital_id,
+                              Sessions.platform_admin_id.is_(None)).delete(synchronize_session=False)
 
     expires_at = _now_utc() + timedelta(seconds=SESSION_TTL_SECONDS)
 
@@ -719,6 +719,22 @@ def create_session(db: Session, user_id: int, hospital_id: int, ip_address: Opti
             db.rollback()
             continue
     raise RuntimeError("Failed to create session")
+
+
+SUPPORT_SESSION_TTL_SECONDS = int(float(os.getenv("SUPPORT_SESSION_TTL_MINUTES", "30")) * 60)
+
+
+def create_support_session(db: Session, user_id: int, hospital_id: int, platform_admin_id: int,
+                           ip_address: Optional[str] = None, user_agent: Optional[str] = None):
+    """Hospital session opened by a platform admin. It borrows the hospital's Super Admin row for
+    permissions only: it never touches that user's own sessions, and every request is attributed to
+    the platform admin (see get_session_user / deps.get_current_user_optional)."""
+    expires_at = _now_utc() + timedelta(seconds=SUPPORT_SESSION_TTL_SECONDS)
+    token = secrets.token_urlsafe(32)
+    db.add(Sessions(user_id=user_id, hospital_id=hospital_id, token_hash=_hash_session_token(token), expires_at=expires_at,
+                    ip_address=ip_address, user_agent=user_agent, platform_admin_id=platform_admin_id))
+    db.commit()
+    return token, expires_at
 
 
 def _drop_session(db: Session, session_id: int) -> None:
@@ -745,6 +761,13 @@ def get_session_user(db: Session, token: Optional[str], extend: bool = True):
     if not session_row:
         return None
     session_id, user_id, hospital_id = session_row.id, session_row.user_id, session_row.hospital_id
+    support_admin = None
+    if session_row.platform_admin_id:
+        from models import PlatformAdmins
+        support_admin = db.query(PlatformAdmins).filter(PlatformAdmins.id == session_row.platform_admin_id).first()
+        if not support_admin or support_admin.status != "active" or not support_admin.is_root:
+            _drop_session(db, session_id)  # the platform admin was deactivated or lost the right
+            return None
 
     now = _now_utc()
     expires_at = _parse_ts(session_row.expires_at)
@@ -760,7 +783,7 @@ def get_session_user(db: Session, token: Optional[str], extend: bool = True):
 
     new_expires_at = expires_at
     if extend:
-        new_expires_at = now + timedelta(seconds=SESSION_TTL_SECONDS)
+        new_expires_at = now + timedelta(seconds=SUPPORT_SESSION_TTL_SECONDS if support_admin else SESSION_TTL_SECONDS)
         updated = (
             db.query(Sessions)
             .filter(Sessions.id == session_id, Sessions.expires_at > now)
@@ -780,8 +803,15 @@ def get_session_user(db: Session, token: Optional[str], extend: bool = True):
     })
     profile["hospital_id"] = hospital_id
     profile["hospital_code"] = hospital.code
+    profile["hospital_name"] = hospital.name
     profile["session_expires_at"] = _format_ts(new_expires_at)
-    profile["session_ttl_seconds"] = SESSION_TTL_SECONDS
+    profile["session_ttl_seconds"] = SUPPORT_SESSION_TTL_SECONDS if support_admin else SESSION_TTL_SECONDS
+    if support_admin:
+        # Everything done in this session is attributed to the platform admin, not to the borrowed user.
+        profile["support_session"] = True
+        profile["platform_admin_id"] = support_admin.id
+        profile["username"] = f"platform:{support_admin.username}"
+        profile["full_name"] = f"Platform support ({support_admin.full_name or support_admin.username})"
     return profile
 
 
