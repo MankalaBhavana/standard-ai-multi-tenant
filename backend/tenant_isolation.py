@@ -311,3 +311,49 @@ def status(engine) -> dict:
             "rls_enforced_tables": len([t for t in expected if t in rls]), "rls_expected_tables": len(expected),
             "role_bypasses_rls": _role_bypasses_rls(conn), "global_unique_keys": global_unique,
         }
+
+
+# ------------------------------------------------------------ deletion --
+
+def hospital_footprint(conn, hospital_id: int) -> dict:
+    """Head-counts shown before a hospital is deleted."""
+    def count(table):
+        try:
+            return conn.execute(text(f"SELECT COUNT(*) FROM {_q(table)} WHERE hospital_id = :h"), {"h": hospital_id}).scalar() or 0
+        except Exception:
+            return 0
+    return {"users": count("users"), "patients": count("patients"), "invoices": count("invoices"),
+            "admissions": count("admissions"), "appointments": count("appointments")}
+
+
+def purge_hospital(conn, hospital_id: int) -> dict:
+    """Permanently remove a hospital and ALL of its data inside the caller's transaction.
+
+    Rows are deleted table by table in repeated passes: a table whose rows are still referenced by another
+    table's rows (foreign key) is retried after the referencing tables are empty. If any table cannot be
+    emptied the whole operation is rolled back by the caller (nothing is half-deleted). The caller must use
+    a session with RLS bypassed, and must have disabled the hospital first."""
+    tables = [t for t in tenant_tables(conn) if "hospital_id" in _columns(conn, t)]
+    deleted_rows = 0
+    pending = list(tables)
+    for _pass in range(len(tables) + 1):
+        if not pending:
+            break
+        still = []
+        for table in pending:
+            try:
+                with conn.begin_nested():
+                    deleted_rows += conn.execute(text(f"DELETE FROM {_q(table)} WHERE hospital_id = :h"), {"h": hospital_id}).rowcount or 0
+            except Exception:
+                still.append(table)
+        if len(still) == len(pending):  # no progress: a real constraint, not an ordering problem
+            raise RuntimeError("Could not remove all data; blocked by: " + ", ".join(sorted(still)[:8]))
+        pending = still
+    account_ids = [r[0] for r in conn.execute(text("SELECT DISTINCT account_id FROM users WHERE hospital_id = :h AND account_id IS NOT NULL"), {"h": hospital_id})]
+    conn.execute(text("DELETE FROM sessions WHERE hospital_id = :h"), {"h": hospital_id})
+    conn.execute(text("DELETE FROM users WHERE hospital_id = :h"), {"h": hospital_id})
+    if account_ids:  # logins that belonged only to this hospital go with it
+        conn.execute(text("DELETE FROM accounts WHERE id = ANY(:ids) AND NOT EXISTS (SELECT 1 FROM users u WHERE u.account_id = accounts.id)"), {"ids": account_ids})
+    conn.execute(text("DELETE FROM hospitals WHERE id = :h"), {"h": hospital_id})
+    return {"tables": len(tables), "rows_deleted": deleted_rows}
+

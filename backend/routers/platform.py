@@ -206,6 +206,41 @@ def platform_hospital_disable(hospital_code: str, request: Request, payload: dic
     return {"success": True, "hospital": row_to_dict(security.get_hospital_by_code(db, code))}
 
 
+@router.post("/hospitals/{hospital_code}/delete")
+def platform_hospital_delete(hospital_code: str, request: Request, payload: dict = Body(...), db: Session = Depends(get_db),
+                             admin: dict = Depends(require_platform_root)):
+    """PERMANENTLY delete a hospital and all of its data (patients, billing, users, ...). Cannot be undone.
+
+    Root platform admins only. The hospital must already be disabled, and the caller must type the
+    hospital's code as confirmation. All-or-nothing: if any table cannot be emptied nothing is deleted."""
+    hospital = _hospital_or_404(db, hospital_code)
+    code, hospital_id, name = hospital.code, hospital.id, hospital.name
+    if (payload.get("confirm_code") or "").strip().lower() != code:
+        raise HTTPException(status_code=400, detail="Type the hospital code exactly to confirm the deletion.")
+    if hospital.status != "inactive":
+        raise HTTPException(status_code=409, detail="Disable the hospital first, then delete it.")
+    import tenant_isolation
+    from database import db_session
+    try:
+        with db_session(bypass_rls=True) as purge_db:
+            conn = purge_db.connection()
+            footprint = tenant_isolation.hospital_footprint(conn, hospital_id)
+            result = tenant_isolation.purge_hospital(conn, hospital_id)
+            purge_db.commit()
+    except Exception as exc:
+        ps.audit(admin, "hospital.delete", outcome="denied", hospital_code=code, ip=client_ip(request), details={"reason": str(exc)[:300]})
+        raise HTTPException(status_code=409, detail=f"Nothing was deleted. {exc}")
+    try:  # uploaded letterhead / footer images
+        import shutil
+        import branding
+        shutil.rmtree(branding._dir(hospital_id), ignore_errors=True)
+        branding.invalidate(hospital_id)
+    except Exception:
+        pass
+    ps.audit(admin, "hospital.delete", hospital_code=code, ip=client_ip(request), details={"name": name, "removed": footprint, **result})
+    return {"success": True, "deleted": {"code": code, "name": name, **footprint}}
+
+
 @router.post("/hospitals/{hospital_code}/enable")
 def platform_hospital_enable(hospital_code: str, request: Request, db: Session = Depends(get_db),
                              admin: dict = Depends(require_platform_admin)):
