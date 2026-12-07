@@ -21,6 +21,8 @@ if not SKIP_REASON:
     import platform_service as ps
     import schema_setup
     import security
+    import tenancy
+    import tenant_provision
 
 PLATFORM_PASSWORD = "Platform-pass-123"
 
@@ -57,6 +59,10 @@ class PlatformAdminTests(unittest.TestCase):
         with database.engine.begin() as conn:
             conn.execute(text("DELETE FROM sessions WHERE platform_admin_id IN (SELECT id FROM platform_admins WHERE username LIKE :t)"), {"t": f"%{cls.tag}"})
             for code in cls.codes:
+                try:  # creating a hospital through the API builds its own database; remove it
+                    tenant_provision.drop_database(tenancy.hospital_db_name(code))
+                except Exception:
+                    pass
                 hid = conn.execute(text("SELECT id FROM hospitals WHERE code = :c"), {"c": code}).scalar()
                 if hid:
                     conn.execute(text("DELETE FROM sessions WHERE hospital_id = :h"), {"h": hid})

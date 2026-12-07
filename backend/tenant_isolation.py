@@ -239,9 +239,11 @@ def _role_bypasses_rls(conn) -> bool:
 
 # ----------------------------------------------------------------- run --
 
-def apply(engine) -> dict:
-    """Idempotent. Returns a summary; never raises for a single failed step."""
-    enforce = rls_mode() == "on"
+def apply(engine, enforce: Optional[bool] = None) -> dict:
+    """Idempotent. Returns a summary; never raises for a single failed step.
+
+    `enforce` overrides TENANT_RLS (a hospital's own database passes False)."""
+    enforce = (rls_mode() == "on") if enforce is None else enforce
     summary = {"tables": 0, "skipped": [], "rls": "on" if enforce else "off"}
     with engine.connect() as lock_conn:
         lock_conn.execute(text("SELECT pg_advisory_lock(:k)"), {"k": LOCK_ID})

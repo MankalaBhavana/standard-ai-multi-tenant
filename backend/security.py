@@ -705,7 +705,7 @@ def create_session(db: Session, user_id: int, hospital_id: int, ip_address: Opti
     expires_at = _now_utc() + timedelta(seconds=SESSION_TTL_SECONDS)
 
     for _attempt in range(5):
-        token = secrets.token_urlsafe(32)
+        token = f"h{int(hospital_id)}.{secrets.token_urlsafe(32)}"  # the prefix routes the request to this hospital's database
         token_hash = _hash_session_token(token)
         try:
             session_row = Sessions(
@@ -730,7 +730,7 @@ def create_support_session(db: Session, user_id: int, hospital_id: int, platform
     permissions only: it never touches that user's own sessions, and every request is attributed to
     the platform admin (see get_session_user / deps.get_current_user_optional)."""
     expires_at = _now_utc() + timedelta(seconds=SUPPORT_SESSION_TTL_SECONDS)
-    token = secrets.token_urlsafe(32)
+    token = f"h{int(hospital_id)}.{secrets.token_urlsafe(32)}"
     db.add(Sessions(user_id=user_id, hospital_id=hospital_id, token_hash=_hash_session_token(token), expires_at=expires_at,
                     ip_address=ip_address, user_agent=user_agent, platform_admin_id=platform_admin_id))
     db.commit()
@@ -763,8 +763,14 @@ def get_session_user(db: Session, token: Optional[str], extend: bool = True):
     session_id, user_id, hospital_id = session_row.id, session_row.user_id, session_row.hospital_id
     support_admin = None
     if session_row.platform_admin_id:
-        from models import PlatformAdmins
-        support_admin = db.query(PlatformAdmins).filter(PlatformAdmins.id == session_row.platform_admin_id).first()
+        # Platform admins live in the CONTROL database, never in a hospital's own database.
+        from types import SimpleNamespace
+        from sqlalchemy import text as _text
+        from database import engine as _control_engine
+        with _control_engine.connect() as control:
+            row = control.execute(_text("SELECT id, username, full_name, status, is_root FROM platform_admins WHERE id = :i"),
+                                  {"i": session_row.platform_admin_id}).first()
+        support_admin = SimpleNamespace(**row._mapping) if row else None
         if not support_admin or support_admin.status != "active" or not support_admin.is_root:
             _drop_session(db, session_id)  # the platform admin was deactivated or lost the right
             return None

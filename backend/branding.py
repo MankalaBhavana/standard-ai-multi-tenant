@@ -201,7 +201,8 @@ def get_branding(hospital_id=None):
     result = None
     try:
         from database import SessionLocal
-        with SessionLocal() as db:
+        import tenancy
+        with (SessionLocal(bind=tenancy.engine_for_hospital(int(hid))) if hid else SessionLocal()) as db:
             if hid:
                 row = fetch_row(db, int(hid))
             else:  # no hospital context: use the only configured hospital, if unambiguous

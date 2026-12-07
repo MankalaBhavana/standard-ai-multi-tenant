@@ -11455,8 +11455,7 @@ def list_diag_services(db, service_type=None, department=None, active_only=None,
         has_params = cursor.fetchone() is not None
         if not has_seeded or not has_params:
             import seed_lab_catalogue
-            from database import engine
-            seed_lab_catalogue.ensure_seeded(engine)
+            seed_lab_catalogue.ensure_seeded(db.get_bind())
         clauses = []
         params = []
         if service_type:

@@ -9,8 +9,10 @@ from sqlalchemy.orm import Session
 import org_service
 import platform_service as ps
 import security
+import tenancy
+import tenant_provision
 from common import client_ip
-from database import get_db
+from database import db_session, get_control_db
 from deps import require_platform_admin, require_platform_root, validate_hospital_code
 from models import Hospitals, PlatformAdmins, PlatformAuditLog
 
@@ -44,7 +46,7 @@ def _hospital_or_404(db: Session, code: str) -> Hospitals:
 # ----------------------------------------------------------------- auth --
 
 @router.post("/auth/login")
-def platform_login(request: Request, response: Response, payload: dict = Body(...), db: Session = Depends(get_db)):
+def platform_login(request: Request, response: Response, payload: dict = Body(...), db: Session = Depends(get_control_db)):
     ip = client_ip(request)
     username = (payload.get("username") or "").strip()
     admin = ps.authenticate(db, username, payload.get("password", ""))
@@ -62,7 +64,7 @@ def platform_login(request: Request, response: Response, payload: dict = Body(..
 
 
 @router.post("/auth/logout")
-def platform_logout(request: Request, response: Response, db: Session = Depends(get_db)):
+def platform_logout(request: Request, response: Response, db: Session = Depends(get_control_db)):
     token = request.cookies.get(ps.PLATFORM_COOKIE_NAME)
     current = ps.get_session_admin(db, token, extend=False)
     if current:  # signing out of the console also closes any hospital the admin opened
@@ -81,7 +83,7 @@ def platform_me(response: Response, admin: dict = Depends(require_platform_admin
 
 @router.post("/auth/change-password")
 def platform_change_password(request: Request, payload: dict = Body(...), admin: dict = Depends(require_platform_admin),
-                             db: Session = Depends(get_db)):
+                             db: Session = Depends(get_control_db)):
     row = db.query(PlatformAdmins).filter(PlatformAdmins.id == admin["id"]).one()
     if not security.verify_password(payload.get("current_password", ""), row.password_hash):
         raise HTTPException(status_code=400, detail="Current password is incorrect.")
@@ -103,61 +105,81 @@ def _hospital_row(h: Hospitals, stats: dict) -> dict:
 
 
 def _stats(db: Session) -> dict:
-    rows = db.execute(text("""
-        SELECT hospital_id, COUNT(*), COUNT(*) FILTER (WHERE COALESCE(status,'active') <> 'inactive'),
-               COUNT(*) FILTER (WHERE user_type = 'super_admin' AND COALESCE(status,'active') <> 'inactive')
-        FROM users GROUP BY hospital_id""")).fetchall()
-    activity = dict(db.execute(text("SELECT hospital_id, MAX(last_seen) FROM sessions GROUP BY hospital_id")).fetchall())
+    """Head-counts per hospital, read from each hospital's own database (counts only, never records)."""
     out = {}
-    for hid, total, active, supers in rows:
-        last = activity.get(hid)
-        out[hid] = {"user_count": total, "active_user_count": active, "super_admin_count": supers,
-                    "last_activity": last.isoformat() if last else None}
+    for hid, db_name in db.execute(text("SELECT id, db_name FROM hospitals")).fetchall():
+        try:
+            with db_session(hospital_id=hid, bypass_rls=True) as hdb:
+                total, active, supers = hdb.execute(text("""
+                    SELECT COUNT(*), COUNT(*) FILTER (WHERE COALESCE(status,'active') <> 'inactive'),
+                           COUNT(*) FILTER (WHERE user_type = 'super_admin' AND COALESCE(status,'active') <> 'inactive')
+                    FROM users WHERE hospital_id = :h"""), {"h": hid}).one()
+                last = hdb.execute(text("SELECT MAX(last_seen) FROM sessions WHERE hospital_id = :h"), {"h": hid}).scalar()
+            out[hid] = {"user_count": total, "active_user_count": active, "super_admin_count": supers,
+                        "last_activity": last.isoformat() if last else None, "database": db_name or "shared"}
+        except Exception:
+            out[hid] = {"user_count": 0, "active_user_count": 0, "super_admin_count": 0, "last_activity": None,
+                        "database": db_name or "shared", "database_error": True}
     return out
 
 
 @router.get("/hospitals")
-def platform_hospitals_list(db: Session = Depends(get_db), admin: dict = Depends(require_platform_admin)):
+def platform_hospitals_list(db: Session = Depends(get_control_db), admin: dict = Depends(require_platform_admin)):
     stats = _stats(db)
     return {"hospitals": [_hospital_row(h, stats) for h in security.list_hospitals(db)]}
 
 
 @router.post("/hospitals")
-def platform_hospitals_create(request: Request, payload: dict = Body(...), db: Session = Depends(get_db),
+def platform_hospitals_create(request: Request, payload: dict = Body(...), db: Session = Depends(get_control_db),
                               admin: dict = Depends(require_platform_admin)):
-    """Create a hospital. With an `admin` object the hospital's first Super Admin is created in the same
-    step; if that fails the new hospital is removed again so no empty, unmanaged hospital is left behind."""
+    """Create a hospital WITH ITS OWN DATABASE. With an `admin` object the first Super Admin is created in
+    the same step. Everything is all-or-nothing: if any step fails the new database and registry row are
+    removed again, so no half-built hospital is left behind."""
     code = validate_hospital_code(payload.get("hospital_code", ""))
+    name = (payload.get("name") or "").strip() or code.replace("-", " ").title()
     first_admin = payload.get("admin") if isinstance(payload.get("admin"), dict) else None
     if first_admin:
         error = security.validate_password(first_admin.get("password", ""))
         if error or not (first_admin.get("username") or "").strip():
             raise HTTPException(status_code=400, detail={"success": False, "message": error or "Admin username is required."})
-    hospital_id, created = security.create_hospital(db, code, (payload.get("name") or "").strip() or None)
-    admin_result = None
-    if first_admin:
-        admin_result = security.signup_hospital_admin(db, first_admin, hospital_id=hospital_id)
-        if not admin_result.get("success"):
-            if created:
-                db.query(Hospitals).filter(Hospitals.id == hospital_id).delete()
-                db.commit()
-            raise HTTPException(status_code=400, detail=admin_result)
-    if created:
-        try:  # each hospital owns its lab catalogue; a failure here must not undo the hospital
-            import seed_lab_catalogue
-            from database import engine
-            seed_lab_catalogue.ensure_seeded(engine, hospital_id)
-        except Exception:
-            import logging
-            logging.getLogger(__name__).exception("catalogue seed failed for new hospital %s", code)
+    existing = security.get_hospital_by_code(db, code)
+    if existing:
+        return {"created": False, "hospital_id": existing.id, "hospital": row_to_dict(existing), "admin": None}
+    hospital_id, _created = security.create_hospital(db, code, name)
+    hospital = {"id": hospital_id, "code": code, "name": name, "status": "active"}
+    db_name = None
+    try:
+        db_name = tenant_provision.provision(hospital)
+        db.execute(text("UPDATE hospitals SET db_name = :d WHERE id = :i"), {"d": db_name, "i": hospital_id})
+        db.commit()
+        tenancy.invalidate()
+        admin_result = None
+        if first_admin:
+            with db_session(hospital_id=hospital_id) as hdb:
+                admin_result = security.signup_hospital_admin(hdb, first_admin, hospital_id=hospital_id)
+            if not admin_result.get("success"):
+                raise ValueError(admin_result)
+    except Exception as exc:
+        db.rollback()
+        if db_name:
+            try:
+                tenant_provision.drop_database(db_name)
+            except Exception:
+                pass
+        db.execute(text("DELETE FROM hospitals WHERE id = :i"), {"i": hospital_id})
+        db.commit()
+        tenancy.invalidate()
+        ps.audit(admin, "hospital.create", outcome="denied", hospital_code=code, ip=client_ip(request), details={"reason": str(exc)[:300]})
+        if isinstance(exc, ValueError) and exc.args and isinstance(exc.args[0], dict):
+            raise HTTPException(status_code=400, detail=exc.args[0])
+        raise HTTPException(status_code=500, detail=f"Could not create the hospital database: {exc}")
     ps.audit(admin, "hospital.create", hospital_code=code, ip=client_ip(request),
-             details={"created": created, "first_admin": (first_admin or {}).get("username")})
-    return {"created": created, "hospital_id": hospital_id, "hospital": row_to_dict(security.get_hospital_by_code(db, code)),
-            "admin": admin_result}
+             details={"database": db_name, "first_admin": (first_admin or {}).get("username")})
+    return {"created": True, "hospital_id": hospital_id, "hospital": row_to_dict(security.get_hospital_by_code(db, code)), "admin": admin_result}
 
 
 @router.patch("/hospitals/{hospital_code}")
-def platform_hospital_update(hospital_code: str, request: Request, payload: dict = Body(...), db: Session = Depends(get_db),
+def platform_hospital_update(hospital_code: str, request: Request, payload: dict = Body(...), db: Session = Depends(get_control_db),
                              admin: dict = Depends(require_platform_admin)):
     hospital = _hospital_or_404(db, hospital_code)
     name = (payload.get("name") or "").strip()
@@ -166,29 +188,46 @@ def platform_hospital_update(hospital_code: str, request: Request, payload: dict
     before = hospital.name
     hospital.name = name
     db.commit()
+    _sync_tenant_row(hospital.id, "UPDATE hospitals SET name = :n WHERE id = :i", {"n": name, "i": hospital.id})
     ps.audit(admin, "hospital.update", hospital_code=hospital.code, ip=client_ip(request), details={"name_from": before, "name_to": name})
     return {"hospital": row_to_dict(hospital)}
 
 
+def _sync_tenant_row(hospital_id: int, sql: str, params: dict, drop_sessions: bool = False) -> None:
+    """The hospital's own database keeps a copy of its hospital row (name, status) that login and session
+    checks read; keep it in step with the registry."""
+    tenancy.invalidate()
+    row = tenancy.lookup_by_id(hospital_id)
+    if not row or not row.get("db_name"):
+        return
+    with db_session(hospital_id=hospital_id, bypass_rls=True) as hdb:
+        hdb.execute(text(sql), params)
+        if drop_sessions:
+            hdb.execute(text("DELETE FROM sessions WHERE hospital_id = :i"), {"i": hospital_id})
+        hdb.commit()
+
+
 @router.post("/hospitals/{hospital_code}/support-session")
 def platform_open_hospital(hospital_code: str, request: Request, response: Response, payload: dict = Body(...),
-                           db: Session = Depends(get_db), admin: dict = Depends(require_platform_root)):
+                           db: Session = Depends(get_control_db), admin: dict = Depends(require_platform_root)):
     """Open a hospital to view and manage ALL of its modules and records as its Super Admin.
 
     Root platform admins only. A written reason is required and is stored in the audit trail; the
     session is short-lived, every request in it is logged under the platform admin's name, and it
-    cannot reach account-level settings (see the checks in routers/auth.py)."""
+    cannot reach account-level settings (see the checks in routers/auth.py). The session is created in
+    the hospital's own database."""
     hospital = _hospital_or_404(db, hospital_code)
     reason = (payload.get("reason") or "").strip()
     if len(reason) < 10:
         raise HTTPException(status_code=400, detail="Give a reason of at least 10 characters (it is kept in the audit log).")
     if hospital.status != "active":
         raise HTTPException(status_code=409, detail="This hospital is disabled. Enable it first.")
-    target = ps.support_target_user(db, hospital.id)
-    if not target:
-        raise HTTPException(status_code=409, detail="This hospital has no active Super Admin yet. Add one first.")
-    token, expires_at = security.create_support_session(
-        db, target.id, hospital.id, admin["id"], client_ip(request), request.headers.get("User-Agent"))
+    with db_session(hospital_id=hospital.id) as hdb:
+        target = ps.support_target_user(hdb, hospital.id)
+        if not target:
+            raise HTTPException(status_code=409, detail="This hospital has no active Super Admin yet. Add one first.")
+        token, expires_at = security.create_support_session(
+            hdb, target.id, hospital.id, admin["id"], client_ip(request), request.headers.get("User-Agent"))
     from routers.auth import _session_cookie_kwargs
     response.headers["Cache-Control"] = "no-store"
     response.set_cookie(security.SESSION_COOKIE_NAME, token, **_session_cookie_kwargs(request))
@@ -198,38 +237,57 @@ def platform_open_hospital(hospital_code: str, request: Request, response: Respo
 
 
 @router.post("/hospitals/{hospital_code}/disable")
-def platform_hospital_disable(hospital_code: str, request: Request, payload: dict = Body(default={}), db: Session = Depends(get_db),
+def platform_hospital_disable(hospital_code: str, request: Request, payload: dict = Body(default={}), db: Session = Depends(get_control_db),
                               admin: dict = Depends(require_platform_admin)):
     code = _hospital_or_404(db, hospital_code).code
-    security.set_hospital_status(db, code, "inactive", reason=(payload or {}).get("reason"))
-    ps.audit(admin, "hospital.disable", hospital_code=code, ip=client_ip(request), details={"reason": (payload or {}).get("reason")})
-    return {"success": True, "hospital": row_to_dict(security.get_hospital_by_code(db, code))}
+    reason = (payload or {}).get("reason")
+    security.set_hospital_status(db, code, "inactive", reason=reason)
+    hospital = security.get_hospital_by_code(db, code)
+    _sync_tenant_row(hospital.id, "UPDATE hospitals SET status = 'inactive', disabled_at = now(), disabled_reason = :r WHERE id = :i",
+                     {"r": reason, "i": hospital.id}, drop_sessions=True)
+    ps.audit(admin, "hospital.disable", hospital_code=code, ip=client_ip(request), details={"reason": reason})
+    return {"success": True, "hospital": row_to_dict(hospital)}
+
+
+@router.post("/hospitals/{hospital_code}/enable")
+def platform_hospital_enable(hospital_code: str, request: Request, db: Session = Depends(get_control_db),
+                             admin: dict = Depends(require_platform_admin)):
+    code = _hospital_or_404(db, hospital_code).code
+    security.set_hospital_status(db, code, "active")
+    hospital = security.get_hospital_by_code(db, code)
+    _sync_tenant_row(hospital.id, "UPDATE hospitals SET status = 'active', disabled_at = NULL, disabled_reason = NULL WHERE id = :i", {"i": hospital.id})
+    ps.audit(admin, "hospital.enable", hospital_code=code, ip=client_ip(request))
+    return {"success": True, "hospital": row_to_dict(hospital)}
 
 
 @router.post("/hospitals/{hospital_code}/delete")
-def platform_hospital_delete(hospital_code: str, request: Request, payload: dict = Body(...), db: Session = Depends(get_db),
+def platform_hospital_delete(hospital_code: str, request: Request, payload: dict = Body(...), db: Session = Depends(get_control_db),
                              admin: dict = Depends(require_platform_root)):
-    """PERMANENTLY delete a hospital and all of its data (patients, billing, users, ...). Cannot be undone.
+    """PERMANENTLY delete a hospital and all of its data. Cannot be undone.
 
     Root platform admins only. The hospital must already be disabled, and the caller must type the
-    hospital's code as confirmation. All-or-nothing: if any table cannot be emptied nothing is deleted."""
+    hospital's code as confirmation. A hospital with its own database has that database dropped; any
+    leftover rows in the shared database are removed all-or-nothing."""
     hospital = _hospital_or_404(db, hospital_code)
-    code, hospital_id, name = hospital.code, hospital.id, hospital.name
+    code, hospital_id, name, db_name = hospital.code, hospital.id, hospital.name, hospital.db_name
     if (payload.get("confirm_code") or "").strip().lower() != code:
         raise HTTPException(status_code=400, detail="Type the hospital code exactly to confirm the deletion.")
     if hospital.status != "inactive":
         raise HTTPException(status_code=409, detail="Disable the hospital first, then delete it.")
     import tenant_isolation
-    from database import db_session
+    footprint = {}
     try:
-        with db_session(bypass_rls=True) as purge_db:
-            conn = purge_db.connection()
-            footprint = tenant_isolation.hospital_footprint(conn, hospital_id)
-            result = tenant_isolation.purge_hospital(conn, hospital_id)
+        with db_session(hospital_id=hospital_id, bypass_rls=True) as hdb:
+            footprint = tenant_isolation.hospital_footprint(hdb.connection(), hospital_id)
+        with db_session(bypass_rls=True) as purge_db:  # the shared database: legacy rows, then the registry row
+            result = tenant_isolation.purge_hospital(purge_db.connection(), hospital_id)
             purge_db.commit()
+        if db_name:
+            tenant_provision.drop_database(db_name)
     except Exception as exc:
         ps.audit(admin, "hospital.delete", outcome="denied", hospital_code=code, ip=client_ip(request), details={"reason": str(exc)[:300]})
         raise HTTPException(status_code=409, detail=f"Nothing was deleted. {exc}")
+    tenancy.invalidate()
     try:  # uploaded letterhead / footer images
         import shutil
         import branding
@@ -237,25 +295,18 @@ def platform_hospital_delete(hospital_code: str, request: Request, payload: dict
         branding.invalidate(hospital_id)
     except Exception:
         pass
-    ps.audit(admin, "hospital.delete", hospital_code=code, ip=client_ip(request), details={"name": name, "removed": footprint, **result})
+    ps.audit(admin, "hospital.delete", hospital_code=code, ip=client_ip(request),
+             details={"name": name, "database": db_name, "removed": footprint, **result})
     return {"success": True, "deleted": {"code": code, "name": name, **footprint}}
 
 
-@router.post("/hospitals/{hospital_code}/enable")
-def platform_hospital_enable(hospital_code: str, request: Request, db: Session = Depends(get_db),
-                             admin: dict = Depends(require_platform_admin)):
-    code = _hospital_or_404(db, hospital_code).code
-    security.set_hospital_status(db, code, "active")
-    ps.audit(admin, "hospital.enable", hospital_code=code, ip=client_ip(request))
-    return {"success": True, "hospital": row_to_dict(security.get_hospital_by_code(db, code))}
-
-
 @router.post("/hospitals/{hospital_code}/admin")
-def platform_hospital_first_admin(hospital_code: str, request: Request, payload: dict = Body(...), db: Session = Depends(get_db),
+def platform_hospital_first_admin(hospital_code: str, request: Request, payload: dict = Body(...), db: Session = Depends(get_control_db),
                                   admin: dict = Depends(require_platform_admin)):
     """First Super Admin for a hospital that has no users yet."""
     hospital = _hospital_or_404(db, hospital_code)
-    result = security.signup_hospital_admin(db, payload, hospital_id=hospital.id)
+    with db_session(hospital_id=hospital.id) as hdb:
+        result = security.signup_hospital_admin(hdb, payload, hospital_id=hospital.id)
     if not result.get("success"):
         status = 409 if "already configured" in (result.get("message") or "").lower() else 400
         ps.audit(admin, "hospital.first_admin", outcome="denied", hospital_code=hospital.code, ip=client_ip(request), details={"reason": result.get("message")})
@@ -265,10 +316,11 @@ def platform_hospital_first_admin(hospital_code: str, request: Request, payload:
 
 
 @router.post("/hospitals/{hospital_code}/admin/reset-password")
-def platform_admin_reset_password(hospital_code: str, request: Request, payload: dict = Body(...), db: Session = Depends(get_db),
+def platform_admin_reset_password(hospital_code: str, request: Request, payload: dict = Body(...), db: Session = Depends(get_control_db),
                                   admin: dict = Depends(require_platform_admin)):
     hospital = _hospital_or_404(db, hospital_code)
-    result = security.reset_hospital_admin_password(db, hospital.id, payload.get("username", ""), payload.get("new_password", ""))
+    with db_session(hospital_id=hospital.id) as hdb:
+        result = security.reset_hospital_admin_password(hdb, hospital.id, payload.get("username", ""), payload.get("new_password", ""))
     if not result.get("success"):
         ps.audit(admin, "hospital.admin_reset_password", outcome="denied", hospital_code=hospital.code, ip=client_ip(request),
                  details={"username": payload.get("username"), "reason": result.get("message")})
@@ -280,12 +332,12 @@ def platform_admin_reset_password(hospital_code: str, request: Request, payload:
 # --------------------------------------------------- platform admin users --
 
 @router.get("/admins")
-def platform_admins_list(db: Session = Depends(get_db), admin: dict = Depends(require_platform_root)):
+def platform_admins_list(db: Session = Depends(get_control_db), admin: dict = Depends(require_platform_root)):
     return {"admins": [ps.public(a) for a in db.query(PlatformAdmins).order_by(PlatformAdmins.id).all()]}
 
 
 @router.post("/admins")
-def platform_admins_create(request: Request, payload: dict = Body(...), db: Session = Depends(get_db),
+def platform_admins_create(request: Request, payload: dict = Body(...), db: Session = Depends(get_control_db),
                            admin: dict = Depends(require_platform_root)):
     username = (payload.get("username") or "").strip()
     if len(username) < 3 or len(username) > 64:
@@ -302,7 +354,7 @@ def platform_admins_create(request: Request, payload: dict = Body(...), db: Sess
 
 
 @router.post("/admins/{admin_id}/deactivate")
-def platform_admins_deactivate(admin_id: int, request: Request, db: Session = Depends(get_db), admin: dict = Depends(require_platform_root)):
+def platform_admins_deactivate(admin_id: int, request: Request, db: Session = Depends(get_control_db), admin: dict = Depends(require_platform_root)):
     target = db.query(PlatformAdmins).filter(PlatformAdmins.id == admin_id).first()
     if not target:
         raise HTTPException(status_code=404, detail="Platform admin not found")
@@ -318,7 +370,7 @@ def platform_admins_deactivate(admin_id: int, request: Request, db: Session = De
 
 
 @router.post("/admins/{admin_id}/activate")
-def platform_admins_activate(admin_id: int, request: Request, db: Session = Depends(get_db), admin: dict = Depends(require_platform_root)):
+def platform_admins_activate(admin_id: int, request: Request, db: Session = Depends(get_control_db), admin: dict = Depends(require_platform_root)):
     target = db.query(PlatformAdmins).filter(PlatformAdmins.id == admin_id).first()
     if not target:
         raise HTTPException(status_code=404, detail="Platform admin not found")
@@ -329,7 +381,7 @@ def platform_admins_activate(admin_id: int, request: Request, db: Session = Depe
 
 
 @router.post("/admins/{admin_id}/reset-password")
-def platform_admins_reset_password(admin_id: int, request: Request, payload: dict = Body(...), db: Session = Depends(get_db),
+def platform_admins_reset_password(admin_id: int, request: Request, payload: dict = Body(...), db: Session = Depends(get_control_db),
                                    admin: dict = Depends(require_platform_root)):
     target = db.query(PlatformAdmins).filter(PlatformAdmins.id == admin_id).first()
     if not target:
@@ -347,7 +399,7 @@ def platform_admins_reset_password(admin_id: int, request: Request, payload: dic
 
 @router.get("/audit-log")
 def platform_audit_log(limit: int = Query(100, ge=1, le=500), before_id: Optional[int] = None, hospital_code: Optional[str] = None,
-                       db: Session = Depends(get_db), admin: dict = Depends(require_platform_admin)):
+                       db: Session = Depends(get_control_db), admin: dict = Depends(require_platform_admin)):
     query = db.query(PlatformAuditLog)
     if before_id:
         query = query.filter(PlatformAuditLog.id < before_id)
@@ -370,7 +422,7 @@ def _org_or_404(db: Session, org_id: int) -> dict:
 
 
 @router.get("/organizations")
-def platform_orgs_list(db: Session = Depends(get_db), admin: dict = Depends(require_platform_admin)):
+def platform_orgs_list(db: Session = Depends(get_control_db), admin: dict = Depends(require_platform_admin)):
     orgs = []
     for r in db.execute(text("SELECT id, code, name, status FROM organizations ORDER BY name, id")).fetchall():
         hospitals = db.execute(text("""SELECT h.id, h.code, h.name FROM organization_hospitals oh JOIN hospitals h ON h.id = oh.hospital_id
@@ -386,7 +438,7 @@ def platform_orgs_list(db: Session = Depends(get_db), admin: dict = Depends(requ
 
 
 @router.post("/organizations")
-def platform_orgs_create(request: Request, payload: dict = Body(...), db: Session = Depends(get_db), admin: dict = Depends(require_platform_admin)):
+def platform_orgs_create(request: Request, payload: dict = Body(...), db: Session = Depends(get_control_db), admin: dict = Depends(require_platform_admin)):
     code = validate_hospital_code(payload.get("code", ""))
     name = (payload.get("name") or "").strip()
     if not name:
@@ -400,7 +452,7 @@ def platform_orgs_create(request: Request, payload: dict = Body(...), db: Sessio
 
 
 @router.post("/organizations/{org_id}/hospitals")
-def platform_orgs_add_hospital(org_id: int, request: Request, payload: dict = Body(...), db: Session = Depends(get_db),
+def platform_orgs_add_hospital(org_id: int, request: Request, payload: dict = Body(...), db: Session = Depends(get_control_db),
                                admin: dict = Depends(require_platform_admin)):
     org = _org_or_404(db, org_id)
     hospital = _hospital_or_404(db, payload.get("hospital_code", ""))
@@ -415,7 +467,7 @@ def platform_orgs_add_hospital(org_id: int, request: Request, payload: dict = Bo
 
 
 @router.delete("/organizations/{org_id}/hospitals/{hospital_code}")
-def platform_orgs_remove_hospital(org_id: int, hospital_code: str, request: Request, db: Session = Depends(get_db),
+def platform_orgs_remove_hospital(org_id: int, hospital_code: str, request: Request, db: Session = Depends(get_control_db),
                                   admin: dict = Depends(require_platform_admin)):
     org = _org_or_404(db, org_id)
     hospital = _hospital_or_404(db, hospital_code)
@@ -429,7 +481,7 @@ def platform_orgs_remove_hospital(org_id: int, hospital_code: str, request: Requ
 
 
 @router.post("/organizations/{org_id}/admins")
-def platform_orgs_create_admin(org_id: int, request: Request, payload: dict = Body(...), db: Session = Depends(get_db),
+def platform_orgs_create_admin(org_id: int, request: Request, payload: dict = Body(...), db: Session = Depends(get_control_db),
                                admin: dict = Depends(require_platform_admin)):
     org = _org_or_404(db, org_id)
     username = (payload.get("username") or "").strip()
@@ -453,7 +505,7 @@ def platform_orgs_create_admin(org_id: int, request: Request, payload: dict = Bo
 
 
 @router.put("/organizations/{org_id}/admins/{admin_id}/hospitals")
-def platform_orgs_set_admin_hospitals(org_id: int, admin_id: int, request: Request, payload: dict = Body(...), db: Session = Depends(get_db),
+def platform_orgs_set_admin_hospitals(org_id: int, admin_id: int, request: Request, payload: dict = Body(...), db: Session = Depends(get_control_db),
                                       admin: dict = Depends(require_platform_admin)):
     org = _org_or_404(db, org_id)
     if not db.execute(text("SELECT 1 FROM organization_admins WHERE id = :a AND organization_id = :o"), {"a": admin_id, "o": org_id}).first():
@@ -469,7 +521,7 @@ def platform_orgs_set_admin_hospitals(org_id: int, admin_id: int, request: Reque
 
 @router.post("/organizations/{org_id}/admins/{admin_id}/{action}")
 def platform_orgs_admin_action(org_id: int, admin_id: int, action: str, request: Request, payload: dict = Body(default={}),
-                               db: Session = Depends(get_db), admin: dict = Depends(require_platform_admin)):
+                               db: Session = Depends(get_control_db), admin: dict = Depends(require_platform_admin)):
     org = _org_or_404(db, org_id)
     if action not in ("deactivate", "activate", "reset-password"):
         raise HTTPException(status_code=404, detail="Unknown action")
@@ -491,9 +543,12 @@ def platform_orgs_admin_action(org_id: int, admin_id: int, action: str, request:
 
 
 @router.get("/tenant-isolation")
-def platform_tenant_isolation(admin: dict = Depends(require_platform_admin)):
-    """Read-only health of the database-level isolation (hospital_id coverage, RLS, per-hospital keys)."""
+def platform_tenant_isolation(db: Session = Depends(get_control_db), admin: dict = Depends(require_platform_admin)):
+    """Read-only health: which hospitals have their own database, plus the shared database's isolation state."""
     import tenant_isolation
     from database import engine
-    return tenant_isolation.status(engine)
-
+    rows = db.execute(text("SELECT code, db_name FROM hospitals ORDER BY id")).fetchall()
+    report = tenant_isolation.status(engine)
+    report["hospitals_with_own_database"] = [r[0] for r in rows if r[1]]
+    report["hospitals_on_shared_database"] = [r[0] for r in rows if not r[1]]
+    return report

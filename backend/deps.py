@@ -5,7 +5,7 @@ from fastapi import Cookie, Depends, Header, HTTPException, Request
 from sqlalchemy.orm import Session
 
 import security
-from database import get_db
+from database import get_control_db, get_db
 
 
 def _request_session_token(request: Request) -> Optional[str]:
@@ -166,7 +166,7 @@ def current_hospital_id_for(user: dict, request: Request, db: Session) -> int:
     return request_hospital_id(request, db)
 
 
-def require_platform_admin(request: Request, db: Session = Depends(get_db)) -> dict:
+def require_platform_admin(request: Request, db: Session = Depends(get_control_db)) -> dict:
     """Platform (vendor) admin session. Only the dedicated platform cookie counts: a hospital session,
     however privileged, is never accepted here, and credentials are never read from headers or URLs."""
     import platform_service
@@ -178,7 +178,7 @@ def require_platform_admin(request: Request, db: Session = Depends(get_db)) -> d
     return admin
 
 
-def require_org_admin(request: Request, db: Session = Depends(get_db)) -> dict:
+def require_org_admin(request: Request, db: Session = Depends(get_control_db)) -> dict:
     """Organization (hospital group) admin session: only the dedicated cookie counts."""
     import org_service
     admin = org_service.get_session_admin(db, request.cookies.get(org_service.ORG_COOKIE_NAME),

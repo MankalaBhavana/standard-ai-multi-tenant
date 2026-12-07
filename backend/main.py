@@ -64,10 +64,20 @@ def on_startup():
     restored Postgres dump / SQLAlchemy models, not created here)."""
     import schema_setup
     import seed_lab_catalogue
-    from database import engine
-    schema_setup.ensure_schema()
+    import tenancy
+    from database import DEFAULT_HOSPITAL_CODE, engine
+    from sqlalchemy import text
+    schema_setup.ensure_schema()  # the control database
+    with engine.connect() as conn:
+        own_databases = [r[0] for r in conn.execute(text("SELECT db_name FROM hospitals WHERE db_name IS NOT NULL ORDER BY id"))]
+    for db_name in own_databases:  # every hospital's own database gets the same schema upgrades
+        try:
+            schema_setup.ensure_schema(tenancy.admin_engine_for(db_name), enforce_rls=False)
+        except Exception:
+            logger.exception("[tenant] could not upgrade database %s", db_name)
     seed_lab_catalogue.ensure_seeded_all_hospitals(engine)
-    with db_session() as db:
+    default_row = tenancy.lookup_by_code(DEFAULT_HOSPITAL_CODE)
+    with db_session(hospital_id=default_row["id"] if default_row else None) as db:
         security.create_default_users(db)
     import platform_service
     with db_session() as db:

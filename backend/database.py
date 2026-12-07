@@ -65,6 +65,7 @@ def _normalize_url(url: str) -> str:
 # a plain role (DATABASE_URL), because Postgres never applies row-level security to a superuser or table
 # owner. Set MIGRATION_DATABASE_URL to the owner; when unset, one connection serves both (single-role setups).
 _MIGRATION_URL = (os.getenv("MIGRATION_DATABASE_URL") or "").strip()
+ADMIN_DATABASE_URL = _normalize_url(_MIGRATION_URL) if _MIGRATION_URL else DATABASE_URL
 if _MIGRATION_URL:
     admin_engine = create_engine(
         _normalize_url(_MIGRATION_URL), pool_pre_ping=True, future=True,
@@ -106,8 +107,10 @@ event.listen(SessionLocal, "after_begin", _bind_tenant)
 
 
 def get_db(request: Request):
-    """FastAPI dependency: yields a SQLAlchemy Session per-request, bound to the request's hospital."""
-    db = SessionLocal()
+    """FastAPI dependency: yields a SQLAlchemy Session per-request, connected to the DATABASE of the
+    request's hospital (see tenancy.engine_for_request) and bound to that hospital."""
+    import tenancy
+    db = SessionLocal(bind=tenancy.engine_for_request(request))
     db.info[REQUEST_KEY] = request
     try:
         yield db
@@ -124,9 +127,19 @@ def get_audited_db(request: Request):
     """FastAPI dependency for routes that log every write to audit_logs. A write whose
     audit row cannot be stored is rolled back instead of being saved unaudited, and a
     request that fails part-way leaves nothing half-committed."""
-    db = SessionLocal()
+    import tenancy
+    db = SessionLocal(bind=tenancy.engine_for_request(request))
     db.info[DEFER_COMMIT_KEY] = True
     db.info[REQUEST_KEY] = request
+    try:
+        yield db
+    finally:
+        db.close()
+
+
+def get_control_db():
+    """Session on the CONTROL database (hospital registry, platform admins, organizations)."""
+    db = SessionLocal()
     try:
         yield db
     finally:
@@ -139,9 +152,12 @@ def db_session(hospital_id: int | None = None, bypass_rls: bool = False):
 
     Pass `hospital_id` to act as one hospital, or `bypass_rls=True` for trusted internal jobs that must
     see every hospital (startup seeding). With neither, tenant tables are invisible (fail closed)."""
-    db = SessionLocal()
     if hospital_id is not None:
+        import tenancy
+        db = SessionLocal(bind=tenancy.engine_for_hospital(int(hospital_id)))
         db.info[HOSPITAL_KEY] = int(hospital_id)
+    else:
+        db = SessionLocal()
     if bypass_rls:
         db.info[BYPASS_KEY] = True
     try:

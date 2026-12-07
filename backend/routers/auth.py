@@ -21,6 +21,17 @@ import legacy_queries as lq
 router = APIRouter(prefix="/api", tags=["auth"])
 
 
+def require_shared_accounts():
+    """One login across several hospitals needs accounts that span hospitals. With a database per hospital
+    each hospital's users are fully separate, so these routes are off unless SHARED_ACCOUNTS=true (only
+    meaningful while hospitals still share one database)."""
+    if (os.getenv("SHARED_ACCOUNTS") or "").strip().lower() not in ("1", "true", "on", "yes"):
+        raise HTTPException(status_code=404, detail="Not found")
+
+
+_SHARED = [Depends(require_shared_accounts)]
+
+
 def _session_cookie_kwargs(request: Request):
     secure_cookie = request.url.scheme == "https" or (os.getenv("SESSION_COOKIE_SECURE", "").lower() == "true")
     same_site = os.getenv("SESSION_COOKIE_SAMESITE", "Lax")
@@ -84,7 +95,7 @@ def _open_session(request: Request, response: Response, db: Session, user_row, p
     return payload
 
 
-@router.post("/auth/account-login")
+@router.post("/auth/account-login", dependencies=_SHARED)
 def account_login(request: Request, response: Response, payload: dict = Body(...), db: Session = Depends(get_db)):
     """Sign in once with e-mail or username + password. One hospital: session starts. Several: the client gets the
     list and a one-time ticket, then calls /auth/select-hospital."""
@@ -106,7 +117,7 @@ def account_login(request: Request, response: Response, payload: dict = Body(...
             "memberships": memberships}
 
 
-@router.post("/auth/select-hospital")
+@router.post("/auth/select-hospital", dependencies=_SHARED)
 def select_hospital(request: Request, response: Response, payload: dict = Body(...), db: Session = Depends(get_db)):
     """Second step of a multi-hospital login. The hospital is only a request: it is accepted when the
     account that proved its password holds an active membership there, and the role comes from that row."""
@@ -123,7 +134,7 @@ def select_hospital(request: Request, response: Response, payload: dict = Body(.
     return {"user": _open_session(request, response, db, user_row, profile), "memberships": accounts.list_memberships(db, account_id)}
 
 
-@router.get("/auth/memberships")
+@router.get("/auth/memberships", dependencies=_SHARED)
 def auth_memberships(request: Request, user: dict = Depends(get_current_user), db: Session = Depends(get_db)):
     if user.get("support_session"):  # a platform support session never exposes the borrowed account
         return {"memberships": [], "current_hospital_id": user.get("hospital_id")}
@@ -133,7 +144,7 @@ def auth_memberships(request: Request, user: dict = Depends(get_current_user), d
     return {"memberships": accounts.list_memberships(db, current.account_id), "current_hospital_id": current.hospital_id}
 
 
-@router.post("/auth/switch-hospital")
+@router.post("/auth/switch-hospital", dependencies=_SHARED)
 def switch_hospital(request: Request, response: Response, payload: dict = Body(...), user: dict = Depends(get_current_user),
                     db: Session = Depends(get_db)):
     """Move the logged-in account to another hospital it belongs to. Works only from a session whose
@@ -157,7 +168,7 @@ def switch_hospital(request: Request, response: Response, payload: dict = Body(.
     return {"user": _open_session(request, response, db, target, profile), "memberships": accounts.list_memberships(db, current.account_id)}
 
 
-@router.post("/auth/account/username")
+@router.post("/auth/account/username", dependencies=_SHARED)
 def account_set_username(request: Request, payload: dict = Body(...), user: dict = Depends(get_current_user), db: Session = Depends(get_db)):
     """Choose the username this account can sign in with (works across all its hospitals)."""
     if user.get("support_session"):
@@ -176,7 +187,7 @@ def account_set_username(request: Request, payload: dict = Body(...), user: dict
     return {"success": True, "username": username}
 
 
-@router.post("/auth/account/change-password")
+@router.post("/auth/account/change-password", dependencies=_SHARED)
 def account_change_password(request: Request, payload: dict = Body(...), user: dict = Depends(get_current_user), db: Session = Depends(get_db)):
     if user.get("support_session"):
         raise HTTPException(status_code=403, detail="Not available in a platform support session.")
@@ -333,7 +344,7 @@ def admin_promote_user(employee_id: str, request: Request, db: Session = Depends
     return {"success": True, "employee_id": employee_id, "user_type": "super_admin"}
 
 
-@router.post("/admin/memberships")
+@router.post("/admin/memberships", dependencies=_SHARED)
 def admin_add_membership(request: Request, payload: dict = Body(...), db: Session = Depends(get_db),
                          hospital_id: int = Depends(current_hospital_id), user: dict = Depends(require_hospital_super_admin)):
     """Give a person access to THIS hospital with the role chosen here. The e-mail may already belong to

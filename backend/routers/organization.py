@@ -12,7 +12,7 @@ import org_service as os_
 import platform_service as ps
 import security
 from common import client_ip
-from database import db_session, get_db
+from database import get_control_db
 from deps import require_org_admin
 
 router = APIRouter(prefix="/api/org", tags=["organization"])
@@ -34,7 +34,7 @@ def _audit(admin: Optional[dict], action: str, request: Request, outcome: str = 
 
 
 @router.post("/auth/login")
-def org_login(request: Request, response: Response, payload: dict = Body(...), db: Session = Depends(get_db)):
+def org_login(request: Request, response: Response, payload: dict = Body(...), db: Session = Depends(get_control_db)):
     username = (payload.get("username") or "").strip()
     result = os_.authenticate(db, username, payload.get("password", ""))
     if result is None:
@@ -52,20 +52,20 @@ def org_login(request: Request, response: Response, payload: dict = Body(...), d
 
 
 @router.post("/auth/logout")
-def org_logout(request: Request, response: Response, db: Session = Depends(get_db)):
+def org_logout(request: Request, response: Response, db: Session = Depends(get_control_db)):
     os_.delete_session(db, request.cookies.get(os_.ORG_COOKIE_NAME))
     response.delete_cookie(os_.ORG_COOKIE_NAME, path="/")
     return {"success": True}
 
 
 @router.get("/auth/me")
-def org_me(response: Response, admin: dict = Depends(require_org_admin), db: Session = Depends(get_db)):
+def org_me(response: Response, admin: dict = Depends(require_org_admin), db: Session = Depends(get_control_db)):
     response.headers["Cache-Control"] = "no-store"
     return {"admin": admin, "hospitals": os_.authorized_hospitals(db, admin)}
 
 
 @router.post("/auth/change-password")
-def org_change_password(request: Request, payload: dict = Body(...), admin: dict = Depends(require_org_admin), db: Session = Depends(get_db)):
+def org_change_password(request: Request, payload: dict = Body(...), admin: dict = Depends(require_org_admin), db: Session = Depends(get_control_db)):
     from sqlalchemy import text
     current = db.execute(text("SELECT password_hash FROM organization_admins WHERE id = :i"), {"i": admin["id"]}).scalar()
     if not security.verify_password(payload.get("current_password", ""), current or ""):
@@ -80,14 +80,14 @@ def org_change_password(request: Request, payload: dict = Body(...), admin: dict
 
 
 @router.get("/hospitals")
-def org_hospitals(admin: dict = Depends(require_org_admin), db: Session = Depends(get_db)):
+def org_hospitals(admin: dict = Depends(require_org_admin), db: Session = Depends(get_control_db)):
     return {"hospitals": os_.authorized_hospitals(db, admin)}
 
 
 @router.get("/reports/summary")
 def org_report_summary(request: Request, hospital_id: list[int] = Query(default=[]), date_from: Optional[str] = Query(None, alias="from"),
                        date_to: Optional[str] = Query(None, alias="to"), admin: dict = Depends(require_org_admin),
-                       db: Session = Depends(get_db)):
+                       db: Session = Depends(get_control_db)):
     """Consolidated, read-only summary across the admin's granted hospitals (or a chosen subset of them)."""
     try:
         scope = os_.resolve_report_scope(db, admin, hospital_id)
@@ -99,9 +99,6 @@ def org_report_summary(request: Request, hospital_id: list[int] = Query(default=
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
     db.close()
-    # Cross-hospital by design, so row-level security is bypassed for this one read-only session; the
-    # queries themselves are limited to the ids in `scope`.
-    with db_session(bypass_rls=True) as report_db:
-        report = os_.consolidated_report(report_db, scope, start, end)
+    report = os_.consolidated_report(scope, start, end)  # each hospital is read from its own database
     _audit(admin, "report", request, details={"hospitals": [h["id"] for h in scope], "from": start.isoformat(), "to": end.isoformat()})
     return report

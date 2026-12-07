@@ -186,39 +186,38 @@ def parse_range(start: Optional[str], end: Optional[str]) -> tuple[date, date]:
     return d_start, d_end
 
 
-def consolidated_report(db: Session, hospitals: list[dict], start: date, end: date) -> dict:
-    """Per-hospital figures plus a column total. Strictly read-only aggregates, always filtered to the
-    given hospital ids (the scope was fixed server-side from the admin's grants)."""
-    ids = [h["id"] for h in hospitals]
-    if not ids:
-        return {"hospitals": [], "totals": _empty_totals(), "from": start.isoformat(), "to": end.isoformat()}
-    params = {"ids": ids, "s": start, "e": end}
-    db.execute(text("SET TRANSACTION READ ONLY"))
-    patients = {r[0]: (r[1], r[2]) for r in db.execute(text("""
-        SELECT hospital_id, COUNT(*), COUNT(*) FILTER (WHERE created_at::date BETWEEN :s AND :e)
-        FROM patients WHERE hospital_id = ANY(:ids) GROUP BY hospital_id"""), params)}
-    appointments = dict(db.execute(text("""
-        SELECT hospital_id, COUNT(*) FROM appointments WHERE hospital_id = ANY(:ids) AND appointment_date::date BETWEEN :s AND :e
-        GROUP BY hospital_id"""), params).fetchall())
-    admissions = dict(db.execute(text("""
-        SELECT hospital_id, COUNT(*) FROM admissions WHERE hospital_id = ANY(:ids) AND admission_date::date BETWEEN :s AND :e
-        GROUP BY hospital_id"""), params).fetchall())
-    billing = {r[0]: r[1:] for r in db.execute(text("""
-        SELECT hospital_id, COUNT(*), COALESCE(SUM(total_amount), 0), COALESCE(SUM(paid_amount), 0),
-               COALESCE(SUM(due_amount), 0), COALESCE(SUM(refunded_amount), 0)
-        FROM invoices WHERE hospital_id = ANY(:ids) AND created_at::date BETWEEN :s AND :e
-          AND COALESCE(is_master_invoice, 0) = 0
-        GROUP BY hospital_id"""), params)}
+def _hospital_figures(hospital: dict, start: date, end: date) -> dict:
+    """Read-only aggregates from ONE hospital's own database."""
+    from database import db_session
+    params = {"h": hospital["id"], "s": start, "e": end}
+    with db_session(hospital_id=hospital["id"]) as db:
+        db.execute(text("SET TRANSACTION READ ONLY"))
+        total_p, new_p = db.execute(text("""
+            SELECT COUNT(*), COUNT(*) FILTER (WHERE created_at::date BETWEEN :s AND :e)
+            FROM patients WHERE hospital_id = :h"""), params).one()
+        appointments = db.execute(text("SELECT COUNT(*) FROM appointments WHERE hospital_id = :h AND appointment_date::date BETWEEN :s AND :e"), params).scalar()
+        admissions = db.execute(text("SELECT COUNT(*) FROM admissions WHERE hospital_id = :h AND admission_date::date BETWEEN :s AND :e"), params).scalar()
+        n_inv, billed, paid, due, refunded = db.execute(text("""
+            SELECT COUNT(*), COALESCE(SUM(total_amount), 0), COALESCE(SUM(paid_amount), 0),
+                   COALESCE(SUM(due_amount), 0), COALESCE(SUM(refunded_amount), 0)
+            FROM invoices WHERE hospital_id = :h AND created_at::date BETWEEN :s AND :e
+              AND COALESCE(is_master_invoice, 0) = 0"""), params).one()
+    return {
+        "hospital_id": hospital["id"], "code": hospital["code"], "name": hospital["name"],
+        "patients_total": total_p, "patients_new": new_p, "appointments": appointments or 0, "admissions": admissions or 0,
+        "invoices": n_inv, "billed": float(billed), "collected": float(paid), "outstanding": float(due), "refunded": float(refunded),
+    }
+
+
+def consolidated_report(hospitals: list[dict], start: date, end: date) -> dict:
+    """Per-hospital figures plus a column total. Each hospital is read from its OWN database, read-only; the
+    hospital list is the admin's server-side grants, never a client-supplied list."""
     rows = []
     for h in hospitals:
-        total_p, new_p = patients.get(h["id"], (0, 0))
-        n_inv, billed, paid, due, refunded = billing.get(h["id"], (0, 0, 0, 0, 0))
-        rows.append({
-            "hospital_id": h["id"], "code": h["code"], "name": h["name"],
-            "patients_total": total_p, "patients_new": new_p,
-            "appointments": appointments.get(h["id"], 0), "admissions": admissions.get(h["id"], 0),
-            "invoices": n_inv, "billed": float(billed), "collected": float(paid), "outstanding": float(due), "refunded": float(refunded),
-        })
+        try:
+            rows.append(_hospital_figures(h, start, end))
+        except Exception:
+            rows.append({**{k: 0 for k in _empty_totals()}, "hospital_id": h["id"], "code": h["code"], "name": h["name"], "unavailable": True})
     totals = _empty_totals()
     for row in rows:
         for key in totals:

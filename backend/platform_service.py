@@ -193,8 +193,16 @@ def drop_admin_sessions(db: Session, admin_id: int, keep_token: Optional[str] = 
 
 
 def drop_support_sessions(db: Session, admin_id: int) -> None:
-    """End every hospital session this platform admin opened (support sessions)."""
+    """End every hospital session this platform admin opened (support sessions), in the shared database and
+    in each hospital's own database."""
+    import tenancy
     db.execute(text("DELETE FROM sessions WHERE platform_admin_id = :i"), {"i": admin_id})
+    for (db_name,) in db.execute(text("SELECT db_name FROM hospitals WHERE db_name IS NOT NULL")).fetchall():
+        try:
+            with tenancy.app_engine(db_name).begin() as conn:
+                conn.execute(text("DELETE FROM sessions WHERE platform_admin_id = :i"), {"i": admin_id})
+        except Exception:
+            logger.exception("could not end support sessions in %s", db_name)
 
 
 def support_target_user(db: Session, hospital_id: int):

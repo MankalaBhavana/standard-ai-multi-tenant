@@ -30,7 +30,9 @@ def record(actor: Optional[dict], hospital_id: Optional[int], action: str, *, ou
             payload = json.dumps(details, separators=(",", ":"), default=str)
         except Exception:
             payload = str(details)
-    session = SessionLocal()
+    import tenancy
+    # The audit row belongs to the hospital's own database (or the control database when no hospital applies).
+    session = SessionLocal(bind=tenancy.engine_for_hospital(hospital_id)) if hospital_id else SessionLocal()
     try:
         session.add(AdminAuditLog(
             hospital_id=hospital_id, actor_user_id=actor_user_id, actor_account_id=actor_account_id,

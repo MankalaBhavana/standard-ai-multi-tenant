@@ -976,6 +976,8 @@ class Hospitals(Base):
     disabled_at: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime)
     disabled_reason: Mapped[Optional[str]] = mapped_column(Text)
     created_at: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime, server_default=text('CURRENT_TIMESTAMP'))
+    # Name of this hospital's own database. NULL = still served from the shared (control) database.
+    db_name: Mapped[Optional[str]] = mapped_column(Text)
 
 
 class IcuMonitoring(Base):

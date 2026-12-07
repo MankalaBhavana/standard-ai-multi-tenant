@@ -856,9 +856,13 @@ def ensure_seeded_all_hospitals(engine=None):
         engine = default_engine
     from sqlalchemy import text
     from database import DEFAULT_HOSPITAL_CODE
+    import tenancy
     with engine.connect() as conn:
         hospitals = conn.execute(text("SELECT id, code FROM hospitals WHERE status = 'active' ORDER BY id")).fetchall()
+    shared_engine = engine
     for hid, code in hospitals:
+        # a hospital with its own database is seeded inside that database
+        engine = tenancy.engine_for_hospital(hid)
         if code != DEFAULT_HOSPITAL_CODE:
             raw = engine.raw_connection()
             try:

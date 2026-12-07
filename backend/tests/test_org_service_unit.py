@@ -50,11 +50,24 @@ class ReportBasics(unittest.TestCase):
             org_service.parse_range("not-a-date", None)
 
     def test_empty_scope_returns_empty_report_without_querying(self):
-        db = mock.MagicMock()
-        report = org_service.consolidated_report(db, [], date(2026, 1, 1), date(2026, 1, 2))
+        with mock.patch.object(org_service, "_hospital_figures") as figures:
+            report = org_service.consolidated_report([], date(2026, 1, 1), date(2026, 1, 2))
         self.assertEqual(report["hospitals"], [])
         self.assertEqual(report["totals"]["billed"], 0.0)
-        db.execute.assert_not_called()
+        figures.assert_not_called()
+
+    def test_one_unreachable_hospital_does_not_break_the_report(self):
+        good = {"hospital_id": 1, "code": "a", "name": "A", "patients_total": 2, "patients_new": 1, "appointments": 0, "admissions": 0,
+                "invoices": 1, "billed": 10.0, "collected": 5.0, "outstanding": 5.0, "refunded": 0.0}
+        def fake(h, s, e):
+            if h["id"] == 2:
+                raise RuntimeError("database down")
+            return good
+        with mock.patch.object(org_service, "_hospital_figures", side_effect=fake):
+            report = org_service.consolidated_report([{"id": 1, "code": "a", "name": "A"}, {"id": 2, "code": "b", "name": "B"}],
+                                                     date(2026, 1, 1), date(2026, 1, 2))
+        self.assertEqual(report["totals"]["billed"], 10.0)
+        self.assertTrue(report["hospitals"][1]["unavailable"])
 
     def test_password_policy(self):
         self.assertIsNotNone(org_service.validate_password("short"))
