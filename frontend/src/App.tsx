@@ -4,6 +4,7 @@ import { FiSettings } from "react-icons/fi";
 import AuthView from "./components/AuthView";
 import HospitalSelectView from "./components/HospitalSelectView";
 import HospitalSwitcher from "./components/HospitalSwitcher";
+import SupportBar from "./components/SupportBar";
 import SettingsModal from "./components/SettingsModal";
 import ShareModal from "./components/ShareModal";
 import ExportShareModal from "./components/ExportShareModal";
@@ -1303,16 +1304,7 @@ function App() {
     );
   }
 
-  const supportBanner = user?.support_session ? (
-    <div role="status" style={{ position: "fixed", left: 12, bottom: 12, zIndex: 9999, background: "#7c2d12", color: "#fff", padding: "8px 12px",
-      borderRadius: 8, boxShadow: "0 2px 8px rgba(0,0,0,.3)", fontSize: "0.82rem", display: "flex", gap: 10, alignItems: "center" }}>
-      <span>Platform support session — {user.hospital_name || user.hospital_code}. Every action is logged.</span>
-      <button type="button" style={{ background: "#fff", color: "#7c2d12", border: 0, borderRadius: 6, padding: "3px 8px", cursor: "pointer", fontWeight: 700 }}
-        onClick={() => { void apiFetch("/api/auth/logout", { method: "POST" }).catch(() => undefined).finally(() => window.location.assign("/platform-admin")); }}>
-        End session
-      </button>
-    </div>
-  ) : null;
+  const supportBanner = user?.support_session ? <SupportBar hospitalId={user.hospital_id} hospitalName={user.hospital_name || user.hospital_code} /> : null;
 
   if (!user && pendingSelection) {
     return (
