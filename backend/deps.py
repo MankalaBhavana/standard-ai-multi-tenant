@@ -7,9 +7,6 @@ from sqlalchemy.orm import Session
 import security
 from database import get_db
 
-PLATFORM_ADMIN_USERNAME = (os.getenv("PLATFORM_ADMIN_USERNAME") or "").strip()
-PLATFORM_ADMIN_PASSWORD = (os.getenv("PLATFORM_ADMIN_PASSWORD") or "").strip()
-
 
 def _request_session_token(request: Request) -> Optional[str]:
     token = request.cookies.get(security.SESSION_COOKIE_NAME)
@@ -27,6 +24,10 @@ def get_current_user_optional(request: Request, db: Session = Depends(get_db)) -
     # session alive; only real user-driven requests slide the expiry.
     extend = request.headers.get("X-Background-Refresh") != "1"
     user = security.get_session_user(db, token, extend=extend)
+    if user:
+        # Every later transaction of this request is bound to the hospital of the VERIFIED session
+        # (see database._bind_tenant); nothing the client sends can change it.
+        request.state.hospital_id = user.get("hospital_id")
     db.close()  # release the pooled connection now; the route may open its own session
     if user and extend:
         # main.py turns this into the X-Session-Refreshed response header, which
@@ -96,6 +97,13 @@ class require_hospital_overview:
         return user
 
 
+def require_hospital_super_admin(user: dict = Depends(get_current_user)) -> dict:
+    """Hospital Super Admin of the hospital the session is bound to (never another hospital's)."""
+    if (user.get("user_type") or "").strip().lower() != "super_admin":
+        raise HTTPException(status_code=403, detail={"error": "Forbidden", "message": "Hospital Super Admin access required."})
+    return user
+
+
 def validate_hospital_code(value: str) -> str:
     import re
     code = (value or "").strip().lower()
@@ -107,14 +115,29 @@ def validate_hospital_code(value: str) -> str:
 
 
 def request_hospital_id(request: Request, db: Session = Depends(get_db)) -> int:
-    requested_code = request.headers.get("X-Hospital-Code", "")
-    code = None
-    if requested_code:
-        try:
-            code = validate_hospital_code(requested_code)
-        except HTTPException:
-            code = None
-    return security.resolve_hospital_id(db, code)
+    """Hospital named by the X-Hospital-Code header (only used before a session exists, e.g. login).
+    Unknown or malformed codes are rejected; only a platform admin can create a hospital. The
+    configured default hospital is the one exception, so a fresh install still works."""
+    requested_code = (request.headers.get("X-Hospital-Code") or "").strip()
+    if not requested_code:
+        request.state.hospital_id = security.resolve_hospital_id(db, None)
+        return request.state.hospital_id
+    code = validate_hospital_code_or_none(requested_code)
+    hospital = security.get_hospital_by_code(db, code) if code else None
+    if hospital:
+        request.state.hospital_id = hospital.id
+        return hospital.id
+    if code and code == security.normalize_hospital_code(None):
+        request.state.hospital_id = security.resolve_hospital_id(db, code)
+        return request.state.hospital_id
+    raise HTTPException(status_code=404, detail="Unknown hospital")
+
+
+def validate_hospital_code_or_none(value: str):
+    try:
+        return validate_hospital_code(value)
+    except HTTPException:
+        return None
 
 
 def current_hospital_id(
@@ -135,34 +158,30 @@ def current_hospital_id_for(user: dict, request: Request, db: Session) -> int:
     return request_hospital_id(request, db)
 
 
-async def require_platform_admin(request: Request):
-    body = {}
-    try:
-        if request.method in ("POST", "PUT"):
-            body = await request.json()
-    except Exception:
-        body = {}
-    username = (
-        request.headers.get("X-Platform-Admin-Username")
-        or request.query_params.get("platform_admin_username")
-        or (body or {}).get("platform_admin_username")
-        or ""
-    ).strip()
-    password = (
-        request.headers.get("X-Platform-Admin-Password")
-        or request.query_params.get("platform_admin_password")
-        or (body or {}).get("platform_admin_password")
-        or ""
-    )
+def require_platform_admin(request: Request, db: Session = Depends(get_db)) -> dict:
+    """Platform (vendor) admin session. Only the dedicated platform cookie counts: a hospital session,
+    however privileged, is never accepted here, and credentials are never read from headers or URLs."""
+    import platform_service
+    admin = platform_service.get_session_admin(db, request.cookies.get(platform_service.PLATFORM_COOKIE_NAME),
+                                               extend=request.headers.get("X-Background-Refresh") != "1")
+    db.close()
+    if not admin:
+        raise HTTPException(status_code=401, detail="Platform authentication required")
+    return admin
 
-    admin_user = (os.getenv("PLATFORM_ADMIN_USERNAME") or os.getenv("ONBOARDING_ADMIN_USERNAME") or "").strip()
-    admin_pass = (os.getenv("PLATFORM_ADMIN_PASSWORD") or os.getenv("ONBOARDING_ADMIN_PASSWORD") or "").strip()
 
-    if not username and not password:
-        if not admin_user or not admin_pass:
-            raise HTTPException(status_code=503, detail="Platform admin credentials are not configured")
-        raise HTTPException(status_code=403, detail="Platform admin authentication failed")
+def require_org_admin(request: Request, db: Session = Depends(get_db)) -> dict:
+    """Organization (hospital group) admin session: only the dedicated cookie counts."""
+    import org_service
+    admin = org_service.get_session_admin(db, request.cookies.get(org_service.ORG_COOKIE_NAME),
+                                          extend=request.headers.get("X-Background-Refresh") != "1")
+    db.close()
+    if not admin:
+        raise HTTPException(status_code=401, detail="Organization authentication required")
+    return admin
 
-    if not admin_user or not admin_pass or username != admin_user or password != admin_pass:
-        raise HTTPException(status_code=403, detail="Platform admin authentication failed")
-    return True
+
+def require_platform_root(admin: dict = Depends(require_platform_admin)) -> dict:
+    if not admin.get("is_root"):
+        raise HTTPException(status_code=403, detail="Root platform admin required")
+    return admin

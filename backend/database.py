@@ -3,8 +3,9 @@ from contextlib import contextmanager
 from datetime import timedelta, timezone
 
 import psycopg2.extensions
+from fastapi import Request
 from dotenv import load_dotenv
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker, Session
 
 BASE_DIR = os.path.dirname(__file__)
@@ -56,9 +57,36 @@ IST_TIMEZONE = timezone(timedelta(hours=5, minutes=30))
 DEFAULT_HOSPITAL_CODE = (os.getenv("DEFAULT_HOSPITAL_CODE") or "hosp-default").strip().lower()
 
 
-def get_db():
-    """FastAPI dependency: yields a SQLAlchemy Session per-request."""
+# --- tenant binding -------------------------------------------------------------------------
+# Row-level security and the hospital_id column default read two per-transaction settings:
+#   app.hospital_id  the hospital the current request is bound to (from the VERIFIED session, or from the
+#                    X-Hospital-Code header before login), never from a value the client could forge
+#   app.bypass_rls   'on' only for trusted internal work (startup seeding, migrations)
+# A session learns its hospital from the request it serves (info["request"].state.hospital_id, which
+# deps.py sets once the session is verified) or, outside a request, from info["hospital_id"].
+REQUEST_KEY = "request"
+HOSPITAL_KEY = "hospital_id"
+BYPASS_KEY = "bypass_rls"
+
+
+def _bind_tenant(session, transaction, connection):
+    request = session.info.get(REQUEST_KEY)
+    hospital_id = getattr(getattr(request, "state", None), "hospital_id", None) if request is not None else None
+    if hospital_id is None:
+        hospital_id = session.info.get(HOSPITAL_KEY)
+    connection.exec_driver_sql(
+        "SELECT set_config('app.hospital_id', %s, true), set_config('app.bypass_rls', %s, true)",
+        (str(int(hospital_id)) if hospital_id else "", "on" if session.info.get(BYPASS_KEY) else "off"),
+    )
+
+
+event.listen(SessionLocal, "after_begin", _bind_tenant)
+
+
+def get_db(request: Request):
+    """FastAPI dependency: yields a SQLAlchemy Session per-request, bound to the request's hospital."""
     db = SessionLocal()
+    db.info[REQUEST_KEY] = request
     try:
         yield db
     finally:
@@ -70,12 +98,13 @@ def get_db():
 DEFER_COMMIT_KEY = "defer_commit_until_audit"
 
 
-def get_audited_db():
+def get_audited_db(request: Request):
     """FastAPI dependency for routes that log every write to audit_logs. A write whose
     audit row cannot be stored is rolled back instead of being saved unaudited, and a
     request that fails part-way leaves nothing half-committed."""
     db = SessionLocal()
     db.info[DEFER_COMMIT_KEY] = True
+    db.info[REQUEST_KEY] = request
     try:
         yield db
     finally:
@@ -83,9 +112,16 @@ def get_audited_db():
 
 
 @contextmanager
-def db_session():
-    """Context-manager form for use outside request handlers (startup, scripts)."""
+def db_session(hospital_id: int | None = None, bypass_rls: bool = False):
+    """Context-manager form for use outside request handlers (startup, scripts, background work).
+
+    Pass `hospital_id` to act as one hospital, or `bypass_rls=True` for trusted internal jobs that must
+    see every hospital (startup seeding). With neither, tenant tables are invisible (fail closed)."""
     db = SessionLocal()
+    if hospital_id is not None:
+        db.info[HOSPITAL_KEY] = int(hospital_id)
+    if bypass_rls:
+        db.info[BYPASS_KEY] = True
     try:
         yield db
     finally:

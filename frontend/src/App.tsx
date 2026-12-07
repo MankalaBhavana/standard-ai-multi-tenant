@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { Dispatch, FormEvent, ReactNode, SetStateAction } from "react";
 import { FiSettings } from "react-icons/fi";
 import AuthView from "./components/AuthView";
+import HospitalSelectView from "./components/HospitalSelectView";
+import HospitalSwitcher from "./components/HospitalSwitcher";
 import SettingsModal from "./components/SettingsModal";
 import ShareModal from "./components/ShareModal";
 import ExportShareModal from "./components/ExportShareModal";
@@ -57,6 +59,7 @@ import LabDiagnosticsReportsHistoryPage from "./pages/LabDiagnosticsReportsHisto
 import LabDiagnosticsQualityPage from "./pages/LabDiagnosticsQualityPage";
 import SettingsPage from "./pages/SettingsPage";
 import PlatformAdminPage from "./pages/PlatformAdminPage";
+import OrgPortalPage from "./pages/OrgPortalPage";
 import RegistrationDeskPage from "./pages/RegistrationDeskPage";
 import PatientJourneyPage from "./pages/PatientJourneyPage";
 import DischargeSummaryPage from "./pages/DischargeSummaryPage";
@@ -74,7 +77,7 @@ import { API_BASE, EMPTY_PATIENT_FORM, EMPTY_STATS, LEGACY_MODULE_EXPANSIONS, NA
 import { apiFetch, getHospitalCode, reportError, setHospitalCode } from "./lib/api";
 import { canViewHospitalOverview, getScopedDoctor, isDoctorUser, isNurseUser } from "./lib/access";
 import { resolvePermissions } from "./lib/format";
-import type { DashboardAnalytics, HospitalSummary, Notice, Patient, Stats, User } from "./types";
+import type { DashboardAnalytics, HospitalMembership, HospitalSummary, Notice, Patient, Stats, User } from "./types";
 import { downloadExportBlob } from "./lib/exportShare";
 
 type SidebarIconName = "dashboard" | "add" | "patients" | "readmit" | "billing" | "lab" | "hrms" | "ot" | "employees" | "settings" | "logout" | "profile" | "appointment" | "home" | "prescription" | "pill" | "box" | "cart" | "shield-check" | "chart" | "team" | "user-doctor" | "bed" | "check-circle" | "document-list" | "patient-reach-ai";
@@ -481,6 +484,7 @@ function formatMinutes(ms: number): string {
 
 function App() {
   const isPlatformAdminRoute = typeof window !== "undefined" && window.location.pathname === "/platform-admin";
+  const isOrgPortalRoute = typeof window !== "undefined" && window.location.pathname === "/org";
   const [user, setUser] = useState<User | null>(null);
   const userRef = useRef<User | null>(null);
   userRef.current = user;
@@ -586,6 +590,9 @@ function App() {
     phoneCountryCode?: string | null;
   } | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
+  // Multi-hospital accounts: hospitals the signed-in account may enter, and a pending choice after login.
+  const [memberships, setMemberships] = useState<HospitalMembership[]>([]);
+  const [pendingSelection, setPendingSelection] = useState<{ token: string; memberships: HospitalMembership[] } | null>(null);
   const [dashboardDate, setDashboardDate] = useState(() => {
     const d = new Date();
     const y = d.getFullYear();
@@ -704,7 +711,7 @@ function App() {
   // "/platform-admin" has its own separate auth flow, so it is exempt from
   // this main-session gate.
   const goToLogin = () => {
-    if (typeof window === "undefined" || isPlatformAdminRoute) return;
+    if (typeof window === "undefined" || isPlatformAdminRoute || isOrgPortalRoute) return;
     if (window.location.pathname !== "/login") {
       window.history.replaceState({}, "", "/login");
     }
@@ -742,7 +749,7 @@ function App() {
   useEffect(() => {
     if (typeof window === "undefined" || !authChecked || !user) return;
     const { pathname } = window.location;
-    if (pathname === "/login" || pathname === "/platform-admin") return;
+    if (pathname === "/login" || pathname === "/platform-admin" || pathname === "/org") return;
     const segment = decodeURIComponent(pathname.replace(/^\/+|\/+$/g, ""));
     const normalized = normalizeRouteAlias(segment);
     if (!VALID_PAGE_IDS.has(segment) && !VALID_PAGE_IDS.has(normalized)) {
@@ -985,146 +992,99 @@ function App() {
 
   const recentPatients = useMemo(() => patients.slice(0, 5), [patients]);
 
-  const handleLogin = async (username: string, password: string) => {
-    // Single-tenant login: the hospital is resolved server-side from the
-    // stored default (see request_hospital_id() in app.py) -- no visible
-    // hospital-code field on this form.
-    const inputHospitalCode = getHospitalCode();
-    const data = await apiFetch<{ user: User }>("/api/auth/login", {
-      method: "POST",
-      body: JSON.stringify({ username, password }),
-      headers: { "X-Hospital-Code": inputHospitalCode },
-    });
+  const finishLogin = (loggedIn: User) => {
     setAuthChecked(true);
-    setUser(data.user);
-    const defaultPage = getDefaultPage(data.user);
+    setPendingSelection(null);
+    setUser(loggedIn);
+    const defaultPage = getDefaultPage(loggedIn);
     setPage(defaultPage);
     if (typeof window !== "undefined") {
       window.history.replaceState({}, "", defaultPage === "admin" ? "/admin" : `/${defaultPage}`);
     }
     setNotice({ type: "success", message: "Login successful." });
-    if (resolvePermissions(data.user).includes("patients.read")) {
+    if (resolvePermissions(loggedIn).includes("patients.read")) {
       void loadStats();
       void loadPatients();
-      void loadDashboardAnalytics(undefined, data.user);
-      void loadHospitalSummary(undefined, data.user);
+      void loadDashboardAnalytics(undefined, loggedIn);
+      void loadHospitalSummary(undefined, loggedIn);
     }
   };
 
-  const readPlatformAdminCreds = (form: HTMLFormElement) => ({
-    username: ((form.elements.namedItem("platform_admin_username") as HTMLInputElement)?.value || "").trim(),
-    password: (form.elements.namedItem("platform_admin_password") as HTMLInputElement)?.value || "",
-  });
+  const accountLogin = async (login: string, password: string) => {
+    const data = await apiFetch<{
+      user?: User;
+      hospital_selection_required?: boolean;
+      selection_token?: string;
+      memberships?: HospitalMembership[];
+    }>("/api/auth/account-login", {
+      method: "POST",
+      body: JSON.stringify({ login, password }),
+    });
+    if (data.hospital_selection_required && data.selection_token) {
+      setPendingSelection({ token: data.selection_token, memberships: data.memberships || [] });
+      return;
+    }
+    if (data.user) {
+      setMemberships(data.memberships || []);
+      finishLogin(data.user);
+    }
+  };
 
-  const platformHeaders = (platformAdminUsername: string, platformAdminPassword: string, hospitalCodeValue: string) => ({
-    "Content-Type": "application/json",
-    "X-Hospital-Code": hospitalCodeValue.trim().toLowerCase(),
-    "X-Platform-Admin-Username": platformAdminUsername,
-    "X-Platform-Admin-Password": platformAdminPassword,
-  });
-
-  const handleCreateHospital = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const creds = readPlatformAdminCreds(form);
-    const hospitalCodeValue = ((form.elements.namedItem("hospital_code") as HTMLInputElement)?.value || "").trim().toLowerCase();
-    const hospitalNameValue = ((form.elements.namedItem("hospital_name") as HTMLInputElement)?.value || "").trim();
-
+  const handleLogin = async (username: string, password: string) => {
+    // An e-mail always signs in to a multi-hospital account (hospital chosen after login, role taken from
+    // the membership the server finds). A plain username is tried first as the usual hospital-scoped login
+    // (hospital resolved server-side, see request_hospital_id()); if that fails it is tried as an account username.
+    if (username.includes("@")) {
+      await accountLogin(username, password);
+      return;
+    }
     try {
-      const response = await fetch(`${API_BASE}/api/platform/hospitals`, {
+      const data = await apiFetch<{ user: User }>("/api/auth/login", {
         method: "POST",
-        headers: platformHeaders(creds.username, creds.password, hospitalCodeValue),
-        body: JSON.stringify({ hospital_code: hospitalCodeValue, name: hospitalNameValue || undefined }),
+        body: JSON.stringify({ username, password }),
+        headers: { "X-Hospital-Code": getHospitalCode() },
       });
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload.error || payload.message || "Unable to create hospital.");
-      setNotice({ type: "success", message: `Hospital ${hospitalCodeValue} is ready.` });
-      setHospitalCode(hospitalCodeValue);
-      setHospitalCodeState(hospitalCodeValue);
-    } catch (error) {
-      reportError(setNotice, error as { message?: string; status?: number }, "Unable to create hospital.");
+      finishLogin(data.user);
+    } catch (hospitalLoginError) {
+      try {
+        await accountLogin(username, password);
+      } catch {
+        throw hospitalLoginError;
+      }
     }
   };
 
-  const handleSetupHospitalAdmin = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const creds = readPlatformAdminCreds(form);
-    const hospitalCodeValue = ((form.elements.namedItem("hospital_code") as HTMLInputElement)?.value || "").trim().toLowerCase();
-    const adminUsername = ((form.elements.namedItem("admin_username") as HTMLInputElement)?.value || "").trim();
-    const adminPassword = (form.elements.namedItem("admin_password") as HTMLInputElement)?.value || "";
-    const adminFullName = ((form.elements.namedItem("admin_full_name") as HTMLInputElement)?.value || "").trim();
-    const adminEmail = ((form.elements.namedItem("admin_email") as HTMLInputElement)?.value || "").trim();
-    const adminPhone = ((form.elements.namedItem("admin_phone") as HTMLInputElement)?.value || "").trim();
-    const adminPhoneCountryCode = ((form.elements.namedItem("admin_phone_country_code") as HTMLInputElement)?.value || "+91").trim();
+  const handleSelectHospital = async (hospitalId: number) => {
+    if (!pendingSelection) return;
+    const data = await apiFetch<{ user: User; memberships: HospitalMembership[] }>("/api/auth/select-hospital", {
+      method: "POST",
+      body: JSON.stringify({ selection_token: pendingSelection.token, hospital_id: hospitalId }),
+    });
+    setMemberships(data.memberships || []);
+    finishLogin(data.user);
+  };
 
+  const handleSwitchHospital = async (hospitalId: number) => {
     try {
-      const response = await fetch(`${API_BASE}/api/auth/setup-admin`, {
-        method: "POST",
-        headers: platformHeaders(creds.username, creds.password, hospitalCodeValue),
-        body: JSON.stringify({
-          username: adminUsername,
-          password: adminPassword,
-          full_name: adminFullName,
-          email: adminEmail,
-          phone: adminPhone,
-          phone_country_code: adminPhoneCountryCode,
-        }),
-      });
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload.error || payload.message || "Unable to onboard hospital admin.");
-      setNotice({ type: "success", message: `Admin created for ${hospitalCodeValue}.` });
-      setHospitalCode(hospitalCodeValue);
-      setHospitalCodeState(hospitalCodeValue);
+      await apiFetch("/api/auth/switch-hospital", { method: "POST", body: JSON.stringify({ hospital_id: hospitalId }) });
+      // Reload so nothing loaded for the previous hospital (patients, stats, caches) stays on screen.
+      window.location.assign("/");
     } catch (error) {
-      reportError(setNotice, error as { message?: string; status?: number }, "Unable to onboard hospital admin.");
+      reportError(setNotice, error as { message?: string; status?: number }, "Unable to switch hospital.");
     }
   };
 
-  const handleResetHospitalAdminPassword = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const creds = readPlatformAdminCreds(form);
-    const hospitalCodeValue = ((form.elements.namedItem("hospital_code") as HTMLInputElement)?.value || "").trim().toLowerCase();
-    const adminUsername = ((form.elements.namedItem("admin_username") as HTMLInputElement)?.value || "").trim();
-    const newPassword = (form.elements.namedItem("new_password") as HTMLInputElement)?.value || "";
-
-    try {
-      const response = await fetch(`${API_BASE}/api/platform/hospitals/${encodeURIComponent(hospitalCodeValue)}/admin/reset-password`, {
-        method: "POST",
-        headers: platformHeaders(creds.username, creds.password, hospitalCodeValue),
-        body: JSON.stringify({ username: adminUsername, new_password: newPassword }),
-      });
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload.error || payload.message || "Unable to reset admin password.");
-      setNotice({ type: "success", message: `Admin password reset for ${hospitalCodeValue}.` });
-    } catch (error) {
-      reportError(setNotice, error as { message?: string; status?: number }, "Unable to reset admin password.");
+  useEffect(() => {
+    if (!user) {
+      setMemberships([]);
+      return;
     }
-  };
-
-  const handleToggleHospitalAccess = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const creds = readPlatformAdminCreds(form);
-    const hospitalCodeValue = ((form.elements.namedItem("hospital_code") as HTMLInputElement)?.value || "").trim().toLowerCase();
-    const action = ((form.elements.namedItem("action") as HTMLInputElement)?.value || "").trim().toLowerCase();
-    const reason = ((form.elements.namedItem("reason") as HTMLInputElement)?.value || "").trim();
-    const endpoint = action === "enable" ? "enable" : "disable";
-
-    try {
-      const response = await fetch(`${API_BASE}/api/platform/hospitals/${encodeURIComponent(hospitalCodeValue)}/${endpoint}`, {
-        method: "POST",
-        headers: platformHeaders(creds.username, creds.password, hospitalCodeValue),
-        body: JSON.stringify(endpoint === "disable" ? { reason } : {}),
-      });
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload.error || payload.message || "Unable to update hospital status.");
-      setNotice({ type: "success", message: `Hospital ${hospitalCodeValue} is now ${endpoint === "disable" ? "disabled" : "enabled"}.` });
-    } catch (error) {
-      reportError(setNotice, error as { message?: string; status?: number }, "Unable to update hospital status.");
-    }
-  };
+    let cancelled = false;
+    apiFetch<{ memberships: HospitalMembership[] }>("/api/auth/memberships", { background: true })
+      .then((data) => { if (!cancelled) setMemberships(data.memberships || []); })
+      .catch(() => { if (!cancelled) setMemberships([]); });
+    return () => { cancelled = true; };
+  }, [user?.hospital_id, user?.username]);
 
   const handleLogout = () => {
     void apiFetch("/api/auth/logout", { method: "POST" }).catch(() => {});
@@ -1313,17 +1273,15 @@ function App() {
     setPatientDetailRefreshToken((prev) => prev + 1);
   };
 
+  if (isOrgPortalRoute) {
+    return <OrgPortalPage />;
+  }
+
   if (!authChecked) {
     if (isPlatformAdminRoute) {
       return (
         <>
-          <PlatformAdminPage
-            initialHospitalCode={hospitalCode}
-            onCreateHospital={handleCreateHospital}
-            onSetupHospitalAdmin={handleSetupHospitalAdmin}
-            onResetHospitalAdminPassword={handleResetHospitalAdminPassword}
-            onToggleHospitalAccess={handleToggleHospitalAccess}
-          />
+          <PlatformAdminPage />
           {notice && <Toast notice={notice} onClose={() => setNotice(null)} />}
         </>
       );
@@ -1334,12 +1292,19 @@ function App() {
   if (isPlatformAdminRoute) {
     return (
       <>
-        <PlatformAdminPage
-          initialHospitalCode={hospitalCode}
-          onCreateHospital={handleCreateHospital}
-          onSetupHospitalAdmin={handleSetupHospitalAdmin}
-          onResetHospitalAdminPassword={handleResetHospitalAdminPassword}
-          onToggleHospitalAccess={handleToggleHospitalAccess}
+        <PlatformAdminPage />
+        {notice && <Toast notice={notice} onClose={() => setNotice(null)} />}
+      </>
+    );
+  }
+
+  if (!user && pendingSelection) {
+    return (
+      <>
+        <HospitalSelectView
+          memberships={pendingSelection.memberships}
+          onSelect={handleSelectHospital}
+          onCancel={() => setPendingSelection(null)}
         />
         {notice && <Toast notice={notice} onClose={() => setNotice(null)} />}
       </>
@@ -1517,6 +1482,7 @@ function App() {
                 <span>Main Hospital HIS</span>
               </button>
             )}
+            <HospitalSwitcher memberships={memberships} currentHospitalId={user?.hospital_id} onSwitch={(id) => void handleSwitchHospital(id)} />
             <button
               type="button"
               className="sidebar-tab logout-footer-btn"
@@ -1588,6 +1554,7 @@ function App() {
             </nav>
           </div>
           <div className="sidebar-footer" style={{ padding: "0.75rem 1rem 1rem", borderTop: "1px solid rgba(255, 255, 255, 0.08)" }}>
+            <HospitalSwitcher memberships={memberships} currentHospitalId={user?.hospital_id} onSwitch={(id) => void handleSwitchHospital(id)} />
             <button 
               type="button" 
               className="sidebar-tab logout-footer-btn" 

@@ -2202,6 +2202,12 @@ def update_employee(db, employee_id, data, hospital_id=None):
         if not current:
             return False
 
+        new_type = str(data.get("user_type") or "").strip().lower()
+        new_status = str(data.get("status") or "").strip().lower()
+        if (new_type and new_type != "super_admin") or new_status == "inactive":
+            if _is_protected_super_admin(cursor, employee_id, scoped_hospital_id):
+                raise ValueError(PROTECTED_SUPER_ADMIN_MSG)
+
         def value(key):
             return data[key] if key in data else current.get(key)
 
@@ -2272,14 +2278,24 @@ def activate_employee(db, employee_id, hospital_id=None):
 
 
 
-PROTECTED_SUPER_ADMIN_MSG = ("Super Admin accounts are protected and cannot be deleted or deactivated. "
-                             "They are the hospital's root credentials.")
+PROTECTED_SUPER_ADMIN_MSG = ("This is the hospital's last active Super Admin, so it cannot be demoted, deactivated or deleted. "
+                             "Promote or create another Super Admin first.")
 
 
 def _is_protected_super_admin(cursor, employee_id, hospital_id):
-    cursor.execute("SELECT user_type FROM users WHERE employee_id=? AND hospital_id=?", (employee_id, hospital_id))
+    """True when removing this account (deactivate, delete or demote) would leave the hospital without
+    an active Super Admin. All active Super Admin rows of the hospital are locked (FOR UPDATE) until
+    the surrounding transaction ends, so two concurrent requests cannot each remove "the other" one."""
+    cursor.execute("SELECT user_type, status FROM users WHERE employee_id=? AND hospital_id=?", (employee_id, hospital_id))
     row = cursor.fetchone()
-    return bool(row) and str(row[0] or "").strip().lower() == "super_admin"
+    if not row or str(row[0] or "").strip().lower() != "super_admin" or str(row[1] or "").strip().lower() == "inactive":
+        return False
+    cursor.execute(
+        "SELECT employee_id FROM users WHERE hospital_id=? AND user_type='super_admin' AND COALESCE(status,'active') <> 'inactive' FOR UPDATE",
+        (hospital_id,),
+    )
+    others = [r[0] for r in cursor.fetchall() if r[0] != employee_id]
+    return not others
 
 
 def delete_employee(db, employee_id, hospital_id=None):
@@ -13992,7 +14008,7 @@ def init_beds_table(db):
                     """
                     INSERT INTO hospital_beds (ward, room_no, bed_no, bed_type, daily_rate, status, notes)
                     VALUES (?, ?, ?, ?, ?, ?, ?)
-                    ON CONFLICT (ward, bed_no) DO NOTHING
+                    ON CONFLICT (hospital_id, ward, bed_no) DO NOTHING
                     """,
                     b
                 )

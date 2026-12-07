@@ -368,7 +368,7 @@ def update_settings(db, data, username=None):
             cursor.execute(
                 """
                 INSERT INTO diag_settings (key, value, updated_by, updated_at) VALUES ('home_visit_fee', ?, ?, CURRENT_TIMESTAMP)
-                ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = CURRENT_TIMESTAMP
+                ON CONFLICT (hospital_id, key) DO UPDATE SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = CURRENT_TIMESTAMP
                 """,
                 (f"{fee:g}", username),
             )

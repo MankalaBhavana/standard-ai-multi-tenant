@@ -5,6 +5,7 @@ from database import get_db
 from deps import require_permissions, current_hospital_id
 from access_scope import patient_scope, filter_rows
 from common import rows_to_dicts, row_to_dict, validate_required_fields, log_audit_event, client_ip
+import admin_guard
 import legacy_queries as lq
 import legacy_sql
 import security
@@ -21,11 +22,15 @@ def employees_list(db: Session = Depends(get_db), user: dict = Depends(require_p
 
 
 @router.post("/employees")
-def employees_create(payload: dict = Body(...), db: Session = Depends(get_db),
+def employees_create(request: Request, payload: dict = Body(...), db: Session = Depends(get_db),
                       user: dict = Depends(require_permissions("admin.users.create")), hospital_id: int = Depends(current_hospital_id)):
+    # signup_employee honours user_type and also access_role=owner, so judge the role it would really assign.
+    admin_guard.enforce(user, hospital_id, "user.create", ip=client_ip(request),
+                        new_user_type=security.normalize_user_type(payload.get("user_type"), payload.get("access_role"), payload.get("role")))
     result = security.signup_employee(db, payload, allow_admin_creation=True, hospital_id=hospital_id)
     if not result.get("success"):
         raise HTTPException(status_code=400, detail=result)
+    admin_guard.record(user, hospital_id, "user.create", target=result.get("employee_id"), details={"user_type": result.get("user_type")}, ip=client_ip(request))
     return result
 
 
@@ -53,44 +58,76 @@ def employees_get(employee_id: str, db: Session = Depends(get_db), user: dict = 
 
 
 @router.put("/employees/{employee_id}")
-def employees_update(employee_id: str, payload: dict = Body(...), db: Session = Depends(get_db),
+def employees_update(employee_id: str, request: Request, payload: dict = Body(...), db: Session = Depends(get_db),
                       user: dict = Depends(require_permissions("admin.users.update")), hospital_id: int = Depends(current_hospital_id)):
+    target = lq.get_employee(db, employee_id=employee_id, hospital_id=hospital_id)
+    if not target:
+        raise HTTPException(status_code=404, detail="Employee not found")
+    admin_guard.enforce(user, hospital_id, "user.update", target=row_to_dict(target), ip=client_ip(request),
+                        new_user_type=admin_guard.requested_user_type(payload),
+                        new_access_role=payload.get("access_role") if "access_role" in payload else None,
+                        module_access_changed="module_access" in payload, new_status=payload.get("status"))
     phones, phone_error = security.normalize_user_phones(payload, partial=True)
     if phone_error:
         raise HTTPException(status_code=400, detail=phone_error)
-    if not lq.update_employee(db, employee_id, {**payload, **phones}, hospital_id=hospital_id):
+    try:
+        updated = lq.update_employee(db, employee_id, {**payload, **phones}, hospital_id=hospital_id)
+    except ValueError as exc:
+        admin_guard.record(user, hospital_id, "user.update", outcome="denied", target=employee_id, details={"reason": str(exc)}, ip=client_ip(request))
+        raise HTTPException(status_code=409, detail=str(exc))
+    if not updated:
         raise HTTPException(status_code=404, detail="Employee not found")
+    admin_guard.record(user, hospital_id, "user.update", target=employee_id, ip=client_ip(request),
+                       details={k: payload[k] for k in ("user_type", "status", "access_role") if k in payload})
     return {"status": "ok"}
 
 
 @router.delete("/employees/{employee_id}")
-def employees_delete(employee_id: str, db: Session = Depends(get_db), user: dict = Depends(require_permissions("admin.users.deactivate"))):
+def employees_delete(employee_id: str, request: Request, db: Session = Depends(get_db), user: dict = Depends(require_permissions("admin.users.deactivate")),
+                      hospital_id: int = Depends(current_hospital_id)):
+    target = lq.get_employee(db, employee_id=employee_id, hospital_id=hospital_id)
+    if not target:
+        raise HTTPException(status_code=404, detail="Employee not found")
+    admin_guard.enforce(user, hospital_id, "user.delete", target=row_to_dict(target), ip=client_ip(request))
     try:
-        deleted = lq.delete_employee(db, employee_id)
+        deleted = lq.delete_employee(db, employee_id, hospital_id=hospital_id)
     except ValueError as exc:
+        admin_guard.record(user, hospital_id, "user.delete", outcome="denied", target=employee_id, details={"reason": str(exc)}, ip=client_ip(request))
         raise HTTPException(status_code=409, detail=str(exc))
     if not deleted:
         raise HTTPException(status_code=404, detail="Employee not found")
+    admin_guard.record(user, hospital_id, "user.delete", target=employee_id, ip=client_ip(request))
     return {"status": "ok"}
 
 
 @router.post("/employees/{employee_id}/activate")
-def employees_activate(employee_id: str, db: Session = Depends(get_db), user: dict = Depends(require_permissions("admin.users.deactivate")),
+def employees_activate(employee_id: str, request: Request, db: Session = Depends(get_db), user: dict = Depends(require_permissions("admin.users.deactivate")),
                         hospital_id: int = Depends(current_hospital_id)):
+    target = lq.get_employee(db, employee_id=employee_id, hospital_id=hospital_id)
+    if not target:
+        raise HTTPException(status_code=404, detail="Employee not found")
+    admin_guard.enforce(user, hospital_id, "user.activate", target=row_to_dict(target), ip=client_ip(request))
     if not lq.activate_employee(db, employee_id, hospital_id=hospital_id):
         raise HTTPException(status_code=404, detail="Employee not found")
+    admin_guard.record(user, hospital_id, "user.activate", target=employee_id, ip=client_ip(request))
     return {"status": "active"}
 
 
 @router.post("/employees/{employee_id}/deactivate")
-def employees_deactivate(employee_id: str, db: Session = Depends(get_db), user: dict = Depends(require_permissions("admin.users.deactivate")),
+def employees_deactivate(employee_id: str, request: Request, db: Session = Depends(get_db), user: dict = Depends(require_permissions("admin.users.deactivate")),
                           hospital_id: int = Depends(current_hospital_id)):
+    target = lq.get_employee(db, employee_id=employee_id, hospital_id=hospital_id)
+    if not target:
+        raise HTTPException(status_code=404, detail="Employee not found")
+    admin_guard.enforce(user, hospital_id, "user.deactivate", target=row_to_dict(target), new_status="inactive", ip=client_ip(request))
     try:
         deactivated = lq.deactivate_employee(db, employee_id, hospital_id=hospital_id)
     except ValueError as exc:
+        admin_guard.record(user, hospital_id, "user.deactivate", outcome="denied", target=employee_id, details={"reason": str(exc)}, ip=client_ip(request))
         raise HTTPException(status_code=409, detail=str(exc))
     if not deactivated:
         raise HTTPException(status_code=404, detail="Employee not found")
+    admin_guard.record(user, hospital_id, "user.deactivate", target=employee_id, ip=client_ip(request))
     return {"status": "inactive"}
 
 

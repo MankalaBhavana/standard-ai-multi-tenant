@@ -582,6 +582,17 @@ def reset_hospital_admin_password(db: Session, hospital_id: int, username: str, 
     user.password_hash = hash_password(new_password)
     user.status = "active"
     db.query(Sessions).filter(Sessions.user_id == user.id, Sessions.hospital_id == hospital_id).delete()
+    if user.account_id:
+        # A reset is a security action: the linked e-mail login must not keep the old password, and
+        # every session of that person (in any hospital) ends.
+        from models import Accounts
+        account = db.query(Accounts).filter(Accounts.id == user.account_id).first()
+        if account:
+            account.password_hash = user.password_hash
+            account.failed_attempts = 0
+            account.locked_until = None
+        member_ids = [r[0] for r in db.query(Users.id).filter(Users.account_id == user.account_id).all()]
+        db.query(Sessions).filter(Sessions.user_id.in_(member_ids)).delete(synchronize_session=False)
     db.commit()
     return {"success": True, "message": "Admin password reset successfully."}
 

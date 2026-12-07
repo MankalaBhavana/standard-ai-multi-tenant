@@ -39,9 +39,9 @@ app.add_middleware(
     allow_origins=list(ALLOWED_ORIGINS),
     allow_origin_regex=ALLOWED_ORIGIN_REGEX,
     allow_credentials=True,
-    allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Content-Type", "Authorization", "X-Requested-With", "X-Hospital-Code",
-                   "X-Platform-Admin-Username", "X-Platform-Admin-Password", "X-Background-Refresh"],
+                   "X-Background-Refresh"],
     expose_headers=["X-Session-Refreshed"],
 )
 
@@ -66,9 +66,12 @@ def on_startup():
     import seed_lab_catalogue
     from database import engine
     schema_setup.ensure_schema()
-    seed_lab_catalogue.ensure_seeded(engine)
+    seed_lab_catalogue.ensure_seeded_all_hospitals(engine)
     with db_session() as db:
         security.create_default_users(db)
+    import platform_service
+    with db_session() as db:
+        platform_service.bootstrap_root(db)
 
 
 # ------------------------------------------------------------ error handling --
@@ -99,7 +102,9 @@ async def handle_http_exception(request: Request, exc: HTTPException):
 
 
 # --------------------------------------------------------------- routers --
-from routers.auth import router as auth_router, platform_router
+from routers.auth import router as auth_router
+from routers.platform import router as platform_router
+from routers.organization import router as org_router
 from routers.clinical import router as clinical_router
 from routers.patients import router as patients_router
 from routers.employees_bed import router as employees_bed_router
@@ -119,7 +124,7 @@ from routers.patient_history import router as patient_history_router
 
 from access_scope import patient_access_guard
 
-for r in (auth_router, platform_router):
+for r in (auth_router, platform_router, org_router):
     app.include_router(r)
 # Data routers: a doctor-linked login can never reach another doctor's patient, even via direct API calls.
 for r in (

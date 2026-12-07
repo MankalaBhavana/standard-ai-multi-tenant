@@ -2047,7 +2047,9 @@ class Users(Base):
         CheckConstraint("status = ANY (ARRAY['active'::text, 'inactive'::text])", name='users_status_check'),
         CheckConstraint("user_type = ANY (ARRAY['super_admin'::text, 'admin'::text, 'normal'::text])", name='users_user_type_check'),
         PrimaryKeyConstraint('id', name='users_pkey'),
-        UniqueConstraint('username', name='users_username_key'),
+        ForeignKeyConstraint(['account_id'], ['accounts.id'], ondelete='SET NULL', name='users_account_id_fkey'),
+        Index('uq_users_hospital_username_lower', 'hospital_id', text('lower(username)'), unique=True),
+        Index('idx_users_account', 'account_id'),
         Index('idx_users_hospital_employee_id', 'hospital_id', 'employee_id', postgresql_where='(employee_id IS NOT NULL)', unique=True),
         Index('idx_users_hospital_username', 'hospital_id', 'username'),
         Index('idx_users_username', 'username')
@@ -2076,6 +2078,8 @@ class Users(Base):
     doctor_name: Mapped[Optional[str]] = mapped_column(Text)
     created_at: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime, server_default=text('CURRENT_TIMESTAMP'))
     hospital_id: Mapped[Optional[int]] = mapped_column(Integer)
+    # Login identity this per-hospital membership belongs to (see accounts.py). NULL = legacy hospital-only login.
+    account_id: Mapped[Optional[int]] = mapped_column(Integer)
 
     sessions: Mapped[list['Sessions']] = relationship('Sessions', back_populates='user')
 
@@ -2806,4 +2810,119 @@ class PreBooking(Base):
     appointment_id: Mapped[Optional[int]] = mapped_column(Integer)
     created_at: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime, server_default=text('CURRENT_TIMESTAMP'))
     updated_at: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime, server_default=text('CURRENT_TIMESTAMP'))
+
+
+class Accounts(Base):
+    """One global login. Each hospital the person works at is a `users` row with account_id = this id."""
+    __tablename__ = 'accounts'
+    __table_args__ = (
+        CheckConstraint("status = ANY (ARRAY['active'::text, 'inactive'::text])", name='accounts_status_check'),
+        PrimaryKeyConstraint('id', name='accounts_pkey'),
+        Index('uq_accounts_email_lower', text('lower(email)'), unique=True),
+        Index('uq_accounts_username_lower', text('lower(username)'), unique=True, postgresql_where=text('username IS NOT NULL')),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    email: Mapped[str] = mapped_column(Text, nullable=False)
+    username: Mapped[Optional[str]] = mapped_column(Text)
+    password_hash: Mapped[str] = mapped_column(Text, nullable=False)
+    full_name: Mapped[Optional[str]] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("'active'::text"))
+    failed_attempts: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text('0'))
+    locked_until: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(True))
+    last_login_at: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(True))
+    created_at: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(True), server_default=text('CURRENT_TIMESTAMP'))
+
+
+class LoginSelections(Base):
+    """One-time, short-lived ticket issued after a successful account login that has several hospitals."""
+    __tablename__ = 'login_selections'
+    __table_args__ = (
+        PrimaryKeyConstraint('id', name='login_selections_pkey'),
+        UniqueConstraint('token_hash', name='login_selections_token_hash_key'),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    token_hash: Mapped[str] = mapped_column(Text, nullable=False)
+    account_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    expires_at: Mapped[datetime.datetime] = mapped_column(DateTime(True), nullable=False)
+    created_at: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(True), server_default=text('CURRENT_TIMESTAMP'))
+
+
+class AdminAuditLog(Base):
+    """Hospital-scoped trail of administrative actions (users, roles, hospital switches), allowed and denied."""
+    __tablename__ = 'admin_audit_log'
+    __table_args__ = (
+        PrimaryKeyConstraint('id', name='admin_audit_log_pkey'),
+        Index('idx_admin_audit_hospital', 'hospital_id', 'id'),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    hospital_id: Mapped[Optional[int]] = mapped_column(Integer)
+    actor_user_id: Mapped[Optional[int]] = mapped_column(Integer)
+    actor_account_id: Mapped[Optional[int]] = mapped_column(Integer)
+    actor_username: Mapped[Optional[str]] = mapped_column(Text)
+    action: Mapped[str] = mapped_column(Text, nullable=False)
+    outcome: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("'allowed'::text"))
+    target: Mapped[Optional[str]] = mapped_column(Text)
+    details: Mapped[Optional[str]] = mapped_column(Text)
+    ip_address: Mapped[Optional[str]] = mapped_column(Text)
+    created_at: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(True), server_default=text('CURRENT_TIMESTAMP'))
+
+
+class PlatformAdmins(Base):
+    """Vendor-side operators who manage hospitals. Not hospital users: no hospital_id, no patient-data access."""
+    __tablename__ = 'platform_admins'
+    __table_args__ = (
+        CheckConstraint("status = ANY (ARRAY['active'::text, 'inactive'::text])", name='platform_admins_status_check'),
+        PrimaryKeyConstraint('id', name='platform_admins_pkey'),
+        Index('uq_platform_admins_username_lower', text('lower(username)'), unique=True),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    username: Mapped[str] = mapped_column(Text, nullable=False)
+    password_hash: Mapped[str] = mapped_column(Text, nullable=False)
+    full_name: Mapped[Optional[str]] = mapped_column(Text)
+    email: Mapped[Optional[str]] = mapped_column(Text)
+    is_root: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text('false'))
+    status: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("'active'::text"))
+    failed_attempts: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text('0'))
+    locked_until: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(True))
+    last_login_at: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(True))
+    created_at: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(True), server_default=text('CURRENT_TIMESTAMP'))
+
+
+class PlatformSessions(Base):
+    __tablename__ = 'platform_sessions'
+    __table_args__ = (
+        ForeignKeyConstraint(['platform_admin_id'], ['platform_admins.id'], ondelete='CASCADE', name='platform_sessions_admin_fkey'),
+        PrimaryKeyConstraint('id', name='platform_sessions_pkey'),
+        UniqueConstraint('token_hash', name='platform_sessions_token_hash_key'),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    platform_admin_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    token_hash: Mapped[str] = mapped_column(Text, nullable=False)
+    expires_at: Mapped[datetime.datetime] = mapped_column(DateTime(True), nullable=False)
+    last_seen: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(True), server_default=text('CURRENT_TIMESTAMP'))
+    created_at: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(True), server_default=text('CURRENT_TIMESTAMP'))
+    ip_address: Mapped[Optional[str]] = mapped_column(Text)
+    user_agent: Mapped[Optional[str]] = mapped_column(Text)
+
+
+class PlatformAuditLog(Base):
+    __tablename__ = 'platform_audit_log'
+    __table_args__ = (
+        PrimaryKeyConstraint('id', name='platform_audit_log_pkey'),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    platform_admin_id: Mapped[Optional[int]] = mapped_column(Integer)
+    admin_username: Mapped[Optional[str]] = mapped_column(Text)
+    action: Mapped[str] = mapped_column(Text, nullable=False)
+    outcome: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("'allowed'::text"))
+    hospital_code: Mapped[Optional[str]] = mapped_column(Text)
+    details: Mapped[Optional[str]] = mapped_column(Text)
+    ip_address: Mapped[Optional[str]] = mapped_column(Text)
+    created_at: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(True), server_default=text('CURRENT_TIMESTAMP'))
 

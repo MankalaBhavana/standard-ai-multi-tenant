@@ -75,4 +75,5 @@ CREATE TABLE IF NOT EXISTS diag_settings (
     updated_by TEXT,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
-INSERT INTO diag_settings (key, value) VALUES ('home_visit_fee', '0') ON CONFLICT (key) DO NOTHING;
+-- (no ON CONFLICT: the key is per hospital once tenant isolation has run, see tenant_isolation.py)
+INSERT INTO diag_settings (key, value) SELECT 'home_visit_fee', '0' WHERE NOT EXISTS (SELECT 1 FROM diag_settings WHERE key = 'home_visit_fee');

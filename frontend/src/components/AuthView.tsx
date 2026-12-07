@@ -248,11 +248,11 @@ export default function AuthView({ onLogin }: Props) {
 
           <form ref={formRef} className="login-form" onSubmit={handleSubmit} noValidate>
             <label className="ui-label" htmlFor="login-username">
-              Username
+              Username or email
               <Input
                 id="login-username"
                 name="username"
-                placeholder="username"
+                placeholder="username or email"
                 autoFocus
                 required
                 autoComplete="username"

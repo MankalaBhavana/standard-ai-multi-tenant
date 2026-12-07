@@ -756,10 +756,10 @@ def emit_sql(wrap_transaction=True):
 -- #{r['sno']} {r['name']}
 INSERT INTO diag_services (code, name, service_type, department, rate, active, specimen_type, preparation_requirements, report_template, created_by)
 SELECT {sql_lit(code)}, {sql_lit(r['name'])}, {sql_lit(stype)}, {sql_lit(dept)}, {r['price']!r}, true, {sql_lit(r['sample'])}, {sql_lit(r['desc'])}, {sql_lit(report_template(r['name'], r['dept']))}, 'seed:swecha-rate-card-2026-08-10'
-WHERE NOT EXISTS (SELECT 1 FROM diag_services WHERE code = {sql_lit(code)} OR lower(trim(name)) = lower(trim({sql_lit(r['name'])})));""")
+WHERE NOT EXISTS (SELECT 1 FROM diag_services WHERE (code = {sql_lit(code)} OR lower(trim(name)) = lower(trim({sql_lit(r['name'])}))) AND hospital_id IS NOT DISTINCT FROM current_hospital());""")
         L.append(f"""INSERT INTO diag_service_pricing_history (service_id, rate, payer_type, changed_by)
 SELECT s.id, s.rate, 'standard', 'seed:swecha-rate-card-2026-08-10' FROM diag_services s
-WHERE s.code = {sql_lit(code)} AND NOT EXISTS (SELECT 1 FROM diag_service_pricing_history h WHERE h.service_id = s.id);""")
+WHERE s.code = {sql_lit(code)} AND s.hospital_id IS NOT DISTINCT FROM current_hospital() AND NOT EXISTS (SELECT 1 FROM diag_service_pricing_history h WHERE h.service_id = s.id);""")
         params = parameters_for(r["name"], r["dept"])
         # attach to the service created above, or to a same-named pre-existing service that has none
         match = f"(s.code = {sql_lit(code)} OR lower(trim(s.name)) = lower(trim({sql_lit(r['name'])})))"
@@ -779,7 +779,7 @@ FROM diag_services s,
  (VALUES
   {values}
  ) AS v(ord, name, data_type, unit, method, ref_low, ref_high, ref_text, critical_low, critical_high, comments)
-WHERE {match} AND s.service_type = 'LAB'
+WHERE {match} AND s.hospital_id IS NOT DISTINCT FROM current_hospital() AND s.service_type = 'LAB'
   AND NOT EXISTS (SELECT 1 FROM diag_service_parameters x WHERE x.service_id = s.id);""")
 
     # Baseline imaging service not present in the Swecha rate card
@@ -787,10 +787,10 @@ WHERE {match} AND s.service_type = 'LAB'
 -- Baseline imaging service: Chest X-Ray – PA View
 INSERT INTO diag_services (code, name, service_type, department, rate, active, turnaround_time, turnaround_hours, report_template, created_by)
 SELECT 'IMG-CXR-001', 'Chest X-Ray – PA View', 'IMAGING', 'Radiology', 400.0, true, '2 hours', 2.0, 'generic', 'seed:baseline-imaging'
-WHERE NOT EXISTS (SELECT 1 FROM diag_services WHERE code = 'IMG-CXR-001' OR lower(trim(name)) = lower(trim('Chest X-Ray – PA View')));
+WHERE NOT EXISTS (SELECT 1 FROM diag_services WHERE (code = 'IMG-CXR-001' OR lower(trim(name)) = lower(trim('Chest X-Ray – PA View'))) AND hospital_id IS NOT DISTINCT FROM current_hospital());
 INSERT INTO diag_service_pricing_history (service_id, rate, payer_type, changed_by)
 SELECT s.id, s.rate, 'standard', 'seed:baseline-imaging' FROM diag_services s
-WHERE s.code = 'IMG-CXR-001' AND NOT EXISTS (SELECT 1 FROM diag_service_pricing_history h WHERE h.service_id = s.id);""")
+WHERE s.code = 'IMG-CXR-001' AND s.hospital_id IS NOT DISTINCT FROM current_hospital() AND NOT EXISTS (SELECT 1 FROM diag_service_pricing_history h WHERE h.service_id = s.id);""")
 
     if wrap_transaction:
         L.append("COMMIT;")
@@ -800,8 +800,15 @@ WHERE s.code = 'IMG-CXR-001' AND NOT EXISTS (SELECT 1 FROM diag_service_pricing_
 SEED_LOCK_ID = 7482915002
 
 
-def ensure_seeded(engine=None):
-    """Idempotently seed all hardcoded test catalogue services and parameters."""
+def _bind(cur, hospital_id):
+    """Run the seed as this hospital (new rows are stamped with it) with RLS bypassed for the lookups."""
+    cur.execute("SELECT set_config('app.hospital_id', %s, false), set_config('app.bypass_rls', 'on', false)", (str(hospital_id),))
+
+
+def ensure_seeded(engine=None, hospital_id=None):
+    """Idempotently seed the test catalogue and parameters for ONE hospital (default: the default hospital).
+
+    The catalogue is per hospital: each hospital owns its copy and can edit prices independently."""
     if engine is None:
         from database import engine as default_engine
         engine = default_engine
@@ -809,6 +816,12 @@ def ensure_seeded(engine=None):
     import logging
 
     log = logging.getLogger(__name__)
+    if hospital_id is None:
+        from database import DEFAULT_HOSPITAL_CODE
+        with engine.connect() as conn:
+            hospital_id = conn.execute(text("SELECT id FROM hospitals ORDER BY (code = :c) DESC, id LIMIT 1"), {"c": DEFAULT_HOSPITAL_CODE}).scalar()
+        if hospital_id is None:
+            return
     sql = emit_sql(wrap_transaction=False)
     with engine.connect() as lock_conn:
         lock_conn.execute(text("SELECT pg_advisory_lock(:k)"), {"k": SEED_LOCK_ID})
@@ -816,17 +829,49 @@ def ensure_seeded(engine=None):
             raw = engine.raw_connection()
             try:
                 cur = raw.cursor()
+                _bind(cur, hospital_id)
                 cur.execute(sql)
                 raw.commit()
-                log.info("[seed] lab test catalogue and parameters verified/seeded")
+                log.info("[seed] lab test catalogue and parameters verified/seeded for hospital %s", hospital_id)
             except Exception:
                 raw.rollback()
                 raise
             finally:
+                try:
+                    cur.execute("RESET app.hospital_id; RESET app.bypass_rls")
+                    raw.commit()
+                except Exception:
+                    pass
                 raw.close()
         finally:
             lock_conn.execute(text("SELECT pg_advisory_unlock(:k)"), {"k": SEED_LOCK_ID})
             lock_conn.commit()
+
+
+def ensure_seeded_all_hospitals(engine=None):
+    """Startup: keep the default hospital's catalogue current, and give every other hospital that has no
+    catalogue yet its own copy (a hospital that already has one is never touched or overwritten)."""
+    if engine is None:
+        from database import engine as default_engine
+        engine = default_engine
+    from sqlalchemy import text
+    from database import DEFAULT_HOSPITAL_CODE
+    with engine.connect() as conn:
+        hospitals = conn.execute(text("SELECT id, code FROM hospitals WHERE status = 'active' ORDER BY id")).fetchall()
+    for hid, code in hospitals:
+        if code != DEFAULT_HOSPITAL_CODE:
+            raw = engine.raw_connection()
+            try:
+                cur = raw.cursor()
+                _bind(cur, hid)
+                cur.execute("SELECT 1 FROM diag_services WHERE hospital_id = %s LIMIT 1", (hid,))
+                has_catalogue = cur.fetchone() is not None
+                raw.rollback()
+            finally:
+                raw.close()
+            if has_catalogue:
+                continue
+        ensure_seeded(engine, hid)
 
 
 def report():

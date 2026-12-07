@@ -47,6 +47,16 @@ export interface Notice {
   message: string;
 }
 
+/** One hospital an account may enter, with the role it holds THERE (the server re-checks every switch). */
+export interface HospitalMembership {
+  hospital_id: number;
+  hospital_code: string;
+  hospital_name: string;
+  user_type: UserType;
+  job_role?: string | null;
+  employee_id?: string | null;
+}
+
 export interface User {
   username: string;
   full_name?: string;

@@ -1,16 +1,21 @@
 import os
+import secrets
 from typing import Optional
 
 from fastapi import APIRouter, Body, Cookie, Depends, HTTPException, Query, Request, Response
 from sqlalchemy.orm import Session
 
+import accounts
+import admin_guard
 import security
 from database import get_db
 from deps import (
-    get_current_user, get_current_user_optional, require_permissions,
-    request_hospital_id, current_hospital_id, validate_hospital_code, require_platform_admin,
+    get_current_user, get_current_user_optional, require_permissions, require_hospital_super_admin,
+    request_hospital_id, current_hospital_id,
+    _request_session_token,
 )
-from common import row_to_dict, rows_to_dicts
+from common import row_to_dict, rows_to_dicts, client_ip
+from models import Accounts, AdminAuditLog, Users
 import legacy_queries as lq
 
 router = APIRouter(prefix="/api", tags=["auth"])
@@ -63,6 +68,124 @@ def login(request: Request, response: Response, payload: dict = Body(...), db: S
     return {"user": user_payload}
 
 
+def _open_session(request: Request, response: Response, db: Session, user_row, profile: dict) -> dict:
+    """Create the hospital-scoped session for one membership and return the login payload."""
+    session_token, expires_at = security.create_session(
+        db, user_id=user_row.id, hospital_id=user_row.hospital_id,
+        ip_address=request.headers.get("X-Forwarded-For", request.client.host if request.client else None),
+        user_agent=request.headers.get("User-Agent"),
+    )
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["X-Session-Refreshed"] = "1"
+    response.set_cookie(security.SESSION_COOKIE_NAME, session_token, **_session_cookie_kwargs(request))
+    payload = {k: v for k, v in profile.items() if k != "id"}
+    payload["session_expires_at"] = expires_at.isoformat()
+    payload["session_ttl_seconds"] = security.SESSION_TTL_SECONDS
+    return payload
+
+
+@router.post("/auth/account-login")
+def account_login(request: Request, response: Response, payload: dict = Body(...), db: Session = Depends(get_db)):
+    """Sign in once with e-mail or username + password. One hospital: session starts. Several: the client gets the
+    list and a one-time ticket, then calls /auth/select-hospital."""
+    account = accounts.authenticate_account(db, payload.get("login") or payload.get("email", ""), payload.get("password", ""))
+    if not account:
+        raise HTTPException(status_code=401, detail="Invalid credentials")
+    if isinstance(account, dict):
+        raise HTTPException(status_code=403, detail=account)
+    memberships = accounts.list_memberships(db, account.id)
+    if not memberships:
+        raise HTTPException(status_code=403, detail={"error": "No active hospital access for this account."})
+    if len(memberships) == 1:
+        user_row = accounts.get_membership_user(db, account.id, memberships[0]["hospital_id"])
+        profile = accounts.profile_for_membership(db, user_row)
+        admin_guard.record(profile, user_row.hospital_id, "auth.account_login", ip=client_ip(request), actor_account_id=account.id, actor_user_id=user_row.id)
+        return {"user": _open_session(request, response, db, user_row, profile), "memberships": memberships}
+    response.headers["Cache-Control"] = "no-store"
+    return {"hospital_selection_required": True, "selection_token": accounts.create_selection(db, account.id),
+            "memberships": memberships}
+
+
+@router.post("/auth/select-hospital")
+def select_hospital(request: Request, response: Response, payload: dict = Body(...), db: Session = Depends(get_db)):
+    """Second step of a multi-hospital login. The hospital is only a request: it is accepted when the
+    account that proved its password holds an active membership there, and the role comes from that row."""
+    account_id = accounts.consume_selection(db, payload.get("selection_token"))
+    if not account_id:
+        raise HTTPException(status_code=401, detail="Login expired. Please sign in again.")
+    user_row = accounts.get_membership_user(db, account_id, payload.get("hospital_id"))
+    if not user_row:
+        admin_guard.record({}, None, "auth.select_hospital", outcome="denied", actor_account_id=account_id,
+                           details={"requested_hospital_id": payload.get("hospital_id")}, ip=client_ip(request))
+        raise HTTPException(status_code=403, detail="You do not have access to that hospital.")
+    profile = accounts.profile_for_membership(db, user_row)
+    admin_guard.record(profile, user_row.hospital_id, "auth.select_hospital", ip=client_ip(request), actor_account_id=account_id, actor_user_id=user_row.id)
+    return {"user": _open_session(request, response, db, user_row, profile), "memberships": accounts.list_memberships(db, account_id)}
+
+
+@router.get("/auth/memberships")
+def auth_memberships(request: Request, user: dict = Depends(get_current_user), db: Session = Depends(get_db)):
+    current = accounts.session_membership(db, _request_session_token(request))
+    if not current or not current.account_id:
+        return {"memberships": [], "current_hospital_id": user.get("hospital_id")}
+    return {"memberships": accounts.list_memberships(db, current.account_id), "current_hospital_id": current.hospital_id}
+
+
+@router.post("/auth/switch-hospital")
+def switch_hospital(request: Request, response: Response, payload: dict = Body(...), user: dict = Depends(get_current_user),
+                    db: Session = Depends(get_db)):
+    """Move the logged-in account to another hospital it belongs to. Works only from a session whose
+    login is linked to an account, only to hospitals where that account has an active membership."""
+    token = _request_session_token(request)
+    current = accounts.session_membership(db, token)
+    if not current or not current.account_id:
+        raise HTTPException(status_code=403, detail="This login is not linked to a multi-hospital account.")
+    target = accounts.get_membership_user(db, current.account_id, payload.get("hospital_id"))
+    if not target:
+        admin_guard.record(user, current.hospital_id, "auth.switch_hospital", outcome="denied", actor_account_id=current.account_id,
+                           actor_user_id=current.id, details={"requested_hospital_id": payload.get("hospital_id")}, ip=client_ip(request))
+        raise HTTPException(status_code=403, detail="You do not have access to that hospital.")
+    profile = accounts.profile_for_membership(db, target)
+    if target.id != current.id:
+        security.delete_session(db, token)
+    admin_guard.record(profile, target.hospital_id, "auth.switch_hospital", actor_account_id=current.account_id, actor_user_id=target.id,
+                       details={"from_hospital_id": current.hospital_id}, ip=client_ip(request))
+    return {"user": _open_session(request, response, db, target, profile), "memberships": accounts.list_memberships(db, current.account_id)}
+
+
+@router.post("/auth/account/username")
+def account_set_username(request: Request, payload: dict = Body(...), user: dict = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Choose the username this account can sign in with (works across all its hospitals)."""
+    current = accounts.session_membership(db, _request_session_token(request))
+    if not current or not current.account_id:
+        raise HTTPException(status_code=403, detail="This login is not linked to an account.")
+    username = (payload.get("username") or "").strip()
+    if not accounts.is_valid_username(username):
+        raise HTTPException(status_code=400, detail="Username must be 3-64 letters, numbers, dots, dashes or underscores.")
+    if accounts.username_taken(db, username, except_account_id=current.account_id):
+        raise HTTPException(status_code=409, detail="That login username is already taken.")
+    db.query(Accounts).filter(Accounts.id == current.account_id).update({Accounts.username: username})
+    db.commit()
+    admin_guard.record(user, current.hospital_id, "account.set_username", actor_account_id=current.account_id, actor_user_id=current.id, ip=client_ip(request))
+    return {"success": True, "username": username}
+
+
+@router.post("/auth/account/change-password")
+def account_change_password(request: Request, payload: dict = Body(...), user: dict = Depends(get_current_user), db: Session = Depends(get_db)):
+    current = accounts.session_membership(db, _request_session_token(request))
+    if not current or not current.account_id:
+        raise HTTPException(status_code=403, detail="This login is not linked to an account.")
+    account = db.query(Accounts).filter(Accounts.id == current.account_id).one()
+    if not security.verify_password(payload.get("current_password", ""), account.password_hash):
+        raise HTTPException(status_code=400, detail="Current password is incorrect.")
+    error = security.validate_password(payload.get("new_password", ""))
+    if error:
+        raise HTTPException(status_code=400, detail=error)
+    accounts.change_account_password(db, account.id, payload["new_password"])
+    admin_guard.record(user, current.hospital_id, "account.change_password", actor_account_id=account.id, actor_user_id=current.id, ip=client_ip(request))
+    return {"success": True}
+
+
 @router.post("/auth/signup")
 def signup(request: Request, payload: dict = Body(...), db: Session = Depends(get_db)):
     result = security.signup_employee(db, payload, allow_admin_creation=False, hospital_id=request_hospital_id(request, db))
@@ -77,30 +200,6 @@ def check_username(request: Request, username: Optional[str] = None, db: Session
         raise HTTPException(status_code=400, detail={"available": False, "error": "username required"})
     available = not security.check_username_exists(db, username, hospital_id=request_hospital_id(request, db))
     return {"available": available}
-
-
-@router.post("/auth/setup-admin")
-def setup_hospital_admin(request: Request, response: Response, payload: dict = Body(...), db: Session = Depends(get_db), _admin=Depends(require_platform_admin)):
-    hospital_id = request_hospital_id(request, db)
-    result = security.signup_hospital_admin(db, payload, hospital_id=hospital_id)
-    if not result.get("success"):
-        message = (result.get("message") or "").lower()
-        status = 409 if "already configured" in message else 400
-        raise HTTPException(status_code=status, detail=result)
-
-    user = security.authenticate(db, payload.get("username", ""), payload.get("password", ""), hospital_id=hospital_id)
-    if not user:
-        raise HTTPException(status_code=500, detail={"success": False, "message": "Admin created but automatic login failed."})
-
-    session_token, _exp = security.create_session(
-        db, user_id=user["id"], hospital_id=user["hospital_id"],
-        ip_address=request.headers.get("X-Forwarded-For", request.client.host if request.client else None),
-        user_agent=request.headers.get("User-Agent"),
-    )
-    response.status_code = 201
-    response.headers["Cache-Control"] = "no-store"
-    response.set_cookie(security.SESSION_COOKIE_NAME, session_token, **_session_cookie_kwargs(request))
-    return {"success": True, "message": result["message"], "user": {k: v for k, v in user.items() if k != "id"}}
 
 
 @router.get("/auth/session")
@@ -121,17 +220,20 @@ def auth_logout(request: Request, response: Response, db: Session = Depends(get_
 
 @router.post("/admin/create-account")
 def admin_create_account(request: Request, payload: dict = Body(...), db: Session = Depends(get_db),
-                          hospital_id: int = Depends(current_hospital_id), _gate=Depends(require_permissions("admin.users.create"))):
+                          hospital_id: int = Depends(current_hospital_id), user: dict = Depends(require_permissions("admin.users.create"))):
+    admin_guard.enforce(user, hospital_id, "user.create", new_user_type="super_admin", ip=client_ip(request))
     forced_payload = {**payload, "user_type": "super_admin", "module_access": list(security.ASSIGNABLE_MODULES)}
     result = security.signup_employee(db, forced_payload, allow_admin_creation=True, hospital_id=hospital_id)
     if not result.get("success"):
         raise HTTPException(status_code=400, detail=result)
+    admin_guard.record(user, hospital_id, "user.create", target=result.get("employee_id"), details={"user_type": "super_admin"}, ip=client_ip(request))
     return result
 
 
 @router.get("/admin/users")
-def admin_users_list(db: Session = Depends(get_db), _gate=Depends(require_permissions("admin.users.read"))):
-    users = rows_to_dicts(lq.get_all_employees(db))
+def admin_users_list(db: Session = Depends(get_db), _gate=Depends(require_permissions("admin.users.read")),
+                     hospital_id: int = Depends(current_hospital_id)):
+    users = rows_to_dicts(lq.get_all_employees(db, hospital_id=hospital_id))
     for user in users:
         user["module_access"] = security.normalize_module_access(
             user.get("module_access"), user.get("user_type"), user.get("access_role"), user.get("role"),
@@ -140,21 +242,26 @@ def admin_users_list(db: Session = Depends(get_db), _gate=Depends(require_permis
 
 
 @router.post("/admin/users")
-def admin_users_create(payload: dict = Body(...), db: Session = Depends(get_db),
-                        hospital_id: int = Depends(current_hospital_id), _gate=Depends(require_permissions("admin.users.create"))):
+def admin_users_create(request: Request, payload: dict = Body(...), db: Session = Depends(get_db),
+                        hospital_id: int = Depends(current_hospital_id), user: dict = Depends(require_permissions("admin.users.create"))):
     requested_type = str(payload.get("user_type", "normal")).strip().lower()
     user_type = "super_admin" if requested_type == "super_admin" else ("admin" if requested_type == "admin" else "normal")
+    # signup_employee also treats access_role=owner as Super Admin, so judge the role it will really assign.
+    effective_type = security.normalize_user_type(user_type if payload.get("user_type") else None, payload.get("access_role"), payload.get("role"))
+    admin_guard.enforce(user, hospital_id, "user.create", new_user_type=effective_type, ip=client_ip(request))
     module_access = list(security.ASSIGNABLE_MODULES) if user_type in ("super_admin", "admin") else payload.get("module_access", [])
     created_payload = {**payload, "user_type": user_type, "module_access": module_access}
     result = security.signup_employee(db, created_payload, allow_admin_creation=True, hospital_id=hospital_id)
     if not result.get("success"):
         raise HTTPException(status_code=400, detail=result)
+    admin_guard.record(user, hospital_id, "user.create", target=result.get("employee_id"), details={"user_type": user_type}, ip=client_ip(request))
     return result
 
 
 @router.put("/admin/users/{employee_id}")
-def admin_users_update(employee_id: str, payload: dict = Body(...), db: Session = Depends(get_db), _gate=Depends(require_permissions("admin.users.update"))):
-    target = lq.get_employee(db, employee_id=employee_id)
+def admin_users_update(employee_id: str, request: Request, payload: dict = Body(...), db: Session = Depends(get_db),
+                       hospital_id: int = Depends(current_hospital_id), user: dict = Depends(require_permissions("admin.users.update"))):
+    target = lq.get_employee(db, employee_id=employee_id, hospital_id=hospital_id)
     if not target:
         raise HTTPException(status_code=404, detail="Employee not found")
     target = row_to_dict(target)
@@ -164,10 +271,13 @@ def admin_users_update(employee_id: str, payload: dict = Body(...), db: Session 
         list(security.ASSIGNABLE_MODULES) if user_type in ("super_admin", "admin")
         else security.normalize_module_access(payload.get("module_access", []), "normal")
     )
+    admin_guard.enforce(user, hospital_id, "user.update", target=target, ip=client_ip(request), new_user_type=user_type,
+                        new_access_role=payload.get("access_role") if "access_role" in payload else None,
+                        module_access_changed="module_access" in payload, new_status=payload.get("status"))
     phones, phone_error = security.normalize_user_phones(payload, partial=True)
     if phone_error:
         raise HTTPException(status_code=400, detail=phone_error)
-    updated = lq.update_employee(db, employee_id, {
+    changes = {
         **phones,
         "full_name": payload.get("full_name", target.get("full_name")),
         "email": payload.get("email", target.get("email")),
@@ -179,68 +289,93 @@ def admin_users_update(employee_id: str, payload: dict = Body(...), db: Session 
         "access_role": "owner" if user_type == "super_admin" else payload.get("access_role", target.get("access_role")),
         "user_type": user_type,
         "module_access": module_access,
-    })
+    }
+    try:
+        updated = lq.update_employee(db, employee_id, changes, hospital_id=hospital_id)
+    except ValueError as exc:
+        admin_guard.record(user, hospital_id, "user.update", outcome="denied", target=employee_id, details={"reason": str(exc)}, ip=client_ip(request))
+        raise HTTPException(status_code=409, detail=str(exc))
     if not updated:
         raise HTTPException(status_code=404, detail="Employee not found")
+    admin_guard.record(user, hospital_id, "user.update", target=employee_id, ip=client_ip(request), details={
+        "from_user_type": target.get("user_type"), "to_user_type": user_type,
+        "from_status": target.get("status"), "to_status": changes["status"]})
     return {"success": True, "employee_id": employee_id, "module_access": module_access}
 
 
 @router.post("/admin/users/{employee_id}/promote")
-def admin_promote_user(employee_id: str, db: Session = Depends(get_db), _gate=Depends(require_permissions("admin.users.roles.manage"))):
-    target = lq.get_employee(db, employee_id=employee_id)
+def admin_promote_user(employee_id: str, request: Request, db: Session = Depends(get_db),
+                       hospital_id: int = Depends(current_hospital_id), user: dict = Depends(require_permissions("admin.users.roles.manage"))):
+    target = lq.get_employee(db, employee_id=employee_id, hospital_id=hospital_id)
     if not target:
         raise HTTPException(status_code=404, detail="Employee not found")
+    admin_guard.enforce(user, hospital_id, "user.promote", target=row_to_dict(target), new_user_type="super_admin", ip=client_ip(request))
     promoted = lq.update_employee(db, employee_id, {
         "user_type": "super_admin", "access_role": "owner", "module_access": list(security.ASSIGNABLE_MODULES),
-    })
+    }, hospital_id=hospital_id)
     if not promoted:
         raise HTTPException(status_code=404, detail="Employee not found")
+    admin_guard.record(user, hospital_id, "user.promote", target=employee_id, details={"to_user_type": "super_admin"}, ip=client_ip(request))
     return {"success": True, "employee_id": employee_id, "user_type": "super_admin"}
 
 
-# ------------------------------------------------------------- platform --
-
-platform_router = APIRouter(prefix="/api/platform", tags=["platform"])
-
-
-@platform_router.get("/hospitals")
-def platform_hospitals_list(db: Session = Depends(get_db), _gate=Depends(require_platform_admin)):
-    return {"hospitals": rows_to_dicts(security.list_hospitals(db))}
-
-
-@platform_router.post("/hospitals")
-def platform_hospitals_create(payload: dict = Body(...), db: Session = Depends(get_db), _gate=Depends(require_platform_admin)):
-    hospital_code = validate_hospital_code(payload.get("hospital_code", ""))
-    hospital_id, created = security.create_hospital(db, hospital_code, payload.get("name"))
-    hospital = security.get_hospital_by_code(db, hospital_code)
-    return {"created": created, "hospital_id": hospital_id, "hospital": row_to_dict(hospital)}
-
-
-@platform_router.post("/hospitals/{hospital_code}/disable")
-def platform_hospital_disable(hospital_code: str, payload: dict = Body(default={}), db: Session = Depends(get_db), _gate=Depends(require_platform_admin)):
-    code = validate_hospital_code(hospital_code)
-    changed = security.set_hospital_status(db, code, "inactive", reason=(payload or {}).get("reason"))
-    if not changed:
-        raise HTTPException(status_code=404, detail="Hospital not found")
-    return {"success": True, "hospital": row_to_dict(security.get_hospital_by_code(db, code))}
-
-
-@platform_router.post("/hospitals/{hospital_code}/enable")
-def platform_hospital_enable(hospital_code: str, db: Session = Depends(get_db), _gate=Depends(require_platform_admin)):
-    code = validate_hospital_code(hospital_code)
-    changed = security.set_hospital_status(db, code, "active")
-    if not changed:
-        raise HTTPException(status_code=404, detail="Hospital not found")
-    return {"success": True, "hospital": row_to_dict(security.get_hospital_by_code(db, code))}
-
-
-@platform_router.post("/hospitals/{hospital_code}/admin/reset-password")
-def platform_admin_reset_password(hospital_code: str, payload: dict = Body(...), db: Session = Depends(get_db), _gate=Depends(require_platform_admin)):
-    code = validate_hospital_code(hospital_code)
-    hospital = security.get_hospital_by_code(db, code)
-    if not hospital:
-        raise HTTPException(status_code=404, detail="Hospital not found")
-    result = security.reset_hospital_admin_password(db, hospital.id, payload.get("username", ""), payload.get("new_password", ""))
+@router.post("/admin/memberships")
+def admin_add_membership(request: Request, payload: dict = Body(...), db: Session = Depends(get_db),
+                         hospital_id: int = Depends(current_hospital_id), user: dict = Depends(require_hospital_super_admin)):
+    """Give a person access to THIS hospital with the role chosen here. The e-mail may already belong to
+    an account elsewhere (that account then gets a second hospital) or be new (an account is created with
+    the password given). The response is identical either way so it does not reveal which accounts exist.
+    The role in another hospital is never read or copied."""
+    email = accounts.normalize_email(payload.get("email"))
+    if not accounts.is_valid_email(email):
+        raise HTTPException(status_code=400, detail="A valid e-mail is required.")
+    requested_type = security.normalize_user_type(payload.get("user_type"))
+    account = accounts.get_account_by_email(db, email)
+    if account is None:
+        password_error = security.validate_password(payload.get("password", ""))
+        if password_error:
+            raise HTTPException(status_code=400, detail=password_error)
+    already = account is not None and db.query(Users).filter(
+        Users.account_id == account.id, Users.hospital_id == hospital_id).first()
+    if already:
+        raise HTTPException(status_code=409, detail="This person already has access to this hospital.")
+    username = (payload.get("username") or email).strip()
+    if security.check_username_exists(db, username, hospital_id=hospital_id):
+        raise HTTPException(status_code=409, detail="Username already exists in this hospital.")
+    account_username = (payload.get("account_username") or "").strip() or None
+    if account is None and account_username:
+        if not accounts.is_valid_username(account_username):
+            raise HTTPException(status_code=400, detail="Username must be 3-64 letters, numbers, dots, dashes or underscores.")
+        if accounts.username_taken(db, account_username):
+            raise HTTPException(status_code=409, detail="That login username is already taken.")
+    if account is None:
+        account = accounts.create_account(db, email, payload["password"], payload.get("full_name"), username=account_username)
+    # The membership row never receives a usable legacy password: sign-in is through the account.
+    result = security.signup_employee(db, {
+        **payload, "username": username, "email": email, "user_type": requested_type,
+        "module_access": list(security.ASSIGNABLE_MODULES) if requested_type in ("super_admin", "admin") else payload.get("module_access", []),
+        "password": payload.get("password") or (secrets.token_urlsafe(24) + "Aa1!"),
+    }, allow_admin_creation=True, hospital_id=hospital_id)
     if not result.get("success"):
+        db.rollback()
         raise HTTPException(status_code=400, detail=result)
-    return result
+    member = db.query(Users).filter(Users.employee_id == result["employee_id"], Users.hospital_id == hospital_id).one()
+    member.account_id = account.id
+    member.password_hash = security.hash_password(secrets.token_urlsafe(32))
+    db.commit()
+    admin_guard.record(user, hospital_id, "membership.add", target=result["employee_id"], details={"user_type": requested_type}, ip=client_ip(request))
+    return {"success": True, "employee_id": result["employee_id"], "message": "Access granted."}
+
+
+@router.get("/admin/audit-log")
+def admin_audit_log(limit: int = Query(100, ge=1, le=500), before_id: Optional[int] = None, db: Session = Depends(get_db),
+                    hospital_id: int = Depends(current_hospital_id), user: dict = Depends(require_hospital_super_admin)):
+    """This hospital's administrative audit trail (Super Admin only; never another hospital's rows)."""
+    query = db.query(AdminAuditLog).filter(AdminAuditLog.hospital_id == hospital_id)
+    if before_id:
+        query = query.filter(AdminAuditLog.id < before_id)
+    rows = query.order_by(AdminAuditLog.id.desc()).limit(limit).all()
+    return {"entries": [{
+        "id": r.id, "action": r.action, "outcome": r.outcome, "actor": r.actor_username, "target": r.target,
+        "details": r.details, "ip_address": r.ip_address, "created_at": r.created_at.isoformat() if r.created_at else None,
+    } for r in rows]}
