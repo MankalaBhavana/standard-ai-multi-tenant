@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 import org_service
 import platform_service as ps
 import security
-from common import client_ip, row_to_dict
+from common import client_ip
 from database import get_db
 from deps import require_platform_admin, require_platform_root, validate_hospital_code
 from models import Hospitals, PlatformAdmins, PlatformAuditLog
@@ -24,6 +24,14 @@ def _cookie_kwargs(request: Request) -> dict:
     if same_site not in ("Lax", "Strict", "None"):
         same_site = "Strict"
     return dict(httponly=True, secure=secure, samesite=same_site.lower(), path="/")
+
+
+def row_to_dict(hospital) -> Optional[dict]:
+    """Hospitals ORM row -> JSON-safe dict (the shared row helper expects database rows, not ORM objects)."""
+    if hospital is None:
+        return None
+    return {c.name: (getattr(hospital, c.name).isoformat() if hasattr(getattr(hospital, c.name), "isoformat") else getattr(hospital, c.name))
+            for c in hospital.__table__.columns}
 
 
 def _hospital_or_404(db: Session, code: str) -> Hospitals:
