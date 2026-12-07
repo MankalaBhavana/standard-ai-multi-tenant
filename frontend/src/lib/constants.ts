@@ -29,6 +29,9 @@ export const USER_TYPE_LABELS = USER_TYPE_OPTIONS.reduce<Record<string, string>>
 }, {});
 
 export const NAV_ITEMS: NavItem[] = [
+  // 0. Platform (support sessions only): create hospitals, choose one to view and manage
+  { id: "platform-hospitals", label: "Hospitals (Platform)", group: "platform", platformOnly: true, deniedHint: "Only platform admins can manage hospitals." },
+
   // 1. Overview
   { id: "dashboard", label: "Overview Dashboard", group: "overview", module: "dashboard", permission: "patients.read", deniedHint: "You do not have permission to access this module." },
   { id: "analytics", label: "Analysis", group: "overview", module: "analytics", permission: "reports.read", deniedHint: "You do not have permission to access this module." },

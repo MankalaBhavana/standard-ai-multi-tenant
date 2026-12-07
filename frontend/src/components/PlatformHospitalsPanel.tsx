@@ -1,0 +1,178 @@
+import type { FormEvent } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { Button, Input, Label } from "./ui";
+import { PlatformApiError, platformFetch } from "../lib/platformApi";
+
+export type HospitalRow = {
+  id: number; code: string; name: string; status: "active" | "inactive";
+  user_count: number; active_user_count: number; super_admin_count: number; last_activity: string | null; disabled_reason?: string | null;
+};
+
+type Props = {
+  /** Only root platform admins may open a hospital for support. */
+  isRoot: boolean;
+  /** Hospital currently open in a support session (shown as "Current"). */
+  currentHospitalId?: number;
+  /** Called when the platform session has ended (the console returns to its login). */
+  onUnauthorized?: () => void;
+};
+
+const MIN_REASON = 10;
+const field = (form: HTMLFormElement, name: string) => ((form.elements.namedItem(name) as HTMLInputElement | null)?.value || "").trim();
+const when = (value?: string | null) => (value ? new Date(value).toLocaleString() : "—");
+
+/** Create hospitals, see all of them, and open one to view and manage every module. Used by the platform
+ *  console and as the extra "Hospitals" module inside the hospital app during a support session. */
+export default function PlatformHospitalsPanel({ isRoot, currentHospitalId, onUnauthorized }: Props) {
+  const [hospitals, setHospitals] = useState<HospitalRow[]>([]);
+  const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
+  const [target, setTarget] = useState<HospitalRow | null>(null);
+  const [reason, setReason] = useState("");
+  const [dialogError, setDialogError] = useState<string | null>(null);
+  const [opening, setOpening] = useState(false);
+
+  const fail = useCallback((error: unknown, fallback: string) => {
+    if (error instanceof PlatformApiError && error.status === 401) { onUnauthorized?.(); setMessage({ kind: "error", text: "Your platform session ended. Please sign in again." }); return; }
+    setMessage({ kind: "error", text: error instanceof Error ? error.message : fallback });
+  }, [onUnauthorized]);
+
+  const load = useCallback(() => platformFetch<{ hospitals: HospitalRow[] }>("/api/platform/hospitals")
+    .then((d) => setHospitals(d.hospitals)).catch((e) => fail(e, "Unable to load hospitals.")), [fail]);
+  useEffect(() => { void load(); }, [load]);
+
+  const run = async (action: () => Promise<unknown>, success: string, after?: () => Promise<unknown> | void) => {
+    setMessage(null);
+    try { await action(); setMessage({ kind: "ok", text: success }); await after?.(); } catch (error) { fail(error, "Request failed."); }
+  };
+
+  const createHospital = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const username = field(form, "admin_username");
+    const body: Record<string, unknown> = { hospital_code: field(form, "hospital_code").toLowerCase(), name: field(form, "hospital_name") || undefined };
+    if (username) {
+      body.admin = { username, password: (form.elements.namedItem("admin_password") as HTMLInputElement).value,
+        full_name: field(form, "admin_full_name"), email: field(form, "admin_email") };
+    }
+    void run(() => platformFetch("/api/platform/hospitals", { method: "POST", body }), "Hospital created.", async () => { form.reset(); await load(); });
+  };
+
+  const toggle = (h: HospitalRow) => {
+    if (h.status === "active") {
+      const why = window.prompt(`Disable ${h.name}? All of its sessions will end. Reason (optional):`);
+      if (why === null) return;
+      void run(() => platformFetch(`/api/platform/hospitals/${h.code}/disable`, { method: "POST", body: { reason: why } }), `${h.name} disabled.`, load);
+    } else {
+      void run(() => platformFetch(`/api/platform/hospitals/${h.code}/enable`, { method: "POST" }), `${h.name} enabled.`, load);
+    }
+  };
+  const rename = (h: HospitalRow) => {
+    const name = window.prompt("New hospital name:", h.name);
+    if (!name || name.trim() === h.name) return;
+    void run(() => platformFetch(`/api/platform/hospitals/${h.code}`, { method: "PATCH", body: { name } }), "Hospital renamed.", load);
+  };
+  const resetAdminPassword = (h: HospitalRow) => {
+    const username = window.prompt(`Username of the Super Admin of ${h.name}:`);
+    if (!username) return;
+    const password = window.prompt("New password (min 8 characters):");
+    if (!password) return;
+    void run(() => platformFetch(`/api/platform/hospitals/${h.code}/admin/reset-password`, { method: "POST", body: { username, new_password: password } }), "Password reset.");
+  };
+  const onboardAdmin = (h: HospitalRow) => {
+    const username = window.prompt(`First Super Admin username for ${h.name}:`);
+    if (!username) return;
+    const password = window.prompt("Password (min 8 characters):");
+    if (!password) return;
+    void run(() => platformFetch(`/api/platform/hospitals/${h.code}/admin`, { method: "POST", body: { username, password } }), "Super Admin created.", load);
+  };
+
+  const openHospital = (h: HospitalRow) => { setTarget(h); setReason(""); setDialogError(null); };
+  const confirmOpen = async () => {
+    if (!target || opening) return;
+    const text = reason.trim();
+    if (text.length < MIN_REASON) { setDialogError(`Please write at least ${MIN_REASON} characters (${text.length} so far).`); return; }
+    setOpening(true);
+    setDialogError(null);
+    try {
+      await platformFetch(`/api/platform/hospitals/${target.code}/support-session`, { method: "POST", body: { reason: text } });
+      window.location.assign("/dashboard");
+    } catch (error) {
+      if (error instanceof PlatformApiError && error.status === 401) { setTarget(null); fail(error, "Session ended."); }
+      else setDialogError(error instanceof Error ? error.message : "Could not open the hospital.");
+      setOpening(false);
+    }
+  };
+
+  return (
+    <div>
+      {message && (
+        <div role="alert" className={message.kind === "error" ? "login-error" : undefined}
+          style={message.kind === "ok" ? { padding: "0.55rem 0.8rem", borderRadius: 8, background: "#e8f6ee", color: "#1d6b3f", fontWeight: 600 } : undefined}>
+          {message.text}
+        </div>
+      )}
+
+      {target && (
+        <div role="dialog" aria-modal="true" aria-label={`Open ${target.name}`}
+          style={{ position: "fixed", inset: 0, background: "rgba(15,23,42,.55)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 10000, padding: "1rem" }}>
+          <form onSubmit={(e) => { e.preventDefault(); void confirmOpen(); }}
+            style={{ background: "#fff", color: "#0f172a", borderRadius: 12, padding: "1.25rem", width: "100%", maxWidth: 480, boxShadow: "0 10px 30px rgba(0,0,0,.3)" }}>
+            <h3 style={{ marginTop: 0 }}>Open {target.name}</h3>
+            <p className="muted">You will manage all of this hospital's modules and records as its Super Admin. Every action is logged under your name, and the session lasts 30 minutes.</p>
+            <label style={{ display: "block", fontWeight: 600 }}>
+              Reason for access
+              <textarea autoFocus value={reason} rows={3} placeholder="e.g. Investigating billing ticket 42"
+                onChange={(e) => { setReason(e.target.value); setDialogError(null); }}
+                style={{ width: "100%", marginTop: 6, padding: 8, borderRadius: 8, border: "1px solid #cbd5e1", font: "inherit" }} />
+            </label>
+            <div className="muted" style={{ textAlign: "right", fontSize: "0.8rem" }}>{reason.trim().length}/{MIN_REASON} minimum</div>
+            {dialogError && <div className="login-error" role="alert" style={{ margin: "0.5rem 0" }}>{dialogError}</div>}
+            <div style={{ display: "flex", gap: "0.5rem", justifyContent: "flex-end", marginTop: "0.75rem" }}>
+              <Button type="button" variant="ghost" onClick={() => setTarget(null)} disabled={opening}>Cancel</Button>
+              <Button type="submit" variant="primary" disabled={opening || reason.trim().length < MIN_REASON}>{opening ? "Opening..." : "Open hospital"}</Button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      <div style={{ overflowX: "auto" }}>
+        <table className="ui-table" style={{ width: "100%" }}>
+          <thead><tr><th>Hospital</th><th>Status</th><th>Users</th><th>Super Admins</th><th>Last activity</th><th>Actions</th></tr></thead>
+          <tbody>
+            {hospitals.map((h) => (
+              <tr key={h.id}>
+                <td><strong>{h.name}</strong>{h.id === currentHospitalId ? " (current)" : ""}<br /><span className="muted">{h.code}</span></td>
+                <td>{h.status}{h.status === "inactive" && h.disabled_reason ? ` (${h.disabled_reason})` : ""}</td>
+                <td>{h.active_user_count}/{h.user_count}</td>
+                <td>{h.super_admin_count}{h.super_admin_count === 0 ? " ⚠" : ""}</td>
+                <td>{when(h.last_activity)}</td>
+                <td style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap" }}>
+                  {isRoot && h.status === "active" && h.super_admin_count > 0 && h.id !== currentHospitalId && (
+                    <Button type="button" variant="primary" onClick={() => openHospital(h)}>Open hospital</Button>
+                  )}
+                  <Button type="button" variant="ghost" onClick={() => rename(h)}>Rename</Button>
+                  {h.super_admin_count === 0 && <Button type="button" variant="ghost" onClick={() => onboardAdmin(h)}>Add Super Admin</Button>}
+                  <Button type="button" variant="ghost" onClick={() => resetAdminPassword(h)}>Reset admin password</Button>
+                  <Button type="button" variant="ghost" onClick={() => toggle(h)}>{h.status === "active" ? "Disable" : "Enable"}</Button>
+                </td>
+              </tr>
+            ))}
+            {hospitals.length === 0 && <tr><td colSpan={6} className="muted">No hospitals yet.</td></tr>}
+          </tbody>
+        </table>
+      </div>
+
+      <form className="auth-form" onSubmit={createHospital}>
+        <h3>Add hospital</h3>
+        <Label>Hospital code<Input name="hospital_code" placeholder="city-general" required /></Label>
+        <Label>Hospital name<Input name="hospital_name" placeholder="City General Hospital" /></Label>
+        <p className="muted">First Super Admin (optional — can be added later):</p>
+        <Label>Username<Input name="admin_username" autoComplete="off" /></Label>
+        <Label>Password<Input name="admin_password" type="password" autoComplete="new-password" /></Label>
+        <Label>Full name<Input name="admin_full_name" /></Label>
+        <Label>Email<Input name="admin_email" type="email" /></Label>
+        <Button type="submit" variant="primary">Create hospital</Button>
+      </form>
+    </div>
+  );
+}

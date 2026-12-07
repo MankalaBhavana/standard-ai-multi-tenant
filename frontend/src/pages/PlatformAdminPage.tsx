@@ -1,13 +1,10 @@
 import type { FormEvent } from "react";
 import { useCallback, useEffect, useState } from "react";
 import { Button, Input, Label } from "../components/ui";
+import PlatformHospitalsPanel from "../components/PlatformHospitalsPanel";
 import { PlatformApiError, platformFetch } from "../lib/platformApi";
 
 type PlatformAdmin = { id: number; username: string; full_name?: string | null; email?: string | null; is_root: boolean; status?: string; last_login_at?: string | null };
-type HospitalRow = {
-  id: number; code: string; name: string; status: "active" | "inactive";
-  user_count: number; active_user_count: number; super_admin_count: number; last_activity: string | null; disabled_reason?: string | null;
-};
 type AuditEntry = { id: number; admin: string | null; action: string; outcome: string; hospital_code: string | null; details: string | null; created_at: string | null };
 type OrgAdmin = { id: number; username: string; full_name?: string | null; status: string; hospital_ids: number[] };
 type Org = { id: number; code: string; name: string; status: string; hospitals: { id: number; code: string; name: string }[]; admins: OrgAdmin[] };
@@ -26,15 +23,10 @@ export default function PlatformAdminPage() {
   const [checking, setChecking] = useState(true);
   const [tab, setTab] = useState<Tab>("hospitals");
   const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
-  const [hospitals, setHospitals] = useState<HospitalRow[]>([]);
   const [admins, setAdmins] = useState<PlatformAdmin[]>([]);
   const [audit, setAudit] = useState<AuditEntry[]>([]);
   const [orgs, setOrgs] = useState<Org[]>([]);
   const [isolation, setIsolation] = useState<Isolation | null>(null);
-  const [openTarget, setOpenTarget] = useState<HospitalRow | null>(null);
-  const [openReason, setOpenReason] = useState("");
-  const [openError, setOpenError] = useState<string | null>(null);
-  const [opening, setOpening] = useState(false);
 
   const fail = useCallback((error: unknown, fallback: string) => {
     if (error instanceof PlatformApiError && error.status === 401) {
@@ -52,8 +44,6 @@ export default function PlatformAdminPage() {
       .finally(() => setChecking(false));
   }, []);
 
-  const loadHospitals = useCallback(() => platformFetch<{ hospitals: HospitalRow[] }>("/api/platform/hospitals")
-    .then((d) => setHospitals(d.hospitals)).catch((e) => fail(e, "Unable to load hospitals.")), [fail]);
   const loadAdmins = useCallback(() => platformFetch<{ admins: PlatformAdmin[] }>("/api/platform/admins")
     .then((d) => setAdmins(d.admins)).catch((e) => fail(e, "Unable to load platform admins.")), [fail]);
   const loadAudit = useCallback(() => platformFetch<{ entries: AuditEntry[] }>("/api/platform/audit-log?limit=200")
@@ -66,12 +56,11 @@ export default function PlatformAdminPage() {
 
   useEffect(() => {
     if (!admin) return;
-    if (tab === "organizations") { void loadOrgs(); void loadHospitals(); }
+    if (tab === "organizations") void loadOrgs();
     if (tab === "isolation") void loadIsolation();
-    if (tab === "hospitals") void loadHospitals();
     if (tab === "admins" && admin.is_root) void loadAdmins();
     if (tab === "audit") void loadAudit();
-  }, [admin, tab, loadHospitals, loadAdmins, loadAudit, loadOrgs, loadIsolation]);
+  }, [admin, tab, loadAdmins, loadAudit, loadOrgs, loadIsolation]);
 
   const run = async (action: () => Promise<unknown>, success: string, after?: () => Promise<unknown> | void) => {
     setMessage(null);
@@ -101,7 +90,7 @@ export default function PlatformAdminPage() {
   const logout = async () => {
     await platformFetch("/api/platform/auth/logout", { method: "POST" }).catch(() => undefined);
     setAdmin(null);
-    setHospitals([]); setAdmins([]); setAudit([]);
+    setAdmins([]); setAudit([]);
   };
 
   const notice = message && (
@@ -128,70 +117,6 @@ export default function PlatformAdminPage() {
       </div>
     );
   }
-
-  const createHospital = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const username = field(form, "admin_username");
-    const body: Record<string, unknown> = { hospital_code: field(form, "hospital_code").toLowerCase(), name: field(form, "hospital_name") || undefined };
-    if (username) {
-      body.admin = {
-        username, password: (form.elements.namedItem("admin_password") as HTMLInputElement).value,
-        full_name: field(form, "admin_full_name"), email: field(form, "admin_email"),
-      };
-    }
-    void run(() => platformFetch("/api/platform/hospitals", { method: "POST", body }), "Hospital created.", async () => { form.reset(); await loadHospitals(); });
-  };
-
-  const toggle = (h: HospitalRow) => {
-    if (h.status === "active") {
-      const reason = window.prompt(`Disable ${h.name}? All of its sessions will end. Reason (optional):`);
-      if (reason === null) return;
-      void run(() => platformFetch(`/api/platform/hospitals/${h.code}/disable`, { method: "POST", body: { reason } }), `${h.name} disabled.`, loadHospitals);
-    } else {
-      void run(() => platformFetch(`/api/platform/hospitals/${h.code}/enable`, { method: "POST" }), `${h.name} enabled.`, loadHospitals);
-    }
-  };
-
-  const MIN_REASON = 10;
-  const openHospital = (h: HospitalRow) => { setOpenTarget(h); setOpenReason(""); setOpenError(null); };
-  const confirmOpenHospital = async () => {
-    if (!openTarget || opening) return;
-    const reason = openReason.trim();
-    if (reason.length < MIN_REASON) { setOpenError(`Please write at least ${MIN_REASON} characters (${reason.length} so far).`); return; }
-    setOpening(true);
-    setOpenError(null);
-    try {
-      await platformFetch(`/api/platform/hospitals/${openTarget.code}/support-session`, { method: "POST", body: { reason } });
-      window.location.assign("/dashboard");
-    } catch (error) {
-      if (error instanceof PlatformApiError && error.status === 401) { setOpenTarget(null); fail(error, "Session ended."); }
-      else setOpenError(error instanceof Error ? error.message : "Could not open the hospital.");
-      setOpening(false);
-    }
-  };
-
-  const rename = (h: HospitalRow) => {
-    const name = window.prompt("New hospital name:", h.name);
-    if (!name || name.trim() === h.name) return;
-    void run(() => platformFetch(`/api/platform/hospitals/${h.code}`, { method: "PATCH", body: { name } }), "Hospital renamed.", loadHospitals);
-  };
-
-  const resetAdminPassword = (h: HospitalRow) => {
-    const username = window.prompt(`Username of the Super Admin of ${h.name}:`);
-    if (!username) return;
-    const password = window.prompt("New password (min 8 characters):");
-    if (!password) return;
-    void run(() => platformFetch(`/api/platform/hospitals/${h.code}/admin/reset-password`, { method: "POST", body: { username, new_password: password } }), "Password reset.");
-  };
-
-  const onboardAdmin = (h: HospitalRow) => {
-    const username = window.prompt(`First Super Admin username for ${h.name}:`);
-    if (!username) return;
-    const password = window.prompt("Password (min 8 characters):");
-    if (!password) return;
-    void run(() => platformFetch(`/api/platform/hospitals/${h.code}/admin`, { method: "POST", body: { username, password } }), "Super Admin created.", loadHospitals);
-  };
 
   const createPlatformAdmin = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -221,29 +146,6 @@ export default function PlatformAdminPage() {
           <Button type="button" variant="ghost" onClick={() => void logout()}>Sign out</Button>
         </div>
 
-        {openTarget && (
-          <div role="dialog" aria-modal="true" aria-label={`Open ${openTarget.name}`}
-            style={{ position: "fixed", inset: 0, background: "rgba(15,23,42,.55)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 10000, padding: "1rem" }}>
-            <form onSubmit={(e) => { e.preventDefault(); void confirmOpenHospital(); }}
-              style={{ background: "#fff", color: "#0f172a", borderRadius: 12, padding: "1.25rem", width: "100%", maxWidth: 480, boxShadow: "0 10px 30px rgba(0,0,0,.3)" }}>
-              <h3 style={{ marginTop: 0 }}>Open {openTarget.name}</h3>
-              <p className="muted">You will manage all of this hospital's modules and records as its Super Admin. Every action is logged under your name, and the session lasts 30 minutes.</p>
-              <label style={{ display: "block", fontWeight: 600 }}>
-                Reason for access
-                <textarea autoFocus value={openReason} onChange={(e) => { setOpenReason(e.target.value); setOpenError(null); }} rows={3}
-                  placeholder="e.g. Investigating billing ticket 42"
-                  style={{ width: "100%", marginTop: 6, padding: 8, borderRadius: 8, border: "1px solid #cbd5e1", font: "inherit" }} />
-              </label>
-              <div className="muted" style={{ textAlign: "right", fontSize: "0.8rem" }}>{openReason.trim().length}/{MIN_REASON} minimum</div>
-              {openError && <div className="login-error" role="alert" style={{ margin: "0.5rem 0" }}>{openError}</div>}
-              <div style={{ display: "flex", gap: "0.5rem", justifyContent: "flex-end", marginTop: "0.75rem" }}>
-                <Button type="button" variant="ghost" onClick={() => setOpenTarget(null)} disabled={opening}>Cancel</Button>
-                <Button type="submit" variant="primary" disabled={opening || openReason.trim().length < MIN_REASON}>{opening ? "Opening..." : "Open hospital"}</Button>
-              </div>
-            </form>
-          </div>
-        )}
-
         <div role="tablist" style={{ display: "flex", gap: "0.5rem", margin: "1rem 0", flexWrap: "wrap" }}>
           {([["hospitals", "Hospitals"], ["organizations", "Organizations"], ["isolation", "Data isolation"], ...(admin.is_root ? [["admins", "Platform admins"]] : []), ["audit", "Audit log"], ["account", "My account"]] as [Tab, string][]).map(([id, label]) => (
             <Button key={id} type="button" role="tab" aria-selected={tab === id} variant={tab === id ? "primary" : "ghost"} onClick={() => { setMessage(null); setTab(id); }}>{label}</Button>
@@ -251,47 +153,7 @@ export default function PlatformAdminPage() {
         </div>
         {notice}
 
-        {tab === "hospitals" && (
-          <>
-            <div style={{ overflowX: "auto" }}>
-              <table className="ui-table" style={{ width: "100%" }}>
-                <thead><tr><th>Hospital</th><th>Status</th><th>Users</th><th>Super Admins</th><th>Last activity</th><th>Actions</th></tr></thead>
-                <tbody>
-                  {hospitals.map((h) => (
-                    <tr key={h.id}>
-                      <td><strong>{h.name}</strong><br /><span className="muted">{h.code}</span></td>
-                      <td>{h.status}{h.status === "inactive" && h.disabled_reason ? ` (${h.disabled_reason})` : ""}</td>
-                      <td>{h.active_user_count}/{h.user_count}</td>
-                      <td>{h.super_admin_count}{h.super_admin_count === 0 ? " ⚠" : ""}</td>
-                      <td>{when(h.last_activity)}</td>
-                      <td style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap" }}>
-                        {admin.is_root && h.status === "active" && h.super_admin_count > 0 && (
-                          <Button type="button" variant="primary" onClick={() => openHospital(h)}>Open hospital</Button>
-                        )}
-                        <Button type="button" variant="ghost" onClick={() => rename(h)}>Rename</Button>
-                        {h.super_admin_count === 0 && <Button type="button" variant="ghost" onClick={() => onboardAdmin(h)}>Add Super Admin</Button>}
-                        <Button type="button" variant="ghost" onClick={() => resetAdminPassword(h)}>Reset admin password</Button>
-                        <Button type="button" variant="ghost" onClick={() => toggle(h)}>{h.status === "active" ? "Disable" : "Enable"}</Button>
-                      </td>
-                    </tr>
-                  ))}
-                  {hospitals.length === 0 && <tr><td colSpan={6} className="muted">No hospitals yet.</td></tr>}
-                </tbody>
-              </table>
-            </div>
-            <form className="auth-form" onSubmit={createHospital}>
-              <h3>Add hospital</h3>
-              <Label>Hospital code<Input name="hospital_code" placeholder="city-general" required /></Label>
-              <Label>Hospital name<Input name="hospital_name" placeholder="City General Hospital" /></Label>
-              <p className="muted">First Super Admin (optional — can be added later):</p>
-              <Label>Username<Input name="admin_username" autoComplete="off" /></Label>
-              <Label>Password<Input name="admin_password" type="password" autoComplete="new-password" /></Label>
-              <Label>Full name<Input name="admin_full_name" /></Label>
-              <Label>Email<Input name="admin_email" type="email" /></Label>
-              <Button type="submit" variant="primary">Create hospital</Button>
-            </form>
-          </>
-        )}
+        {tab === "hospitals" && <PlatformHospitalsPanel isRoot={admin.is_root} onUnauthorized={() => setAdmin(null)} />}
 
         {tab === "organizations" && (
           <>

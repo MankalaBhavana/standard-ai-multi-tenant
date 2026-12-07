@@ -5,6 +5,7 @@ import AuthView from "./components/AuthView";
 import HospitalSelectView from "./components/HospitalSelectView";
 import HospitalSwitcher from "./components/HospitalSwitcher";
 import SupportBar from "./components/SupportBar";
+import PlatformHospitalsPanel from "./components/PlatformHospitalsPanel";
 import SettingsModal from "./components/SettingsModal";
 import ShareModal from "./components/ShareModal";
 import ExportShareModal from "./components/ExportShareModal";
@@ -76,6 +77,7 @@ import PreBookingPage from "./pages/PreBookingPage";
 import HospitalBrand from "./components/HospitalBrand";
 import { API_BASE, EMPTY_PATIENT_FORM, EMPTY_STATS, LEGACY_MODULE_EXPANSIONS, NAV_ITEMS, PAGE_MODULE_MAP } from "./lib/constants";
 import { apiFetch, getHospitalCode, reportError, setHospitalCode } from "./lib/api";
+import { platformFetch } from "./lib/platformApi";
 import { canViewHospitalOverview, getScopedDoctor, isDoctorUser, isNurseUser } from "./lib/access";
 import { resolvePermissions } from "./lib/format";
 import type { DashboardAnalytics, HospitalMembership, HospitalSummary, Notice, Patient, Stats, User } from "./types";
@@ -120,7 +122,7 @@ export const normalizeRouteAlias = (rawPage: string): string => {
 // URL path so an unknown/stale link (e.g. an old "/login" bookmark) falls
 // back to the dashboard instead of rendering a blank page.
 const VALID_PAGE_IDS = new Set([
-  "access-denied", "accounts", "accounts-doctor-payouts", "accounts-ledger", "accounts-overview", "analytics",
+  "platform-hospitals", "access-denied", "accounts", "accounts-doctor-payouts", "accounts-ledger", "accounts-overview", "analytics",
   "accounts-vendor-payments", "add", "registration", "registration-desk", "patient-registration", "admin", "branding", "bed-management",
   "billing", "billing-aging", "billing-create-invoice", "billing-record-payment",
   "billing-insurance-claims", "billing-invoices", "billing-mode-breakdown", "billing-module-collections",
@@ -623,6 +625,7 @@ function App() {
     return false;
   };
   const canAccessNavItem = (itemId: string, permission?: string, moduleId?: import("./types").ModuleId) => {
+    if (itemId === "platform-hospitals") return Boolean(user?.support_session);
     if (itemId === "employees") return hasPermission("admin.users.read");
     // Doctor Clinicals: attending doctors (linked login) and admins only.
     if (itemId === "doctor-clinicals" && !scopedDoctor && !isNurseUser(user) && !isAdmin) return false;
@@ -636,10 +639,11 @@ function App() {
   };
   const sidebarNavItems = useMemo(
     () => NAV_ITEMS.filter((item) => item.id !== "settings" && !item.hidden && canAccessNavItem(item.id, item.permission, item.module)),
-    [permissions, user?.module_access, user?.job_role, isAdmin]
+    [permissions, user?.module_access, user?.job_role, isAdmin, user?.support_session]
   );
   const sidebarGroups = useMemo(() => {
     const groups: Array<{ key: string; label: string; items: typeof sidebarNavItems }> = [
+      { key: "platform", label: "Platform", items: [] },
       { key: "overview", label: "Overview Module", items: [] },
       { key: "op-management", label: "OP Management Module", items: [] },
       { key: "emergency", label: "Emergency / Casualty", items: [] },
@@ -1055,7 +1059,15 @@ function App() {
       try {
         await accountLogin(username, password);
       } catch {
-        throw hospitalLoginError;
+        // Last, a platform admin signing in from the same page: they get the platform session, then pick a
+        // hospital (all modules, plus the extra Hospitals module) from the console.
+        try {
+          await platformFetch("/api/platform/auth/login", { method: "POST", body: { username, password } });
+          window.location.assign("/platform-admin");
+          return;
+        } catch {
+          throw hospitalLoginError;
+        }
       }
     }
   };
@@ -1896,6 +1908,9 @@ function App() {
 
         {page === "branding" && hasPermission("admin.use") && <BrandingPage key={pageKeys[page] || 0} setNotice={setNotice} />}
 
+        {page === "platform-hospitals" && user?.support_session && (
+          <PlatformHospitalsPanel isRoot currentHospitalId={user.hospital_id} onUnauthorized={() => window.location.assign("/platform-admin")} />
+        )}
         {page === "admin" && hasPermission("admin.users.create") && <AdminPage key={pageKeys[page] || 0} setNotice={setNotice} />}
 
         {page === "access-denied" && (
