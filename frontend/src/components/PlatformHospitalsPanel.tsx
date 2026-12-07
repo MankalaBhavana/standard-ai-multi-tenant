@@ -6,6 +6,8 @@ import { PlatformApiError, platformFetch } from "../lib/platformApi";
 export type HospitalRow = {
   id: number; code: string; name: string; status: "active" | "inactive";
   user_count: number; active_user_count: number; super_admin_count: number; last_activity: string | null; disabled_reason?: string | null;
+  /** Name of the hospital's own database, or "shared" while it is still on the shared one. */
+  database?: string; database_error?: boolean;
 };
 
 type Props = {
@@ -196,6 +198,7 @@ export default function PlatformHospitalsPanel({ isRoot, currentHospitalId, onUn
                     {h.id === currentHospitalId && <span style={{ fontSize: "0.72rem", fontWeight: 700, padding: "2px 8px", borderRadius: 999, background: "#e0ecff", color: "#1e3a8a" }}>Open now</span>}
                   </div>
                   <div className="muted" style={{ marginTop: 2 }}>{h.code}{!active && h.disabled_reason ? ` · ${h.disabled_reason}` : ""}</div>
+                  <div className="muted" style={{ fontSize: "0.8rem" }}>Database: <code>{h.database || "shared"}</code>{h.database_error ? " ⚠ unreachable" : ""}</div>
                 </div>
                 <div style={{ display: "flex", gap: "1.5rem", flexWrap: "wrap", fontSize: "0.88rem" }}>
                   <div><div className="muted">Users</div><strong>{h.active_user_count}</strong> / {h.user_count}</div>
