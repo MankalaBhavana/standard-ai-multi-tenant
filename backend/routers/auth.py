@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 import accounts
 import admin_guard
 import security
-from database import get_db
+from database import get_control_db, get_db
 from deps import (
     get_current_user, get_current_user_optional, require_permissions, require_hospital_super_admin,
     request_hospital_id, current_hospital_id,
@@ -96,7 +96,7 @@ def _open_session(request: Request, response: Response, db: Session, user_row, p
 
 
 @router.post("/auth/account-login", dependencies=_SHARED)
-def account_login(request: Request, response: Response, payload: dict = Body(...), db: Session = Depends(get_db)):
+def account_login(request: Request, response: Response, payload: dict = Body(...), db: Session = Depends(get_control_db)):
     """Sign in once with e-mail or username + password. One hospital: session starts. Several: the client gets the
     list and a one-time ticket, then calls /auth/select-hospital."""
     account = accounts.authenticate_account(db, payload.get("login") or payload.get("email", ""), payload.get("password", ""))
@@ -118,7 +118,7 @@ def account_login(request: Request, response: Response, payload: dict = Body(...
 
 
 @router.post("/auth/select-hospital", dependencies=_SHARED)
-def select_hospital(request: Request, response: Response, payload: dict = Body(...), db: Session = Depends(get_db)):
+def select_hospital(request: Request, response: Response, payload: dict = Body(...), db: Session = Depends(get_control_db)):
     """Second step of a multi-hospital login. The hospital is only a request: it is accepted when the
     account that proved its password holds an active membership there, and the role comes from that row."""
     account_id = accounts.consume_selection(db, payload.get("selection_token"))

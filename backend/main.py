@@ -62,23 +62,38 @@ async def session_refreshed_header(request: Request, call_next):
 def on_startup():
     """Seed the baseline accounts on first run (schema itself comes from the
     restored Postgres dump / SQLAlchemy models, not created here)."""
+    import os
     import schema_setup
     import seed_lab_catalogue
     import tenancy
+    import tenant_provision
     from database import DEFAULT_HOSPITAL_CODE, engine
     from sqlalchemy import text
     schema_setup.ensure_schema()  # the control database
+    with db_session() as db:
+        security.resolve_hospital_id(db, None)  # only a brand-new, empty registry gets the default hospital
+    with engine.begin() as conn:  # a creation that died half-way is not usable
+        conn.execute(text("UPDATE hospitals SET provision_status = 'failed' WHERE provision_status = 'provisioning'"))
+    tenancy.invalidate()
+    # Every hospital ends up with its own database and its own database login.
+    tenant_provision.secure_existing_hospitals()
+    tenant_provision.harden_database_access()
+    if (os.getenv("AUTO_MOVE_SHARED_HOSPITALS") or "true").strip().lower() not in ("0", "false", "off", "no"):
+        for result in tenant_provision.move_shared_hospitals():
+            logger.info("[tenant] moved shared hospital into its own database: %s", result)
+    for result in tenant_provision.upgrade_all_hospital_databases():  # schema upgrades, each recorded per hospital
+        logger.info("[tenant] upgrade: %s", result)
     with engine.connect() as conn:
-        own_databases = [r[0] for r in conn.execute(text("SELECT db_name FROM hospitals WHERE db_name IS NOT NULL ORDER BY id"))]
-    for db_name in own_databases:  # every hospital's own database gets the same schema upgrades
-        try:
-            schema_setup.ensure_schema(tenancy.admin_engine_for(db_name), enforce_rls=False)
-        except Exception:
-            logger.exception("[tenant] could not upgrade database %s", db_name)
+        for hospital_id, db_name in conn.execute(text("SELECT id, db_name FROM hospitals WHERE db_name IS NOT NULL AND provision_status = 'ready'")).fetchall():
+            try:
+                tenant_provision.namespace_files(hospital_id, db_name)
+            except Exception:
+                logger.exception("[tenant] could not move files of hospital %s into its namespace", hospital_id)
     seed_lab_catalogue.ensure_seeded_all_hospitals(engine)
     default_row = tenancy.lookup_by_code(DEFAULT_HOSPITAL_CODE)
-    with db_session(hospital_id=default_row["id"] if default_row else None) as db:
-        security.create_default_users(db)
+    if default_row:
+        with db_session(hospital_id=default_row["id"]) as db:
+            security.create_default_users(db)
     import platform_service
     with db_session() as db:
         platform_service.bootstrap_root(db)

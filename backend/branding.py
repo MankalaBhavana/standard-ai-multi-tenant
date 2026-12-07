@@ -203,12 +203,8 @@ def get_branding(hospital_id=None):
         from database import SessionLocal
         import tenancy
         with (SessionLocal(bind=tenancy.engine_for_hospital(int(hid))) if hid else SessionLocal()) as db:
-            if hid:
-                row = fetch_row(db, int(hid))
-            else:  # no hospital context: use the only configured hospital, if unambiguous
-                rows = db.execute(text("SELECT * FROM document_branding")).mappings().all()
-                customised = [dict(r) for r in rows if _is_custom(dict(r))]
-                row = customised[0] if len(customised) == 1 else None
+            # No hospital context means no custom branding: never guess which hospital's letterhead to use.
+            row = fetch_row(db, int(hid)) if hid else None
         if _is_custom(row):
             result = dict(row)
             result["logo_file"] = abs_path(row.get("logo_path"))

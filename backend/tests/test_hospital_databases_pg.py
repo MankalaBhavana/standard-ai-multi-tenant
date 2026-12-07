@@ -204,6 +204,17 @@ class HospitalDatabaseTests(unittest.TestCase):
         token = cookie_value(cookies, security.SESSION_COOKIE_NAME)
         self.assertEqual([u["username"] for u in call("GET", "/api/admin/users", token=token)[2]["users"]], [f"old_{self.tag}"])
         self.assertEqual(tenant_provision.migrate_existing_hospital(code).get("already"), db_name, "re-running is a no-op")
+        # removing the stale shared copy is refused until a backup exists, then removes only this hospital's copy
+        with self.assertRaises(RuntimeError):
+            tenant_provision.purge_shared_copy(code)
+        import tenant_backup
+        tenant_backup.backup_hospital(code)
+        self.assertEqual(tenant_provision.purge_shared_copy(code)["code"], code)
+        self.db.rollback()
+        self.assertEqual(self.db.execute(text("SELECT COUNT(*) FROM users WHERE hospital_id = :h"), {"h": hid}).scalar(), 0, "stale copy gone")
+        self.assertEqual(self.db.execute(text("SELECT COUNT(*) FROM users WHERE hospital_id = :h"), {"h": other}).scalar(), 1, "other hospital untouched")
+        self.assertIsNotNone(security.get_hospital_by_code(self.db, code), "registry row stays")
+        self.assertEqual(self.login(code, "old")[0], 200, "the hospital still works from its own database")
 
     def test_shared_login_routes_are_off_by_default(self):
         with mock.patch.dict(os.environ, {"SHARED_ACCOUNTS": ""}):

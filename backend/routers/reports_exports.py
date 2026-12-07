@@ -239,11 +239,14 @@ def standard_module_report_export_pdf(payload: dict = Body(default={}), db: Sess
 
 @router.post("/share/upload")
 def share_upload(request: Request, db: Session = Depends(get_db), user: dict = Depends(get_current_user), file: UploadFile = File(...)):
+    hospital_id = int(user["hospital_id"])
     file_bytes = file.file.read()
     filename = file.filename or "export.bin"
     mimetype = file.content_type or "application/octet-stream"
-    file_path = STORAGE.store(doc_type="shared_exports", file_name=filename, data=file_bytes, mime_type=mimetype)
-    share_token = uuid.uuid4().hex
+    file_path = STORAGE.store(hospital_id, doc_type="shared_exports", file_name=filename, data=file_bytes, mime_type=mimetype)
+    # The token names the hospital ("h<ID>.<random>"): a public link has no session, so this is what routes
+    # it to that hospital's own database (see tenancy.engine_for_request).
+    share_token = f"h{hospital_id}.{uuid.uuid4().hex}"
     lq.create_shared_export(db, share_token, file_path, filename, mimetype)
     share_url = f"{request.url.scheme}://{request.url.netloc}/api/share/view/{share_token}"
     return {"share_url": share_url, "share_token": share_token}
@@ -257,7 +260,9 @@ def share_view(share_token: str, db: Session = Depends(get_db)):
     file_path = record["file_path"]
     file_name = record["file_name"] or "export"
     mime_type = record["mime_type"] or "application/octet-stream"
-    file_bytes = STORAGE.read(file_path)
+    import tenancy
+    hospital_id = tenancy.token_hospital_id(share_token)
+    file_bytes = STORAGE.read(file_path, hospital_id)
     if not file_bytes:
         raise HTTPException(status_code=404, detail="Shared file content unavailable")
     return StreamingResponse(io.BytesIO(file_bytes), media_type=mime_type,

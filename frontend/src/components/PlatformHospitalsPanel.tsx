@@ -8,6 +8,9 @@ export type HospitalRow = {
   user_count: number; active_user_count: number; super_admin_count: number; last_activity: string | null; disabled_reason?: string | null;
   /** Name of the hospital's own database, or "shared" while it is still on the shared one. */
   database?: string; database_error?: boolean;
+  database_healthy?: boolean | null; database_size_bytes?: number | null;
+  provision_status?: string; schema_version?: string | null; migration_status?: string | null; migration_error?: string | null;
+  last_backup_at?: string | null; last_backup_bytes?: number | null; created_at?: string | null;
 };
 
 type Props = {
@@ -21,6 +24,7 @@ type Props = {
 
 const MIN_REASON = 10;
 const field = (form: HTMLFormElement, name: string) => ((form.elements.namedItem(name) as HTMLInputElement | null)?.value || "").trim();
+const bytes = (value?: number | null) => (value == null ? "—" : value >= 1048576 ? `${(value / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(value / 1024))} KB`);
 const when = (value?: string | null) => (value ? new Date(value).toLocaleString() : "—");
 
 /** Create hospitals, see all of them, and open one to view and manage every module. Used by the platform
@@ -91,6 +95,9 @@ export default function PlatformHospitalsPanel({ isRoot, currentHospitalId, onUn
     if (!password) return;
     void run(() => platformFetch(`/api/platform/hospitals/${h.code}/admin`, { method: "POST", body: { username, password } }), "Super Admin created.", load);
   };
+
+  const backupNow = (h: HospitalRow) =>
+    void run(() => platformFetch<{ file: string; rows: number }>(`/api/platform/hospitals/${h.code}/backup`, { method: "POST" }), `Encrypted backup of ${h.name} created.`, load);
 
   const startDelete = (h: HospitalRow) => { setDeleting(h); setConfirmCode(""); setDeleteError(null); };
   const confirmDelete = async () => {
@@ -198,16 +205,29 @@ export default function PlatformHospitalsPanel({ isRoot, currentHospitalId, onUn
                     {h.id === currentHospitalId && <span style={{ fontSize: "0.72rem", fontWeight: 700, padding: "2px 8px", borderRadius: 999, background: "#e0ecff", color: "#1e3a8a" }}>Open now</span>}
                   </div>
                   <div className="muted" style={{ marginTop: 2 }}>{h.code}{!active && h.disabled_reason ? ` · ${h.disabled_reason}` : ""}</div>
-                  <div className="muted" style={{ fontSize: "0.8rem" }}>Database: <code>{h.database || "shared"}</code>{h.database_error ? " ⚠ unreachable" : ""}</div>
+                  <div className="muted" style={{ fontSize: "0.8rem" }}>Database: <code>{h.database || "shared"}</code>{h.database_size_bytes != null ? ` · ${bytes(h.database_size_bytes)}` : ""}</div>
+                  <div style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap", marginTop: 4 }}>
+                    {[
+                      { label: h.database_healthy === false ? "Database unreachable" : "Database healthy", bad: h.database_healthy === false },
+                      { label: `Provisioning: ${h.provision_status || "ready"}`, bad: (h.provision_status || "ready") !== "ready" },
+                      { label: `Migrations: ${h.migration_status || "n/a"}`, bad: h.migration_status === "failed", title: h.migration_error || h.schema_version || "" },
+                    ].map((chip) => (
+                      <span key={chip.label} title={chip.title} style={{ fontSize: "0.7rem", fontWeight: 700, padding: "2px 8px", borderRadius: 999,
+                        background: chip.bad ? "#fdecec" : "#eef2f7", color: chip.bad ? "#a8263a" : "#334155" }}>{chip.label}</span>
+                    ))}
+                  </div>
                 </div>
                 <div style={{ display: "flex", gap: "1.5rem", flexWrap: "wrap", fontSize: "0.88rem" }}>
                   <div><div className="muted">Users</div><strong>{h.active_user_count}</strong> / {h.user_count}</div>
                   <div><div className="muted">Super Admins</div><strong>{h.super_admin_count}</strong>{h.super_admin_count === 0 ? " ⚠" : ""}</div>
                   <div><div className="muted">Last activity</div>{when(h.last_activity)}</div>
+                  <div><div className="muted">Last backup</div>{when(h.last_backup_at)}</div>
+                  <div><div className="muted">Created</div>{when(h.created_at)}</div>
                 </div>
               </div>
               <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", alignItems: "center", marginTop: "0.8rem", paddingTop: "0.8rem", borderTop: "1px solid #eef2f7" }}>
                 {canOpen && <Button type="button" variant="primary" onClick={() => openHospital(h)}>Open hospital</Button>}
+                {isRoot && h.database && h.database !== "shared" && <Button type="button" variant="ghost" onClick={() => backupNow(h)}>Back up now</Button>}
                 <Button type="button" variant="ghost" onClick={() => rename(h)}>Rename</Button>
                 {h.super_admin_count === 0 && <Button type="button" variant="ghost" onClick={() => onboardAdmin(h)}>Add Super Admin</Button>}
                 <Button type="button" variant="ghost" onClick={() => resetAdminPassword(h)}>Reset admin password</Button>

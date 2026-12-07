@@ -329,7 +329,7 @@ def hospital_footprint(conn, hospital_id: int) -> dict:
             "admissions": count("admissions"), "appointments": count("appointments")}
 
 
-def purge_hospital(conn, hospital_id: int) -> dict:
+def purge_hospital(conn, hospital_id: int, keep_registry: bool = False) -> dict:
     """Permanently remove a hospital and ALL of its data inside the caller's transaction.
 
     Rows are deleted table by table in repeated passes: a table whose rows are still referenced by another
@@ -355,6 +355,8 @@ def purge_hospital(conn, hospital_id: int) -> dict:
     account_ids = [r[0] for r in conn.execute(text("SELECT DISTINCT account_id FROM users WHERE hospital_id = :h AND account_id IS NOT NULL"), {"h": hospital_id})]
     conn.execute(text("DELETE FROM sessions WHERE hospital_id = :h"), {"h": hospital_id})
     conn.execute(text("DELETE FROM users WHERE hospital_id = :h"), {"h": hospital_id})
+    if keep_registry:  # only the stale copy of the hospital's records goes; its registry row stays
+        return {"tables": len(tables), "rows_deleted": deleted_rows}
     if account_ids:  # logins that belonged only to this hospital go with it
         conn.execute(text("DELETE FROM accounts WHERE id = ANY(:ids) AND NOT EXISTS (SELECT 1 FROM users u WHERE u.account_id = accounts.id)"), {"ids": account_ids})
     conn.execute(text("DELETE FROM hospitals WHERE id = :h"), {"h": hospital_id})

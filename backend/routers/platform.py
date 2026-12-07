@@ -9,7 +9,9 @@ from sqlalchemy.orm import Session
 import org_service
 import platform_service as ps
 import security
+import database
 import tenancy
+import tenant_backup
 import tenant_provision
 from common import client_ip
 from database import db_session, get_control_db
@@ -28,12 +30,21 @@ def _cookie_kwargs(request: Request) -> dict:
     return dict(httponly=True, secure=secure, samesite=same_site.lower(), path="/")
 
 
+PUBLIC_HOSPITAL_COLUMNS = ("id", "code", "name", "status", "disabled_at", "disabled_reason", "created_at", "db_name",
+                           "provision_status", "schema_version", "migration_status", "migration_error", "migrated_at",
+                           "last_backup_at", "last_backup_bytes")
+
+
 def row_to_dict(hospital) -> Optional[dict]:
-    """Hospitals ORM row -> JSON-safe dict (the shared row helper expects database rows, not ORM objects)."""
+    """Hospitals ORM row -> JSON-safe dict. An allowlist: the database login and its encrypted password
+    (db_user, db_secret) are never part of any response."""
     if hospital is None:
         return None
-    return {c.name: (getattr(hospital, c.name).isoformat() if hasattr(getattr(hospital, c.name), "isoformat") else getattr(hospital, c.name))
-            for c in hospital.__table__.columns}
+    out = {}
+    for name in PUBLIC_HOSPITAL_COLUMNS:
+        value = getattr(hospital, name, None)
+        out[name] = value.isoformat() if hasattr(value, "isoformat") else value
+    return out
 
 
 def _hospital_or_404(db: Session, code: str) -> Hospitals:
@@ -105,9 +116,20 @@ def _hospital_row(h: Hospitals, stats: dict) -> dict:
 
 
 def _stats(db: Session) -> dict:
-    """Head-counts per hospital, read from each hospital's own database (counts only, never records)."""
+    """Per-hospital dashboard figures, read from each hospital's own database: head-counts (never records),
+    connection health and size."""
+    sizes = {}
+    names = [r[0] for r in db.execute(text("SELECT db_name FROM hospitals WHERE db_name IS NOT NULL")).fetchall()]
+    if names:
+        with tenant_provision._autocommit(database_admin()) as conn:
+            sizes = dict(conn.execute(text("SELECT datname, pg_database_size(datname) FROM pg_database WHERE datname = ANY(:n)"), {"n": names}).fetchall())
     out = {}
-    for hid, db_name in db.execute(text("SELECT id, db_name FROM hospitals")).fetchall():
+    for hid, db_name, provision_status in db.execute(text("SELECT id, db_name, provision_status FROM hospitals")).fetchall():
+        entry = {"database": db_name or "shared", "database_size_bytes": sizes.get(db_name), "database_healthy": None}
+        if provision_status != "ready":
+            entry.update({"user_count": 0, "active_user_count": 0, "super_admin_count": 0, "last_activity": None, "database_healthy": False})
+            out[hid] = entry
+            continue
         try:
             with db_session(hospital_id=hid, bypass_rls=True) as hdb:
                 total, active, supers = hdb.execute(text("""
@@ -115,12 +137,18 @@ def _stats(db: Session) -> dict:
                            COUNT(*) FILTER (WHERE user_type = 'super_admin' AND COALESCE(status,'active') <> 'inactive')
                     FROM users WHERE hospital_id = :h"""), {"h": hid}).one()
                 last = hdb.execute(text("SELECT MAX(last_seen) FROM sessions WHERE hospital_id = :h"), {"h": hid}).scalar()
-            out[hid] = {"user_count": total, "active_user_count": active, "super_admin_count": supers,
-                        "last_activity": last.isoformat() if last else None, "database": db_name or "shared"}
+            entry.update({"user_count": total, "active_user_count": active, "super_admin_count": supers,
+                          "last_activity": last.isoformat() if last else None, "database_healthy": True})
         except Exception:
-            out[hid] = {"user_count": 0, "active_user_count": 0, "super_admin_count": 0, "last_activity": None,
-                        "database": db_name or "shared", "database_error": True}
+            entry.update({"user_count": 0, "active_user_count": 0, "super_admin_count": 0, "last_activity": None,
+                          "database_healthy": False, "database_error": True})
+        out[hid] = entry
     return out
+
+
+def database_admin():
+    from database import admin_engine
+    return admin_engine
 
 
 @router.get("/hospitals")
@@ -132,9 +160,13 @@ def platform_hospitals_list(db: Session = Depends(get_control_db), admin: dict =
 @router.post("/hospitals")
 def platform_hospitals_create(request: Request, payload: dict = Body(...), db: Session = Depends(get_control_db),
                               admin: dict = Depends(require_platform_admin)):
-    """Create a hospital WITH ITS OWN DATABASE. With an `admin` object the first Super Admin is created in
-    the same step. Everything is all-or-nothing: if any step fails the new database and registry row are
-    removed again, so no half-built hospital is left behind."""
+    """Create a hospital WITH ITS OWN DATABASE and its own database login.
+
+    The registry row is created as `provisioning`; the hospital becomes `ready` (and usable) only after the
+    database, schema, catalogue and (optionally) first Super Admin all succeed. Any failure removes the
+    database, login and registry row again. A repeated request for an existing ready hospital changes
+    nothing; for one stuck in provisioning it cleans up and retries. Creation of one code is serialized, so
+    two simultaneous requests cannot build two databases."""
     code = validate_hospital_code(payload.get("hospital_code", ""))
     name = (payload.get("name") or "").strip() or code.replace("-", " ").title()
     first_admin = payload.get("admin") if isinstance(payload.get("admin"), dict) else None
@@ -142,39 +174,56 @@ def platform_hospitals_create(request: Request, payload: dict = Body(...), db: S
         error = security.validate_password(first_admin.get("password", ""))
         if error or not (first_admin.get("username") or "").strip():
             raise HTTPException(status_code=400, detail={"success": False, "message": error or "Admin username is required."})
-    existing = security.get_hospital_by_code(db, code)
-    if existing:
-        return {"created": False, "hospital_id": existing.id, "hospital": row_to_dict(existing), "admin": None}
-    hospital_id, _created = security.create_hospital(db, code, name)
-    hospital = {"id": hospital_id, "code": code, "name": name, "status": "active"}
-    db_name = None
-    try:
-        db_name = tenant_provision.provision(hospital)
-        db.execute(text("UPDATE hospitals SET db_name = :d WHERE id = :i"), {"d": db_name, "i": hospital_id})
-        db.commit()
-        tenancy.invalidate()
-        admin_result = None
-        if first_admin:
-            with db_session(hospital_id=hospital_id) as hdb:
-                admin_result = security.signup_hospital_admin(hdb, first_admin, hospital_id=hospital_id)
-            if not admin_result.get("success"):
-                raise ValueError(admin_result)
-    except Exception as exc:
-        db.rollback()
-        if db_name:
+    with database.engine.connect() as lock_conn:  # one creation per code at a time
+        lock_conn.execute(text("SELECT pg_advisory_lock(hashtext(:c))"), {"c": "create-hospital:" + code})
+        try:
+            db.rollback()
+            existing = security.get_hospital_by_code(db, code)
+            if existing and existing.provision_status == "ready":
+                return {"created": False, "hospital_id": existing.id, "hospital": row_to_dict(existing), "admin": None}
+            if existing:  # an earlier attempt died half-way: clean it up and retry
+                if existing.db_name or tenant_provision.database_exists(tenancy.hospital_db_name(code)):
+                    tenant_provision.drop_database(existing.db_name or tenancy.hospital_db_name(code), existing.db_user)
+                hospital_id = existing.id
+                db.execute(text("UPDATE hospitals SET name = :n, status = 'active', db_name = NULL, db_user = NULL, db_secret = NULL, provision_status = 'provisioning' WHERE id = :i"),
+                           {"n": name, "i": hospital_id})
+                db.commit()
+            else:
+                hospital_id, _created = security.create_hospital(db, code, name)
+                db.execute(text("UPDATE hospitals SET provision_status = 'provisioning' WHERE id = :i"), {"i": hospital_id})
+                db.commit()
+            tenancy.invalidate()
+            hospital = {"id": hospital_id, "code": code, "name": name, "status": "active"}
+            built = None
             try:
-                tenant_provision.drop_database(db_name)
-            except Exception:
-                pass
-        db.execute(text("DELETE FROM hospitals WHERE id = :i"), {"i": hospital_id})
-        db.commit()
-        tenancy.invalidate()
-        ps.audit(admin, "hospital.create", outcome="denied", hospital_code=code, ip=client_ip(request), details={"reason": str(exc)[:300]})
-        if isinstance(exc, ValueError) and exc.args and isinstance(exc.args[0], dict):
-            raise HTTPException(status_code=400, detail=exc.args[0])
-        raise HTTPException(status_code=500, detail=f"Could not create the hospital database: {exc}")
+                built = tenant_provision.provision(hospital)
+                with database.engine.begin() as conn:
+                    tenant_provision.store_credentials(conn, hospital_id, built["db_name"], built["db_user"], built["password"])
+                tenancy.invalidate()
+                admin_result = None
+                if first_admin:
+                    with db_session(hospital_id=hospital_id) as hdb:
+                        admin_result = security.signup_hospital_admin(hdb, first_admin, hospital_id=hospital_id)
+                    if not admin_result.get("success"):
+                        raise ValueError(admin_result)
+            except Exception as exc:
+                db.rollback()
+                if built:
+                    try:
+                        tenant_provision.drop_database(built["db_name"], built["db_user"])
+                    except Exception:
+                        pass
+                db.execute(text("DELETE FROM hospitals WHERE id = :i"), {"i": hospital_id})
+                db.commit()
+                tenancy.invalidate()
+                ps.audit(admin, "hospital.create", outcome="denied", hospital_code=code, ip=client_ip(request), details={"reason": str(exc)[:300]})
+                if isinstance(exc, ValueError) and exc.args and isinstance(exc.args[0], dict):
+                    raise HTTPException(status_code=400, detail=exc.args[0])
+                raise HTTPException(status_code=500, detail=f"Could not create the hospital database: {exc}")
+        finally:
+            lock_conn.execute(text("SELECT pg_advisory_unlock(hashtext(:c))"), {"c": "create-hospital:" + code})
     ps.audit(admin, "hospital.create", hospital_code=code, ip=client_ip(request),
-             details={"database": db_name, "first_admin": (first_admin or {}).get("username")})
+             details={"database": built["db_name"], "first_admin": (first_admin or {}).get("username")})
     return {"created": True, "hospital_id": hospital_id, "hospital": row_to_dict(security.get_hospital_by_code(db, code)), "admin": admin_result}
 
 
@@ -283,7 +332,7 @@ def platform_hospital_delete(hospital_code: str, request: Request, payload: dict
             result = tenant_isolation.purge_hospital(purge_db.connection(), hospital_id)
             purge_db.commit()
         if db_name:
-            tenant_provision.drop_database(db_name)
+            tenant_provision.drop_database(db_name, hospital.db_user)
     except Exception as exc:
         ps.audit(admin, "hospital.delete", outcome="denied", hospital_code=code, ip=client_ip(request), details={"reason": str(exc)[:300]})
         raise HTTPException(status_code=409, detail=f"Nothing was deleted. {exc}")
@@ -326,6 +375,54 @@ def platform_admin_reset_password(hospital_code: str, request: Request, payload:
                  details={"username": payload.get("username"), "reason": result.get("message")})
         raise HTTPException(status_code=400, detail=result)
     ps.audit(admin, "hospital.admin_reset_password", hospital_code=hospital.code, ip=client_ip(request), details={"username": payload.get("username")})
+    return result
+
+
+# ------------------------------------------------------------- backups --
+
+@router.post("/hospitals/{hospital_code}/backup")
+def platform_hospital_backup(hospital_code: str, request: Request, db: Session = Depends(get_control_db), admin: dict = Depends(require_platform_root)):
+    """Encrypted backup of this ONE hospital's database."""
+    hospital = _hospital_or_404(db, hospital_code)
+    try:
+        result = tenant_backup.backup_hospital(hospital.code, reason="manual")
+    except Exception as exc:
+        ps.audit(admin, "hospital.backup", outcome="denied", hospital_code=hospital.code, ip=client_ip(request), details={"reason": str(exc)[:300]})
+        raise HTTPException(status_code=409, detail=f"Backup failed: {exc}")
+    ps.audit(admin, "hospital.backup", hospital_code=hospital.code, ip=client_ip(request), details=result)
+    return result
+
+
+@router.get("/hospitals/{hospital_code}/backups")
+def platform_hospital_backups(hospital_code: str, db: Session = Depends(get_control_db), admin: dict = Depends(require_platform_root)):
+    hospital = _hospital_or_404(db, hospital_code)
+    return {"backups": tenant_backup.list_backups(hospital.code)}
+
+
+@router.post("/hospitals/{hospital_code}/restore")
+def platform_hospital_restore(hospital_code: str, request: Request, payload: dict = Body(...), db: Session = Depends(get_control_db),
+                              admin: dict = Depends(require_platform_root)):
+    """Restore a backup into a NEW database beside the live one, verified against the backup. The live
+    hospital is not touched; use promote to switch to the restored database."""
+    hospital = _hospital_or_404(db, hospital_code)
+    try:
+        result = tenant_backup.restore_hospital(hospital.code, payload.get("file", ""))
+    except Exception as exc:
+        ps.audit(admin, "hospital.restore", outcome="denied", hospital_code=hospital.code, ip=client_ip(request), details={"reason": str(exc)[:300]})
+        raise HTTPException(status_code=409, detail=f"Restore failed (nothing was changed): {exc}")
+    ps.audit(admin, "hospital.restore", hospital_code=hospital.code, ip=client_ip(request), details=result)
+    return result
+
+
+@router.post("/hospitals/{hospital_code}/restore/promote")
+def platform_hospital_promote(hospital_code: str, request: Request, payload: dict = Body(...), db: Session = Depends(get_control_db),
+                              admin: dict = Depends(require_platform_root)):
+    hospital = _hospital_or_404(db, hospital_code)
+    try:
+        result = tenant_backup.promote_restore(hospital.code, payload.get("restored_db", ""))
+    except Exception as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
+    ps.audit(admin, "hospital.restore_promote", hospital_code=hospital.code, ip=client_ip(request), details=result)
     return result
 
 

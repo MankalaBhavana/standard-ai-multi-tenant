@@ -128,16 +128,12 @@ def request_hospital_id(request: Request, db: Session = Depends(get_db)) -> int:
     configured default hospital is the one exception, so a fresh install still works."""
     requested_code = (request.headers.get("X-Hospital-Code") or "").strip()
     if not requested_code:
-        request.state.hospital_id = security.resolve_hospital_id(db, None)
-        return request.state.hospital_id
+        raise HTTPException(status_code=400, detail="Hospital code is required")
     code = validate_hospital_code_or_none(requested_code)
     hospital = security.get_hospital_by_code(db, code) if code else None
     if hospital:
         request.state.hospital_id = hospital.id
         return hospital.id
-    if code and code == security.normalize_hospital_code(None):
-        request.state.hospital_id = security.resolve_hospital_id(db, code)
-        return request.state.hospital_id
     raise HTTPException(status_code=404, detail="Unknown hospital")
 
 

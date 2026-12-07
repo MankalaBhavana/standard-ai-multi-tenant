@@ -331,12 +331,21 @@ def create_hospital(db: Session, hospital_code: Optional[str], name: Optional[st
 
 
 def resolve_hospital_id(db: Session, hospital_code: Optional[str] = None) -> int:
+    """Hospital id for a code. With no code, the database's ONLY hospital (a hospital's own database holds
+    exactly one). An unknown code is an error: hospitals are created only by a platform admin. The one
+    exception is a completely empty registry (first start of a new install), which gets the default hospital."""
+    if hospital_code is None:
+        only = db.query(Hospitals.id).limit(2).all()
+        if len(only) == 1:
+            return only[0][0]
     code = normalize_hospital_code(hospital_code)
     hospital = get_hospital_by_code(db, code)
     if hospital:
         return hospital.id
-    hospital_id, _created = create_hospital(db, code)
-    return hospital_id
+    if db.query(Hospitals.id).first() is None:
+        hospital_id, _created = create_hospital(db, code)
+        return hospital_id
+    raise ValueError(f"Unknown hospital '{code}'")
 
 
 def list_hospitals(db: Session) -> list[Hospitals]:
@@ -754,8 +763,8 @@ def get_session_user(db: Session, token: Optional[str], extend: bool = True):
     UPDATE, so concurrent requests can't revive a session that has expired
     or been replaced by a newer login.
     """
-    if not token:
-        return None
+    if not token or not re.match(r"^h\d+\.", token):
+        return None  # every session token names its hospital; anything else is not a session
     token_hash = _hash_session_token(token)
     session_row = db.query(Sessions).filter(Sessions.token_hash == token_hash).first()
     if not session_row:

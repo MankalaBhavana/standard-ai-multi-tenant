@@ -13,7 +13,7 @@ MIGRATIONS = ["migrations_billing_v2.sql", "migrations_insurance_providers.sql",
 LOCK_ID = 7482915001
 
 
-def ensure_schema(engine=None, seed_hospital: dict | None = None, enforce_rls: bool | None = None):
+def ensure_schema(engine=None, seed_hospital: dict | None = None, enforce_rls: bool | None = None, before_migrate=None) -> dict:
     """Create/upgrade the schema in `engine` (default: the control database).
 
     `seed_hospital` ({id, code, name, status}) inserts that hospital row before tenant isolation runs, so a
@@ -21,6 +21,7 @@ def ensure_schema(engine=None, seed_hospital: dict | None = None, enforce_rls: b
     (a hospital database has only one hospital, so there is nothing to separate)."""
     from models import Base
     engine = engine or admin_engine
+    result = {"applied": [], "pending_before": [], "latest": MIGRATIONS[-1]}
 
     # Session-level advisory lock: only one process migrates at a time.
     with engine.connect() as lock_conn:
@@ -37,6 +38,12 @@ def ensure_schema(engine=None, seed_hospital: dict | None = None, enforce_rls: b
             with engine.connect() as id_conn:
                 hospital_ids = [r[0] for r in id_conn.execute(text("SELECT id FROM hospitals"))]
             bound_hospital = hospital_ids[0] if len(hospital_ids) == 1 else None
+            with engine.begin() as track_conn:  # which migrations this database has already recorded
+                track_conn.execute(text("CREATE TABLE IF NOT EXISTS schema_migrations (name TEXT PRIMARY KEY, applied_at TIMESTAMPTZ DEFAULT now())"))
+                recorded = {r[0] for r in track_conn.execute(text("SELECT name FROM schema_migrations"))}
+            result["pending_before"] = [m for m in MIGRATIONS if m not in recorded]
+            if before_migrate and result["pending_before"]:
+                before_migrate(result["pending_before"])  # e.g. take a backup before changing a hospital's database
             for name in MIGRATIONS:
                 path = os.path.join(BASE_DIR, "migrations", name)
                 if not os.path.exists(path):
@@ -49,7 +56,9 @@ def ensure_schema(engine=None, seed_hospital: dict | None = None, enforce_rls: b
                         cur.execute("SELECT set_config('app.hospital_id', %s, false)", (str(bound_hospital),))
                     with open(path, "r", encoding="utf-8") as f:
                         cur.execute(f.read())
+                    cur.execute("INSERT INTO schema_migrations (name) VALUES (%s) ON CONFLICT (name) DO UPDATE SET applied_at = now()", (name,))
                     raw.commit()
+                    result["applied"].append(name)
                     logger.info(f"[schema] applied {name}")
                 except Exception:
                     raw.rollback()
@@ -69,3 +78,4 @@ def ensure_schema(engine=None, seed_hospital: dict | None = None, enforce_rls: b
     # aborts startup: a step it cannot apply is logged and left as it was.
     import tenant_isolation
     tenant_isolation.apply(engine, enforce=enforce_rls)
+    return result

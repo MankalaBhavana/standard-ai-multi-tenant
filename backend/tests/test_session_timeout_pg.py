@@ -129,7 +129,7 @@ class SessionTimeoutPgTests(unittest.TestCase):
     # ------------------------------------------------------------ helpers --
 
     def login(self):
-        status, headers, data, cookies = call("POST", "/api/auth/login", body={"username": self.username, "password": PASSWORD})
+        status, headers, data, cookies = call("POST", "/api/auth/login", headers={"X-Hospital-Code": "hosp-default"}, body={"username": self.username, "password": PASSWORD})
         self.assertEqual(status, 200, data)
         cookie = SimpleCookie()
         cookie.load(cookies[0])

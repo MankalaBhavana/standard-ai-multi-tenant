@@ -1,5 +1,6 @@
 import os
 import posixpath
+import re
 from datetime import datetime, timezone
 from urllib.parse import unquote, urlparse
 
@@ -18,6 +19,26 @@ load_dotenv(os.path.join(PROJECT_ROOT, ".env"), override=False)
 load_dotenv(os.path.join(BACKEND_DIR, ".env"), override=False)
 
 BUCKET_URL = (os.getenv("BUCKET_URL") or "").strip()
+
+
+_NAMESPACE_RE = re.compile(r"(?:^|[/\\])h(\d+)(?:[/\\])")
+
+
+def namespace(hospital_id) -> str:
+    """Every hospital's files live under their own folder/prefix: h<ID>/<doc type>/..."""
+    return f"h{int(hospital_id)}"
+
+
+def _owned_by(storage_path: str, hospital_id) -> bool:
+    """A stored path may be read/deleted only by the hospital whose namespace it is in. Files written before
+    namespaces existed carry none; those are reachable only through a database row of the hospital that
+    owns them (its own database), so they stay readable until moved by `tenant_provision.namespace_files`."""
+    match = _NAMESPACE_RE.search(storage_path or "")
+    return True if match is None else int(match.group(1)) == int(hospital_id)
+
+
+def _safe_part(value: str, fallback: str) -> str:
+    return secure_filename(value or "") or fallback
 
 
 def _timestamp() -> str:
@@ -117,15 +138,17 @@ class ObjectStorage:
             region_name=region,
         )
 
-    def _compose_key(self, doc_type: str, file_name: str) -> str:
+    def _compose_key(self, hospital_id, doc_type: str, file_name: str) -> str:
         safe_name = secure_filename(file_name or "") or "document.bin"
-        key = posixpath.join(doc_type, f"{_timestamp()}_{safe_name}")
+        key = posixpath.join(namespace(hospital_id), _safe_part(doc_type, "document"), f"{_timestamp()}_{safe_name}")
         if self.prefix:
             return posixpath.join(self.prefix, key)
         return key
 
-    def store(self, doc_type: str, file_name: str, data: bytes, mime_type: str | None = None) -> str:
-        key = self._compose_key(doc_type, file_name)
+    def store(self, hospital_id, doc_type: str, file_name: str, data: bytes, mime_type: str | None = None) -> str:
+        if hospital_id is None:
+            raise ValueError("A hospital is required to store a file")
+        key = self._compose_key(hospital_id, doc_type, file_name)
         args = {"Bucket": self.bucket, "Key": key, "Body": data}
         if mime_type:
             args["ContentType"] = mime_type
@@ -134,7 +157,7 @@ class ObjectStorage:
             return f"s3://{self.bucket}/{key}"
         except Exception:
             # Keep uploads working in local/dev/test even when remote object storage is unreachable.
-            folder = os.path.join(self.local_base, doc_type)
+            folder = os.path.join(self.local_base, namespace(hospital_id), _safe_part(doc_type, "document"))
             os.makedirs(folder, exist_ok=True)
             safe_name = secure_filename(file_name or "") or "document.bin"
             local_name = f"{_timestamp()}_{safe_name}"
@@ -143,9 +166,11 @@ class ObjectStorage:
                 out.write(data)
             return file_path
 
-    def read(self, storage_path: str):
+    def read(self, storage_path: str, hospital_id=None):
         if not storage_path:
             return None
+        if hospital_id is not None and not _owned_by(storage_path, hospital_id):
+            return None  # another hospital's file
         if not storage_path.startswith("s3://"):
             try:
                 if os.path.isfile(storage_path):
@@ -163,9 +188,11 @@ class ObjectStorage:
         except Exception:
             return None
 
-    def delete(self, storage_path: str):
+    def delete(self, storage_path: str, hospital_id=None):
         if not storage_path:
             return
+        if hospital_id is not None and not _owned_by(storage_path, hospital_id):
+            return  # never delete another hospital's file
         if not storage_path.startswith("s3://"):
             try:
                 if os.path.isfile(storage_path):

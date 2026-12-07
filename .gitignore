@@ -79,3 +79,7 @@ Thumbs.db
 scratch/
 tmp/
 
+
+# per-hospital secrets and backups
+backend/.hospital_secret.key
+backend/backups/

@@ -553,7 +553,7 @@ def documents_create(patient_id: str, db: Session = Depends(get_db), user: dict 
     file_bytes = file.file.read()
     if len(file_bytes) > 10 * 1024 * 1024:
         raise HTTPException(status_code=400, detail="File is too large (max 10MB).")
-    filepath = STORAGE.store(doc_type, file.filename or "document", file_bytes, file.content_type)
+    filepath = STORAGE.store(hospital_id, doc_type, file.filename or "document", file_bytes, file.content_type)
     document_id = lq.add_document(
         db, patient_id, int(admission_id) if admission_id else None, doc_type, filepath, ocr_text, ocr_language,
         file_name=file.filename, mime_type=file.content_type, file_data=None, hospital_id=hospital_id,
@@ -573,7 +573,7 @@ def document_file(document_id: int, db: Session = Depends(get_db), user: dict = 
     file_data = document["file_data"]
     if file_data:
         return StreamingResponse(io.BytesIO(file_data), media_type=mime_type, headers={"Content-Disposition": f'inline; filename="{file_name}"'})
-    file_bytes = STORAGE.read(document["file_path"])
+    file_bytes = STORAGE.read(document["file_path"], hospital_id)
     if file_bytes:
         return StreamingResponse(io.BytesIO(file_bytes), media_type=mime_type, headers={"Content-Disposition": f'inline; filename="{file_name}"'})
     raise HTTPException(status_code=404, detail="Document file content unavailable")
@@ -587,7 +587,7 @@ def document_delete(document_id: int, db: Session = Depends(get_db), user: dict 
         raise HTTPException(status_code=404, detail="Document not found")
     if not lq.delete_document(db, document_id, hospital_id=hospital_id):
         raise HTTPException(status_code=404, detail="Document not found")
-    STORAGE.delete(document["file_path"])
+    STORAGE.delete(document["file_path"], hospital_id)
     return {"status": "ok"}
 
 
@@ -606,7 +606,7 @@ def document_process_ocr(document_id: int, payload: dict = Body(default={}), db:
         file_path = document["file_path"]
         if not file_path:
             raise HTTPException(status_code=404, detail="Document file content unavailable")
-        file_bytes = STORAGE.read(file_path)
+        file_bytes = STORAGE.read(file_path, hospital_id)
         if not file_bytes:
             raise HTTPException(status_code=404, detail="Document file content unavailable")
 

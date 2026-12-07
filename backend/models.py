@@ -978,6 +978,16 @@ class Hospitals(Base):
     created_at: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime, server_default=text('CURRENT_TIMESTAMP'))
     # Name of this hospital's own database. NULL = still served from the shared (control) database.
     db_name: Mapped[Optional[str]] = mapped_column(Text)
+    db_user: Mapped[Optional[str]] = mapped_column(Text)
+    db_secret: Mapped[Optional[str]] = mapped_column(Text)  # encrypted (tenant_secrets); never returned by an API
+    provision_status: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("'ready'::text"))
+    schema_version: Mapped[Optional[str]] = mapped_column(Text)
+    migration_status: Mapped[Optional[str]] = mapped_column(Text)
+    migration_error: Mapped[Optional[str]] = mapped_column(Text)
+    migrated_at: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(True))
+    last_backup_at: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(True))
+    last_backup_file: Mapped[Optional[str]] = mapped_column(Text)
+    last_backup_bytes: Mapped[Optional[int]] = mapped_column(Integer)
 
 
 class IcuMonitoring(Base):
