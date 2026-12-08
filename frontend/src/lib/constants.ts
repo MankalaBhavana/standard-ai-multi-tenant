@@ -38,7 +38,7 @@ export const NAV_ITEMS: NavItem[] = [
 
   // 2. OP Management
   { id: "op-desk", label: "Doctor Scheduling", group: "op-management", module: "doctor-scheduling", permission: "patients.read", deniedHint: "You do not have permission to access this module." },
-  { id: "pre-booking", label: "Pre-booking", group: "op-management", module: "patients", permission: "patients.read", deniedHint: "You do not have permission to access Pre-booking." },
+  { id: "pre-booking", label: "Pre-booking", group: "op-management", module: "pre-booking", permission: "patients.read", deniedHint: "You do not have permission to access Pre-booking." },
   { id: "add", label: "Patient Registration", group: "op-management", module: "patient-registration", permission: "patients.write", deniedHint: "You do not have permission to access this module." },
   { id: "op-queue-management", label: "Queue Management", group: "op-management", module: "queue-management", permission: "patients.read", deniedHint: "You do not have permission to access this module." },
   { id: "doctor-prescription", label: "Doctor Prescription", group: "op-management", module: "doctor-prescription", permission: "patients.read", deniedHint: "You do not have permission to access Doctor Prescription." },
@@ -103,12 +103,12 @@ export const NAV_ITEMS: NavItem[] = [
 
   // 9. Administration
   { id: "employees", label: "Employee Management", group: "admin", module: "employees", permission: "admin.users.read", deniedHint: "Only Super Admins can access Employee Management." },
-  { id: "branding", label: "Branding & Templates", group: "admin", permission: "admin.use", deniedHint: "Only administrators can manage document branding." },
+  { id: "branding", label: "Branding & Templates", group: "admin", module: "branding", permission: "admin.use", deniedHint: "Only administrators can manage document branding." },
   { id: "settings", label: "Settings", module: "settings" },
 ];
 
 // "analytics" is hospital-wide executive data, limited to Admin / Super Admin on the backend.
-const EXCLUDED_MODULES: ModuleId[] = ["settings", "hrms", "insurance-desk", "consent-desk", "employees", "analytics"];
+const EXCLUDED_MODULES: ModuleId[] = ["settings", "hrms", "insurance-desk", "consent-desk", "employees", "analytics", "branding"];
 
 const MODULE_CUSTOM_INFO: Partial<Record<ModuleId, { label: string; description: string }>> = {
   "ip-management": {
@@ -219,6 +219,8 @@ export const MODULE_PERMISSIONS: Record<ModuleId, string[]> = {
   emergency: ["patients.read", "patients.write"],
   "patient-reach-ai": ["patients.read", "reach.read", "reach.write"],
   settings: [],
+  "pre-booking": ["patients.read"],
+  branding: [],
   employees: ["admin.users.create", "admin.users.read", "admin.users.update", "admin.users.deactivate"],
   // Legacy stored values remain supported.
   lab: ["lab.read", "lab.write"],
@@ -232,7 +234,7 @@ export const PAGE_MODULE_MAP: Record<string, ModuleId> = {
   dashboard: "dashboard",
   analytics: "analytics",
   add: "patient-registration",
-  "pre-booking": "patients",
+  "pre-booking": "pre-booking",
   registration: "patient-registration",
   "registration-desk": "patient-registration",
   patients: "patients",
@@ -319,6 +321,7 @@ export const PAGE_MODULE_MAP: Record<string, ModuleId> = {
   "doctor-clinicals": "ip-management",
   settings: "settings",
   employees: "employees",
+  branding: "branding",
 };
 
 // NAV_ITEMS moved to the top to prevent temporal dead zone for MODULE_OPTIONS dynamic calculation

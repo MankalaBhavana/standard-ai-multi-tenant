@@ -1,6 +1,7 @@
 import type { FormEvent } from "react";
 import { useCallback, useEffect, useState } from "react";
 import { Button, Input, Label } from "./ui";
+import ModulePicker, { type ModuleInfo } from "./ModulePicker";
 import { PlatformApiError, platformFetch } from "../lib/platformApi";
 
 export type HospitalRow = {
@@ -10,6 +11,8 @@ export type HospitalRow = {
   database?: string; database_error?: boolean;
   database_healthy?: boolean | null; database_size_bytes?: number | null;
   provision_status?: string; schema_version?: string | null; migration_status?: string | null; migration_error?: string | null;
+  /** Licensed modules; null = every module. */
+  modules?: string[] | null;
   last_backup_at?: string | null; last_backup_bytes?: number | null; created_at?: string | null;
 };
 
@@ -40,6 +43,12 @@ export default function PlatformHospitalsPanel({ isRoot, currentHospitalId, onUn
   const [confirmCode, setConfirmCode] = useState("");
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
+  const [catalog, setCatalog] = useState<ModuleInfo[]>([]);
+  const [modTarget, setModTarget] = useState<HospitalRow | null>(null);
+  const [modSelected, setModSelected] = useState<Set<string>>(new Set());
+  const [modBusy, setModBusy] = useState(false);
+  const [newMode, setNewMode] = useState<"all" | "choose">("all");
+  const [newSelected, setNewSelected] = useState<Set<string>>(new Set());
 
   const fail = useCallback((error: unknown, fallback: string) => {
     if (error instanceof PlatformApiError && error.status === 401) { onUnauthorized?.(); setMessage({ kind: "error", text: "Your platform session ended. Please sign in again." }); return; }
@@ -49,6 +58,20 @@ export default function PlatformHospitalsPanel({ isRoot, currentHospitalId, onUn
   const load = useCallback(() => platformFetch<{ hospitals: HospitalRow[] }>("/api/platform/hospitals")
     .then((d) => setHospitals(d.hospitals)).catch((e) => fail(e, "Unable to load hospitals.")), [fail]);
   useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    platformFetch<{ modules: ModuleInfo[] }>("/api/platform/modules").then((d) => { setCatalog(d.modules); setNewSelected(new Set(d.modules.map((m) => m.key))); }).catch(() => undefined);
+  }, []);
+
+  const openModules = (h: HospitalRow) => { setModTarget(h); setModSelected(new Set(h.modules ?? catalog.map((m) => m.key))); };
+  const saveModules = async () => {
+    if (!modTarget || modBusy) return;
+    setModBusy(true);
+    const h = modTarget;
+    await run(() => platformFetch(`/api/platform/hospitals/${h.code}/modules`, { method: "PUT", body: { modules: [...modSelected] } }),
+      `Modules updated for ${h.name}.`, async () => { setModTarget(null); await load(); });
+    setModBusy(false);
+  };
+
 
   const run = async (action: () => Promise<unknown>, success: string, after?: () => Promise<unknown> | void) => {
     setMessage(null);
@@ -64,7 +87,8 @@ export default function PlatformHospitalsPanel({ isRoot, currentHospitalId, onUn
       body.admin = { username, password: (form.elements.namedItem("admin_password") as HTMLInputElement).value,
         full_name: field(form, "admin_full_name"), email: field(form, "admin_email") };
     }
-    void run(() => platformFetch("/api/platform/hospitals", { method: "POST", body }), "Hospital created.", async () => { form.reset(); await load(); });
+    if (newMode === "choose") body.modules = [...newSelected];
+    void run(() => platformFetch("/api/platform/hospitals", { method: "POST", body }), "Hospital created.", async () => { form.reset(); setNewMode("all"); setNewSelected(new Set(catalog.map((m) => m.key))); await load(); });
   };
 
   const toggle = (h: HospitalRow) => {
@@ -166,6 +190,21 @@ export default function PlatformHospitalsPanel({ isRoot, currentHospitalId, onUn
         </div>
       )}
 
+      {modTarget && (
+        <div role="dialog" aria-modal="true" aria-label={`Modules for ${modTarget.name}`}
+          style={{ position: "fixed", inset: 0, background: "rgba(15,23,42,.55)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 10000, padding: "1rem" }}>
+          <div className="pc-dialog">
+            <h3 style={{ marginTop: 0 }}>Modules for {modTarget.name}</h3>
+            <p className="muted" style={{ marginTop: 0 }}>Choose what this hospital can use. Changes apply on its users' next page load.</p>
+            <ModulePicker catalog={catalog} selected={modSelected} onChange={setModSelected} />
+            <div style={{ display: "flex", gap: "0.5rem", justifyContent: "flex-end", marginTop: "1rem" }}>
+              <Button type="button" variant="ghost" onClick={() => setModTarget(null)} disabled={modBusy}>Cancel</Button>
+              <Button type="button" variant="primary" onClick={() => void saveModules()} disabled={modBusy}>{modBusy ? "Saving..." : "Save modules"}</Button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {target && (
         <div role="dialog" aria-modal="true" aria-label={`Open ${target.name}`}
           style={{ position: "fixed", inset: 0, background: "rgba(15,23,42,.55)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 10000, padding: "1rem" }}>
@@ -189,61 +228,65 @@ export default function PlatformHospitalsPanel({ isRoot, currentHospitalId, onUn
         </div>
       )}
 
-      <div style={{ display: "grid", gap: "0.9rem", margin: "1rem 0 1.75rem" }}>
+      <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 12, margin: "0 0 1rem" }}>
+        <span className="pc-pill"><span className="pc-dot" aria-hidden="true" />{hospitals.filter((h) => h.status === "active").length} Active Hospitals</span>
+        <a href="#add-hospital" className="ui-button primary" style={{ textDecoration: "none" }}>+ Add hospital</a>
+      </div>
+      <div style={{ display: "grid", gap: 16, margin: "0 0 1.5rem" }}>
         {hospitals.map((h) => {
           const active = h.status === "active";
           const canOpen = isRoot && active && h.super_admin_count > 0 && h.id !== currentHospitalId;
+          const chips = [
+            { label: h.database_healthy === false ? "Database unreachable" : "Database healthy", bad: h.database_healthy === false, title: "" },
+            { label: `Provisioning: ${h.provision_status || "ready"}`, bad: (h.provision_status || "ready") !== "ready", title: "" },
+            { label: `Migrations: ${h.migration_status || "n/a"}`, bad: h.migration_status === "failed", title: h.migration_error || h.schema_version || "" },
+            { label: h.modules == null ? "All modules" : `${h.modules.length} of ${catalog.length || "?"} modules`, bad: false, title: "Modules this hospital may use" },
+          ];
           return (
-            <section key={h.id} style={{ border: "1px solid #dbe3ee", borderRadius: 12, padding: "0.9rem 1.1rem", background: "#fff",
-              boxShadow: "0 1px 2px rgba(15,23,42,.04)", opacity: active ? 1 : 0.88 }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "1rem", flexWrap: "wrap" }}>
-                <div style={{ minWidth: 0 }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: "0.6rem", flexWrap: "wrap" }}>
-                    <strong style={{ fontSize: "1.05rem" }}>{h.name}</strong>
-                    <span style={{ fontSize: "0.72rem", fontWeight: 700, padding: "2px 8px", borderRadius: 999,
-                      background: active ? "#e8f6ee" : "#fdecec", color: active ? "#1d6b3f" : "#a8263a" }}>{active ? "Active" : "Disabled"}</span>
-                    {h.id === currentHospitalId && <span style={{ fontSize: "0.72rem", fontWeight: 700, padding: "2px 8px", borderRadius: 999, background: "#e0ecff", color: "#1e3a8a" }}>Open now</span>}
+            <article key={h.id} className="pc-card" style={{ opacity: active ? 1 : 0.88 }}>
+              <div className="pc-card-top">
+                <div style={{ minWidth: 0, display: "grid", gap: 8 }}>
+                  <div className="pc-title-row">
+                    <h2>{h.name}</h2>
+                    <span className={`pc-badge${active ? "" : " off"}`}>{active ? "Active" : "Disabled"}</span>
+                    {h.id === currentHospitalId && <span className="pc-badge now">Open now</span>}
+                    <span className="pc-mono">{h.code}</span>
                   </div>
-                  <div className="muted" style={{ marginTop: 2 }}>{h.code}{!active && h.disabled_reason ? ` · ${h.disabled_reason}` : ""}</div>
-                  <div className="muted" style={{ fontSize: "0.8rem" }}>Database: <code>{h.database || "shared"}</code>{h.database_size_bytes != null ? ` · ${bytes(h.database_size_bytes)}` : ""}</div>
-                  <div style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap", marginTop: 4 }}>
-                    {[
-                      { label: h.database_healthy === false ? "Database unreachable" : "Database healthy", bad: h.database_healthy === false },
-                      { label: `Provisioning: ${h.provision_status || "ready"}`, bad: (h.provision_status || "ready") !== "ready" },
-                      { label: `Migrations: ${h.migration_status || "n/a"}`, bad: h.migration_status === "failed", title: h.migration_error || h.schema_version || "" },
-                    ].map((chip) => (
-                      <span key={chip.label} title={chip.title} style={{ fontSize: "0.7rem", fontWeight: 700, padding: "2px 8px", borderRadius: 999,
-                        background: chip.bad ? "#fdecec" : "#eef2f7", color: chip.bad ? "#a8263a" : "#334155" }}>{chip.label}</span>
-                    ))}
+                  {!active && h.disabled_reason && <span className="pc-mono">{h.disabled_reason}</span>}
+                  <span className="pc-mono">Database: {h.database || "shared"}{h.database_size_bytes != null ? ` · ${bytes(h.database_size_bytes)}` : ""}</span>
+                  <div className="pc-chips">
+                    {chips.map((c) => <span key={c.label} title={c.title} className={`pc-chip${c.bad ? " bad" : ""}`}>{c.label}</span>)}
                   </div>
                 </div>
-                <div style={{ display: "flex", gap: "1.5rem", flexWrap: "wrap", fontSize: "0.88rem" }}>
-                  <div><div className="muted">Users</div><strong>{h.active_user_count}</strong> / {h.user_count}</div>
-                  <div><div className="muted">Super Admins</div><strong>{h.super_admin_count}</strong>{h.super_admin_count === 0 ? " ⚠" : ""}</div>
-                  <div><div className="muted">Last activity</div>{when(h.last_activity)}</div>
-                  <div><div className="muted">Last backup</div>{when(h.last_backup_at)}</div>
-                  <div><div className="muted">Created</div>{when(h.created_at)}</div>
+                <div className="pc-metrics">
+                  <div><label>Users</label><b>{h.active_user_count} / {h.user_count}</b></div>
+                  <div><label>Super Admins</label><b>{h.super_admin_count}{h.super_admin_count === 0 ? " ⚠" : ""}</b></div>
+                  <div><label>Last activity</label><span>{when(h.last_activity)}</span></div>
+                  <div><label>Last backup</label><span>{when(h.last_backup_at)}</span></div>
+                  <div><label>Created</label><span>{when(h.created_at)}</span></div>
                 </div>
               </div>
-              <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", alignItems: "center", marginTop: "0.8rem", paddingTop: "0.8rem", borderTop: "1px solid #eef2f7" }}>
+              <footer className="pc-actions">
                 {canOpen && <Button type="button" variant="primary" onClick={() => openHospital(h)}>Open hospital</Button>}
                 {isRoot && h.database && h.database !== "shared" && <Button type="button" variant="ghost" onClick={() => backupNow(h)}>Back up now</Button>}
+                <Button type="button" variant="ghost" onClick={() => openModules(h)} disabled={!catalog.length}>Manage modules</Button>
                 <Button type="button" variant="ghost" onClick={() => rename(h)}>Rename</Button>
-                {h.super_admin_count === 0 && <Button type="button" variant="ghost" onClick={() => onboardAdmin(h)}>Add Super Admin</Button>}
+                {h.super_admin_count === 0 && <Button type="button" variant="primary" onClick={() => onboardAdmin(h)}>Add Super Admin</Button>}
                 <Button type="button" variant="ghost" onClick={() => resetAdminPassword(h)}>Reset admin password</Button>
-                <Button type="button" variant="ghost" onClick={() => toggle(h)}>{active ? "Disable" : "Enable"}</Button>
+                <Button type="button" variant="ghost" className="pc-danger" onClick={() => toggle(h)}>{active ? "Disable" : "Enable"}</Button>
                 {isRoot && !active && h.id !== currentHospitalId && (
-                  <Button type="button" variant="ghost" onClick={() => startDelete(h)} style={{ marginLeft: "auto", color: "#a8263a", borderColor: "#e7b4bc" }}>Delete…</Button>
+                  <Button type="button" variant="ghost" className="pc-danger" onClick={() => startDelete(h)} style={{ marginLeft: "auto" }}>Delete…</Button>
                 )}
-              </div>
-            </section>
+              </footer>
+            </article>
           );
         })}
         {hospitals.length === 0 && <p className="muted">No hospitals yet.</p>}
       </div>
 
-      <form onSubmit={createHospital} style={{ border: "1px solid #dbe3ee", borderRadius: 12, padding: "1.1rem 1.25rem", background: "#fff" }}>
+      <form id="add-hospital" onSubmit={createHospital} className="pc-section">
         <h3 style={{ marginTop: 0 }}>Add hospital</h3>
+        <p className="muted" style={{ marginTop: 0 }}>Provision a new hospital database and optionally assign its first Super Administrator.</p>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: "0.75rem 1rem" }}>
           <Label>Hospital code<Input name="hospital_code" placeholder="city-general" required /></Label>
           <Label>Hospital name<Input name="hospital_name" placeholder="City General Hospital" /></Label>
@@ -255,6 +298,12 @@ export default function PlatformHospitalsPanel({ isRoot, currentHospitalId, onUn
           <Label>Full name<Input name="admin_full_name" /></Label>
           <Label>Email<Input name="admin_email" type="email" /></Label>
         </div>
+        <p className="muted" style={{ margin: "1rem 0 0.5rem" }}>Modules this hospital can use</p>
+        <div style={{ display: "flex", gap: "1.25rem", flexWrap: "wrap", marginBottom: 8 }}>
+          <label><input type="radio" name="module_mode" checked={newMode === "all"} onChange={() => setNewMode("all")} /> All modules (default)</label>
+          <label><input type="radio" name="module_mode" checked={newMode === "choose"} onChange={() => setNewMode("choose")} /> Choose modules</label>
+        </div>
+        {newMode === "choose" && <ModulePicker catalog={catalog} selected={newSelected} onChange={setNewSelected} />}
         <div style={{ marginTop: "1rem" }}><Button type="submit" variant="primary">Create hospital</Button></div>
       </form>
     </div>

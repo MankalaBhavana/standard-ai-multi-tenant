@@ -16,6 +16,14 @@ from deps import current_hospital_id, get_current_user, require_permissions
 router = APIRouter(prefix="/api/branding", tags=["branding"])
 
 
+def require_branding_admin(user: dict = Depends(require_permissions("admin.use"))):
+    """Admin-only, and only when the platform admin has licensed Branding & Templates for this hospital."""
+    licensed = user.get("hospital_modules")
+    if licensed is not None and "branding" not in licensed:
+        raise HTTPException(status_code=403, detail="Branding & Templates is not enabled for this hospital")
+    return user
+
+
 def _asset_payload(row, kind, with_data):
     rel = row.get(f"{kind}_path") if row else None
     path = svc.abs_path(rel)
@@ -61,14 +69,14 @@ def public_branding(db: Session = Depends(get_db), user: dict = Depends(get_curr
 
 
 @router.get("")
-def get_branding_settings(db: Session = Depends(get_db), user: dict = Depends(require_permissions("admin.use")),
+def get_branding_settings(db: Session = Depends(get_db), user: dict = Depends(require_branding_admin),
                           hospital_id: int = Depends(current_hospital_id)):
     return _serialize(svc.fetch_row(db, hospital_id))
 
 
 @router.put("")
 def update_branding_settings(request: Request, payload: dict = Body(...), db: Session = Depends(get_db),
-                             user: dict = Depends(require_permissions("admin.use")), hospital_id: int = Depends(current_hospital_id)):
+                             user: dict = Depends(require_branding_admin), hospital_id: int = Depends(current_hospital_id)):
     title = str(payload.get("hospital_title") or "").strip()
     footer_text = str(payload.get("footer_text") or "").strip()
     align = str(payload.get("logo_alignment") or "left").strip().lower()
@@ -130,13 +138,13 @@ async def _upload(kind, request, file, db, user, hospital_id):
 
 @router.post("/logo")
 async def upload_logo(request: Request, file: UploadFile = File(...), db: Session = Depends(get_db),
-                      user: dict = Depends(require_permissions("admin.use")), hospital_id: int = Depends(current_hospital_id)):
+                      user: dict = Depends(require_branding_admin), hospital_id: int = Depends(current_hospital_id)):
     return await _upload("logo", request, file, db, user, hospital_id)
 
 
 @router.post("/footer")
 async def upload_footer(request: Request, file: UploadFile = File(...), db: Session = Depends(get_db),
-                        user: dict = Depends(require_permissions("admin.use")), hospital_id: int = Depends(current_hospital_id)):
+                        user: dict = Depends(require_branding_admin), hospital_id: int = Depends(current_hospital_id)):
     return await _upload("footer", request, file, db, user, hospital_id)
 
 
@@ -154,13 +162,13 @@ def _delete(kind, request, db, user, hospital_id):
 
 
 @router.delete("/logo")
-def delete_logo(request: Request, db: Session = Depends(get_db), user: dict = Depends(require_permissions("admin.use")),
+def delete_logo(request: Request, db: Session = Depends(get_db), user: dict = Depends(require_branding_admin),
                 hospital_id: int = Depends(current_hospital_id)):
     return _delete("logo", request, db, user, hospital_id)
 
 
 @router.delete("/footer")
-def delete_footer(request: Request, db: Session = Depends(get_db), user: dict = Depends(require_permissions("admin.use")),
+def delete_footer(request: Request, db: Session = Depends(get_db), user: dict = Depends(require_branding_admin),
                   hospital_id: int = Depends(current_hospital_id)):
     return _delete("footer", request, db, user, hospital_id)
 

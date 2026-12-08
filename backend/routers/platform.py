@@ -44,6 +44,8 @@ def row_to_dict(hospital) -> Optional[dict]:
     for name in PUBLIC_HOSPITAL_COLUMNS:
         value = getattr(hospital, name, None)
         out[name] = value.isoformat() if hasattr(value, "isoformat") else value
+    licensed = security.parse_enabled_modules(getattr(hospital, "enabled_modules", None))
+    out["modules"] = None if licensed is None else [m for m in licensed if m not in security.CORE_MODULES]  # None = every module
     return out
 
 
@@ -200,6 +202,11 @@ def platform_hospitals_create(request: Request, payload: dict = Body(...), db: S
                 with database.engine.begin() as conn:
                     tenant_provision.store_credentials(conn, hospital_id, built["db_name"], built["db_user"], built["password"])
                 tenancy.invalidate()
+                if isinstance(payload.get("modules"), list):  # modules chosen while creating the hospital
+                    stored_modules = security.enabled_modules_to_storage(payload["modules"])
+                    db.execute(text("UPDATE hospitals SET enabled_modules = :m WHERE id = :i"), {"m": stored_modules, "i": hospital_id})
+                    db.commit()
+                    _sync_tenant_row(hospital_id, "UPDATE hospitals SET enabled_modules = :m WHERE id = :i", {"m": stored_modules, "i": hospital_id})
                 admin_result = None
                 if first_admin:
                     with db_session(hospital_id=hospital_id) as hdb:
@@ -240,6 +247,36 @@ def platform_hospital_update(hospital_code: str, request: Request, payload: dict
     _sync_tenant_row(hospital.id, "UPDATE hospitals SET name = :n WHERE id = :i", {"n": name, "i": hospital.id})
     ps.audit(admin, "hospital.update", hospital_code=hospital.code, ip=client_ip(request), details={"name_from": before, "name_to": name})
     return {"hospital": row_to_dict(hospital)}
+
+
+@router.get("/modules")
+def platform_modules(admin: dict = Depends(require_platform_admin)):
+    """The module catalogue a hospital can be licensed for, grouped for the console."""
+    return {"modules": [{"key": k, "label": label, "group": group, "description": desc} for k, label, group, desc in security.MODULE_CATALOG],
+            "always_on": list(security.CORE_MODULES)}
+
+
+@router.put("/hospitals/{hospital_code}/modules")
+def platform_hospital_modules(hospital_code: str, request: Request, payload: dict = Body(...), db: Session = Depends(get_control_db),
+                              admin: dict = Depends(require_platform_admin)):
+    """Choose which modules this hospital may use. Takes effect on the hospital's next request; a module
+    that is switched off disappears from every user there, Super Admins included. Data is kept, so switching
+    it back on restores everything."""
+    hospital = _hospital_or_404(db, hospital_code)
+    modules = payload.get("modules")
+    if not isinstance(modules, list):
+        raise HTTPException(status_code=400, detail="Send the list of modules to enable.")
+    unknown = sorted({str(m) for m in modules} - set(security.LICENSABLE_MODULES))
+    if unknown:
+        raise HTTPException(status_code=400, detail=f"Unknown module(s): {', '.join(unknown)}")
+    before = security.parse_enabled_modules(hospital.enabled_modules)
+    stored = security.enabled_modules_to_storage(modules)
+    hospital.enabled_modules = stored
+    db.commit()
+    _sync_tenant_row(hospital.id, "UPDATE hospitals SET enabled_modules = :m WHERE id = :i", {"m": stored, "i": hospital.id})
+    ps.audit(admin, "hospital.modules", hospital_code=hospital.code, ip=client_ip(request),
+             details={"from": "all" if before is None else sorted(before), "to": "all" if stored is None else sorted(security.parse_enabled_modules(stored))})
+    return {"success": True, "hospital": row_to_dict(hospital)}
 
 
 def _sync_tenant_row(hospital_id: int, sql: str, params: dict, drop_sessions: bool = False) -> None:

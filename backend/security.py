@@ -41,7 +41,7 @@ ASSIGNABLE_MODULES = (
     "bed-management", "doctor-scheduling", "hrms", "insurance-desk", "consent-desk",
     "follow-up", "ip-management", "op-management", "settings", "lab-diagnostics",
     "lab", "ot", "accounts", "symptom_ai", "patient-reach-ai",
-    "emergency", "doctors-history", "analytics",
+    "emergency", "doctors-history", "analytics", "pre-booking",
 )
 DEFAULT_NORMAL_MODULES = ("dashboard", "patients", "patient-reach-ai")
 
@@ -49,6 +49,7 @@ MODULE_PERMISSION_MAP = {
     "dashboard": {"patients.read"},
     "patient-registration": {"patients.write"},
     "patients": {"patients.read"},
+    "pre-booking": {"patients.read"},
     "queue-management": {"patients.read", "patients.write"},
     "consultation": {"patients.read", "patients.write"},
     "doctor-prescription": {"patients.read", "patients.write", "clinical.author"},
@@ -135,6 +136,75 @@ SUPER_ADMIN_PERMISSIONS = ADMIN_PERMISSIONS | {
     "admin.credentials.reset",
     "admin.sessions.revoke",
 }
+
+
+# ------------------------------------------------- per-hospital module licence --
+# The platform admin chooses which modules each hospital may use. NULL = all (existing hospitals).
+# (key, label, group, description) - shown in the platform console.
+MODULE_CATALOG = [
+    ("analytics", "Analysis", "Overview", "Hospital-wide analysis"),
+    ("doctor-scheduling", "Doctor Scheduling", "OP Management", "Doctor rosters and appointments"),
+    ("patients", "Patients", "OP Management", "Patient records and search"),
+    ("pre-booking", "Pre-booking", "OP Management", "Appointment pre-booking"),
+    ("patient-registration", "Patient Registration", "OP Management", "Register new patients and visits"),
+    ("queue-management", "Queue Management", "OP Management", "OP token queue"),
+    ("doctor-prescription", "Doctor Prescription", "OP Management", "Prescriptions and clinical notes"),
+    ("follow-up", "Follow-up / Re-visit", "OP Management", "Follow-up visits"),
+    ("consultation", "Patient Journey", "OP Management", "Doctor consultations and patient journey"),
+    ("doctors-history", "Doctors History", "OP Management", "Doctor-wise patient history"),
+    ("emergency", "Emergency", "Emergency", "Emergency worklist / casualty"),
+    ("ip-management", "Inpatient (IPD)", "Inpatient", "Admissions, inpatients, nursing station and discharge"),
+    ("bed-management", "Bed Management", "Inpatient", "Wards, beds and occupancy"),
+    ("lab-diagnostics", "Lab & Diagnostics", "Lab & Diagnostics", "Orders, laboratory, imaging, reports and QC"),
+    ("pharmacy", "Pharmacy", "Pharmacy", "Dispensing, stock, GRN, returns"),
+    ("billing", "Billing", "Billing", "Bills, payments, IP discharge, advances and refunds"),
+    ("finance", "Doctor Payouts", "Billing", "Doctor payouts"),
+    ("reports", "Reports & Day Close", "Billing", "Reports and day close"),
+    ("patient-reach-ai", "Patient Reach AI", "Patient Reach AI", "Outreach, surveys, WhatsApp templates and reports"),
+    ("employees", "Employee Management", "Administration", "Employee logins, roles and module access"),
+    ("branding", "Branding & Templates", "Administration", "Hospital logo, header/footer and document templates"),
+]
+CORE_MODULES = ("dashboard", "settings")  # always on
+LICENSABLE_MODULES = tuple(key for key, *_ in MODULE_CATALOG)
+
+
+def parse_enabled_modules(raw) -> Optional[list[str]]:
+    """Stored value -> list of licensed module keys (core modules always included), or None for 'all'."""
+    if raw is None:
+        return None
+    if isinstance(raw, str):
+        if not raw.strip():
+            return None
+        try:
+            raw = json.loads(raw)
+        except json.JSONDecodeError:
+            return None
+    if not isinstance(raw, list):
+        return None
+    keys = [str(k).strip().lower() for k in raw]
+    return list(CORE_MODULES) + [k for k in LICENSABLE_MODULES if k in keys]
+
+
+def enabled_modules_to_storage(modules) -> Optional[str]:
+    """Selection from the platform console -> storage value. Selecting every module stores NULL (= all)."""
+    chosen = parse_enabled_modules(list(modules or []))
+    if chosen is None or set(LICENSABLE_MODULES) <= set(chosen):
+        return None
+    return json.dumps([k for k in chosen if k not in CORE_MODULES], separators=(",", ":"))
+
+
+def apply_hospital_modules(profile: dict, enabled_raw) -> dict:
+    """Remove from a user profile every module (and the permissions only that module grants) that the
+    hospital is not licensed for. Super admins and admins are restricted too."""
+    enabled = parse_enabled_modules(enabled_raw)
+    profile["hospital_modules"] = enabled if enabled is not None else None
+    if enabled is None:
+        return profile
+    profile["module_access"] = [m for m in profile.get("module_access", []) if m in enabled]
+    module_perms = set().union(*(MODULE_PERMISSION_MAP.get(m, set()) for m in MODULE_PERMISSION_MAP))
+    allowed = set().union(*(MODULE_PERMISSION_MAP.get(m, set()) for m in enabled))
+    profile["permissions"] = [p for p in profile.get("permissions", []) if p not in module_perms or p in allowed]
+    return profile
 
 
 # ---------------------------------------------------------------- helpers --
@@ -689,6 +759,7 @@ def authenticate(db: Session, username: str, password: str, hospital_id: Optiona
     profile["id"] = user.id
     profile["hospital_id"] = resolved_hospital_id
     if hospital:
+        apply_hospital_modules(profile, getattr(hospital, "enabled_modules", None))
         profile["hospital_code"] = hospital.code
     return profile
 
@@ -816,6 +887,7 @@ def get_session_user(db: Session, token: Optional[str], extend: bool = True):
         "employee_id": user.employee_id, "status": user.status,
         "job_role": user.job_role, "doctor_name": user.doctor_name,
     })
+    apply_hospital_modules(profile, getattr(hospital, "enabled_modules", None))
     profile["hospital_id"] = hospital_id
     profile["hospital_code"] = hospital.code
     profile["hospital_name"] = hospital.name

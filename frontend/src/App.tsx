@@ -30,13 +30,6 @@ import IpDischargeBillingPage from "./pages/billing/IpDischargeBillingPage";
 import AdvancesRefundsPage from "./pages/billing/AdvancesRefundsPage";
 import DoctorPayoutsPage from "./pages/billing/DoctorPayoutsPage";
 import ReportsDayClosePage from "./pages/billing/ReportsDayClosePage";
-import LabPage from "./pages/LabPage";
-import HrmsPage from "./pages/HrmsPage";
-import OtPage from "./pages/OtPage";
-import AccountsOverviewPage from "./pages/AccountsOverviewPage";
-import AccountsLedgerPage from "./pages/AccountsLedgerPage";
-import AccountsVendorPaymentsPage from "./pages/AccountsVendorPaymentsPage";
-import AccountsDoctorPayoutsPage from "./pages/AccountsDoctorPayoutsPage";
 import PatientsPage from "./pages/PatientsPage";
 import ReadmitPage from "./pages/ReadmitPage";
 import ReportsPage from "./pages/ReportsPage";
@@ -62,7 +55,6 @@ import LabDiagnosticsQualityPage from "./pages/LabDiagnosticsQualityPage";
 import SettingsPage from "./pages/SettingsPage";
 import PlatformAdminPage from "./pages/PlatformAdminPage";
 import OrgPortalPage from "./pages/OrgPortalPage";
-import RegistrationDeskPage from "./pages/RegistrationDeskPage";
 import PatientJourneyPage from "./pages/PatientJourneyPage";
 import DischargeSummaryPage from "./pages/DischargeSummaryPage";
 import PatientReachAiPage from "./pages/PatientReachAiPage";
@@ -614,7 +606,13 @@ function App() {
   const permissions = useMemo(() => resolvePermissions(user), [user]);
   const hasPermission = (permission?: string) => !permission || (!!user && permissions.includes(permission));
   const isAdmin = hasPermission("admin.use");
+  // Platform-admin licence: a module the hospital is not licensed for is hidden for everyone, admins included.
+  const isLicensed = (moduleId?: string) => {
+    const licensed = user?.hospital_modules;
+    return !moduleId || !licensed || licensed.includes(moduleId);
+  };
   const hasModuleAccess = (moduleId?: import("./types").ModuleId) => {
+    if (!isLicensed(moduleId)) return false;
     if (!moduleId || isAdmin) return true;
     if (moduleId === "dashboard" && isDoctorUser(user)) return true;
     const assigned = new Set(user?.module_access || []);
@@ -626,7 +624,7 @@ function App() {
   };
   const canAccessNavItem = (itemId: string, permission?: string, moduleId?: import("./types").ModuleId) => {
     if (itemId === "platform-hospitals") return Boolean(user?.support_session);
-    if (itemId === "employees") return hasPermission("admin.users.read");
+    if (itemId === "employees") return isLicensed("employees") && hasPermission("admin.users.read");
     // Doctor Clinicals: attending doctors (linked login) and admins only.
     if (itemId === "doctor-clinicals" && !scopedDoctor && !isNurseUser(user) && !isAdmin) return false;
     return hasModuleAccess(moduleId) && hasPermission(permission);
@@ -694,6 +692,7 @@ function App() {
     for (const candidate of candidatePages) {
       const navItem = NAV_ITEMS.find((item) => item.id === candidate);
       if (!navItem) continue;
+      if (navItem.module && currentUser?.hospital_modules && !currentUser.hospital_modules.includes(navItem.module)) continue;
       const assigned = new Set(currentUser?.module_access || []);
       const moduleAllowed = currentUser?.user_type === "super_admin" || currentUser?.user_type === "admin" || !navItem.module || assigned.has(navItem.module) || (navItem.module === "dashboard" && isDoctorUser(currentUser)) || (navItem.module === "finance" && assigned.has("accounts")) || (navItem.module === "laboratory" && assigned.has("lab" as any)) || (navItem.module === "lab-diagnostics" && (assigned.has("laboratory") || assigned.has("lab" as any) || assigned.has("diag" as any) || assigned.has("lab-diagnostics")));
       if (moduleAllowed && (!navItem.permission || currentPermissions.includes(navItem.permission))) {
@@ -1682,14 +1681,6 @@ function App() {
           />
         )}
 
-        {page === "consent-desk" && hasPermission("patients.write") && (
-          <RegistrationDeskPage key={pageKeys[page] || 0} mode="consent" selectedPatient={selectedPatient} setNotice={setNotice} />
-        )}
-
-        {page === "insurance-desk" && hasPermission("patients.write") && (
-          <RegistrationDeskPage key={pageKeys[page] || 0} mode="insurance" selectedPatient={selectedPatient} setNotice={setNotice} />
-        )}
-
         {page === "op-queue-management" && hasPermission("patients.read") && (
           <OpQueuePage
             key={pageKeys[page] || 0}
@@ -1860,18 +1851,6 @@ function App() {
         {page === "diag-quality-equipment" && (hasPermission("diag.read") || hasPermission("lab.read") || hasPermission("diag.qc")) && (
           <LabDiagnosticsQualityPage key={pageKeys[page] || 0} setNotice={setNotice} />
         )}
-        {(page === "lab" || page === "laboratory") && (hasPermission("lab.read") || hasPermission("diag.read")) && (
-          <LabPage key={pageKeys[page] || 0} setNotice={setNotice} user={user} />
-        )}
-
-        {page === "hrms" && hasPermission("hr.read") && <HrmsPage key={pageKeys[page] || 0} setNotice={setNotice} />}
-
-        {page === "ot" && hasPermission("ot.read") && <OtPage key={pageKeys[page] || 0} setNotice={setNotice} />}
-
-        {page === "accounts" && hasPermission("accounts.read") && <AccountsOverviewPage key={pageKeys[page] || 0} setNotice={setNotice} />}
-        {page === "accounts-overview" && hasPermission("accounts.read") && <AccountsOverviewPage key={pageKeys[page] || 0} setNotice={setNotice} />}
-        {page === "accounts-ledger" && hasPermission("accounts.read") && <AccountsLedgerPage key={pageKeys[page] || 0} setNotice={setNotice} />}
-        {page === "accounts-vendor-payments" && hasPermission("accounts.read") && <AccountsVendorPaymentsPage key={pageKeys[page] || 0} setNotice={setNotice} />}
 
         {page === "pharmacy-overview" && hasPermission("pharmacy.read") && (
           <PharmacyOverview key={pageKeys[page] || 0} setNotice={setNotice} onNavigate={navigateToPage} />
@@ -1904,9 +1883,9 @@ function App() {
           <PharmacySettings key={pageKeys[page] || 0} setNotice={setNotice} onNavigate={navigateToPage} />
         )}
 
-        {page === "employees" && hasPermission("admin.users.read") && <EmployeesPage key={pageKeys[page] || 0} setNotice={setNotice} canWriteEmployees={hasPermission("admin.users.update") || hasPermission("admin.users.create")} />}
+        {page === "employees" && isLicensed("employees") && hasPermission("admin.users.read") && <EmployeesPage key={pageKeys[page] || 0} setNotice={setNotice} canWriteEmployees={hasPermission("admin.users.update") || hasPermission("admin.users.create")} />}
 
-        {page === "branding" && hasPermission("admin.use") && <BrandingPage key={pageKeys[page] || 0} setNotice={setNotice} />}
+        {page === "branding" && isLicensed("branding") && hasPermission("admin.use") && <BrandingPage key={pageKeys[page] || 0} setNotice={setNotice} />}
 
         {page === "platform-hospitals" && user?.support_session && (
           <PlatformHospitalsPanel isRoot currentHospitalId={user.hospital_id} onUnauthorized={() => window.location.assign("/platform-admin")} />

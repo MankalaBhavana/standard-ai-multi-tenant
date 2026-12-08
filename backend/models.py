@@ -987,6 +987,8 @@ class Hospitals(Base):
     migrated_at: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(True))
     last_backup_at: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(True))
     last_backup_file: Mapped[Optional[str]] = mapped_column(Text)
+    # JSON list of module keys this hospital may use (set by the platform admin). NULL = every module.
+    enabled_modules: Mapped[Optional[str]] = mapped_column(Text)
     last_backup_bytes: Mapped[Optional[int]] = mapped_column(Integer)
 
 

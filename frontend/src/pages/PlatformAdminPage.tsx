@@ -1,6 +1,8 @@
 import type { FormEvent } from "react";
 import { useCallback, useEffect, useState } from "react";
 import { Button, Input, Label } from "../components/ui";
+import AuthView from "../components/AuthView";
+import HospitalBrand from "../components/HospitalBrand";
 import PlatformHospitalsPanel from "../components/PlatformHospitalsPanel";
 import { PlatformApiError, platformFetch } from "../lib/platformApi";
 
@@ -16,6 +18,13 @@ type Tab = "hospitals" | "organizations" | "isolation" | "admins" | "audit" | "a
 
 const field = (form: HTMLFormElement, name: string) => ((form.elements.namedItem(name) as HTMLInputElement | null)?.value || "").trim();
 const when = (value?: string | null) => (value ? new Date(value).toLocaleString() : "—");
+const navPaths = {
+  hospitals: "M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6",
+  organizations: "M3 21h18M6 21V9h6v12M12 21V4h6v17",
+  isolation: "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z M9 12l2 2 4-4",
+  admins: "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z",
+  audit: "M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6",
+};
 
 /** Platform (vendor) console. Manages hospitals only; it has no access to any hospital's patient data. */
 export default function PlatformAdminPage() {
@@ -73,17 +82,13 @@ export default function PlatformAdminPage() {
     }
   };
 
-  const login = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const form = event.currentTarget;
+  const login = async (username: string, password: string) => {
     setMessage(null);
     try {
-      const data = await platformFetch<{ admin: PlatformAdmin }>("/api/platform/auth/login", {
-        method: "POST", body: { username: field(form, "username"), password: (form.elements.namedItem("password") as HTMLInputElement).value },
-      });
+      const data = await platformFetch<{ admin: PlatformAdmin }>("/api/platform/auth/login", { method: "POST", body: { username, password } });
       setAdmin(data.admin);
     } catch (error) {
-      setMessage({ kind: "error", text: error instanceof PlatformApiError && error.status === 403 ? error.message : "Invalid credentials" });
+      throw new Error(error instanceof PlatformApiError && error.status === 403 ? error.message : "Invalid credentials");
     }
   };
 
@@ -101,22 +106,7 @@ export default function PlatformAdminPage() {
 
   if (checking) return <div className="auth-page">Checking session...</div>;
 
-  if (!admin) {
-    return (
-      <div className="auth-page">
-        <div className="auth-card platform-admin-card">
-          <h1>Platform Admin Console</h1>
-          <p className="hint">Hospital sign-in is at <a href="/">/</a>.</p>
-          <form className="auth-form" onSubmit={login}>
-            <Label>Username<Input name="username" autoComplete="username" required /></Label>
-            <Label>Password<Input name="password" type="password" autoComplete="current-password" required /></Label>
-            {notice}
-            <Button type="submit" variant="primary">Sign in</Button>
-          </form>
-        </div>
-      </div>
-    );
-  }
+  if (!admin) return <AuthView variant="platform" onLogin={login} />;
 
   const createPlatformAdmin = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -135,30 +125,64 @@ export default function PlatformAdminPage() {
       "Password changed. Your other sessions were signed out.", () => form.reset());
   };
 
-  return (
-    <div className="auth-page">
-      <div className="auth-card platform-admin-card" style={{ maxWidth: 1000, width: "100%" }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "1rem" }}>
-          <div>
-            <h1 style={{ margin: 0 }}>Platform Admin Console</h1>
-            <p className="muted" style={{ margin: 0 }}>{admin.full_name || admin.username}{admin.is_root ? " · root" : ""}</p>
-          </div>
-          <Button type="button" variant="ghost" onClick={() => void logout()}>Sign out</Button>
-        </div>
+  const navMain: [Tab, string, string][] = [
+    ["hospitals", "Hospitals", navPaths.hospitals], ["organizations", "Organizations", navPaths.organizations],
+    ["isolation", "Data isolation", navPaths.isolation], ...(admin.is_root ? [["admins", "Platform admins", navPaths.admins] as [Tab, string, string]] : []),
+    ["audit", "Audit log", navPaths.audit],
+  ];
 
-        <div role="tablist" style={{ display: "flex", gap: "0.5rem", margin: "1rem 0", flexWrap: "wrap" }}>
-          {([["hospitals", "Hospitals"], ["organizations", "Organizations"], ["isolation", "Data isolation"], ...(admin.is_root ? [["admins", "Platform admins"]] : []), ["audit", "Audit log"], ["account", "My account"]] as [Tab, string][]).map(([id, label]) => (
-            <Button key={id} type="button" role="tab" aria-selected={tab === id} variant={tab === id ? "primary" : "ghost"} onClick={() => { setMessage(null); setTab(id); }}>{label}</Button>
-          ))}
+  return (
+    <div className="pc-shell">
+      <aside className="pc-side">
+        <div>
+          <div className="pc-logo">
+            <HospitalBrand variant="sidebar" />
+          </div>
+          <nav className="pc-nav" role="tablist" aria-label="Platform administration navigation">
+            <div className="pc-nav-label"><span>Platform console</span><span className="pc-count">{navMain.length}</span></div>
+            {navMain.map(([id, label, path]) => (
+              <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => { setMessage(null); setTab(id); }}>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={path} /></svg>
+                {label}
+              </button>
+            ))}
+            <div className="pc-nav-label"><span>Account</span></div>
+            <button type="button" role="tab" aria-selected={tab === "account"} onClick={() => { setMessage(null); setTab("account"); }}>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4 4-6 8-6s8 2 8 6" /></svg>
+              My account
+            </button>
+          </nav>
         </div>
+        <div className="pc-user">
+          <div className="pc-user-row">
+            <div className="pc-avatar">{(admin.full_name || admin.username).slice(0, 2).toUpperCase()}</div>
+            <div><span>{admin.full_name || admin.username}</span><small>{admin.is_root ? "root" : "admin"}</small></div>
+          </div>
+          <nav className="pc-nav" style={{ marginTop: 0 }}>
+            <button type="button" onClick={() => void logout()}>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" /></svg>
+              Sign out
+            </button>
+          </nav>
+        </div>
+      </aside>
+
+      <main className="pc-main">
+        <header className="pc-header">
+          <div>
+            <h1>{tab === "account" ? "My account" : navMain.find(([id]) => id === tab)?.[1] ?? "Platform Admin Console"}</h1>
+            <p>Manage provisioned hospitals, isolated databases, and super administrators.</p>
+          </div>
+        </header>
         {notice}
+        <div className="pc-content">
 
         {tab === "hospitals" && <PlatformHospitalsPanel isRoot={admin.is_root} onUnauthorized={() => setAdmin(null)} />}
 
         {tab === "organizations" && (
           <>
             {orgs.map((o) => (
-              <section key={o.id} style={{ border: "1px solid #cbd5e1", borderRadius: 8, padding: "0.8rem 1rem", margin: "0 0 1rem" }}>
+              <section key={o.id} className="pc-section">
                 <h3 style={{ margin: 0 }}>{o.name} <span className="muted">({o.code})</span></h3>
                 <p className="muted" style={{ margin: "0.25rem 0" }}>Hospitals: {o.hospitals.length ? o.hospitals.map((h) => h.name).join(", ") : "none yet"}</p>
                 <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", margin: "0.4rem 0" }}>
@@ -220,7 +244,7 @@ export default function PlatformAdminPage() {
               </section>
             ))}
             {orgs.length === 0 && <p className="muted">No organizations yet.</p>}
-            <form className="auth-form" onSubmit={(event) => {
+            <form className="auth-form pc-section" onSubmit={(event) => {
               event.preventDefault();
               const form = event.currentTarget;
               void run(() => platformFetch("/api/platform/organizations", { method: "POST", body: { code: field(form, "code").toLowerCase(), name: field(form, "name") } }),
@@ -236,7 +260,7 @@ export default function PlatformAdminPage() {
         )}
 
         {tab === "isolation" && isolation && (
-          <div>
+          <div className="pc-section">
             <p><strong>Row-level security:</strong> {isolation.rls_mode === "on" ? `on — ${isolation.rls_enforced_tables} of ${isolation.rls_expected_tables} tables enforced` : "off (set TENANT_RLS=on after verifying on staging)"}</p>
             {isolation.role_bypasses_rls && <div className="login-error" role="alert">The database role is a superuser or has BYPASSRLS, so row-level security would NOT protect anything. Connect the app as a normal role.</div>}
             <p><strong>Tables:</strong> {isolation.tables}. Missing hospital_id: {isolation.tables_without_hospital_id.length ? isolation.tables_without_hospital_id.join(", ") : "none"}.</p>
@@ -265,7 +289,7 @@ export default function PlatformAdminPage() {
                 ))}
               </tbody>
             </table>
-            <form className="auth-form" onSubmit={createPlatformAdmin}>
+            <form className="auth-form pc-section" onSubmit={createPlatformAdmin}>
               <h3>Add platform admin</h3>
               <Label>Username<Input name="username" required autoComplete="off" /></Label>
               <Label>Password (min 10 characters)<Input name="password" type="password" required autoComplete="new-password" /></Label>
@@ -278,7 +302,7 @@ export default function PlatformAdminPage() {
         )}
 
         {tab === "audit" && (
-          <div style={{ overflowX: "auto" }}>
+          <div className="pc-section" style={{ overflowX: "auto" }}>
             <table className="ui-table" style={{ width: "100%" }}>
               <thead><tr><th>When</th><th>Admin</th><th>Action</th><th>Result</th><th>Hospital</th><th>Details</th></tr></thead>
               <tbody>
@@ -292,14 +316,15 @@ export default function PlatformAdminPage() {
         )}
 
         {tab === "account" && (
-          <form className="auth-form" onSubmit={changePassword}>
+          <form className="auth-form pc-section" onSubmit={changePassword}>
             <h3>Change password</h3>
             <Label>Current password<Input name="current_password" type="password" required autoComplete="current-password" /></Label>
             <Label>New password (min 10 characters)<Input name="new_password" type="password" required autoComplete="new-password" /></Label>
             <Button type="submit" variant="primary">Change password</Button>
           </form>
         )}
-      </div>
+        </div>
+      </main>
     </div>
   );
 }

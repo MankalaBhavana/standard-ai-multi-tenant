@@ -5,12 +5,15 @@ import BrandLogo from "./BrandLogo";
 import { getHospitalCode } from "../lib/api";
 
 type Props = {
+  /** "platform" = the vendor console sign-in: same look, no hospital code, shows the server's message on failure. */
+  variant?: "hospital" | "platform";
   onLogin: (username: string, password: string, hospitalCode?: string) => Promise<void>;
 };
 
 const LOGO_BASE = import.meta.env.BASE_URL || "./";
 
-export default function AuthView({ onLogin }: Props) {
+export default function AuthView({ onLogin, variant = "hospital" }: Props) {
+  const isPlatform = variant === "platform";
   const formRef = useRef<HTMLFormElement>(null);
   const [showPassword, setShowPassword] = useState(false);
   const [capsLockOn, setCapsLockOn] = useState(false);
@@ -49,9 +52,9 @@ export default function AuthView({ onLogin }: Props) {
     setError(null);
     try {
       await onLogin(username, password, hospitalCode || undefined);
-    } catch {
-      // Generic on purpose -- never reveal which field was wrong.
-      setError("Invalid credentials");
+    } catch (err) {
+      // Generic on purpose -- never reveal which field was wrong. The platform console passes its own safe message (e.g. locked account).
+      setError(isPlatform && err instanceof Error && err.message ? err.message : "Invalid credentials");
     } finally {
       setSubmitting(false);
     }
@@ -245,16 +248,16 @@ export default function AuthView({ onLogin }: Props) {
             <BrandLogo />
           </div>
 
-          <h2 className="login-title">Welcome to HospAI</h2>
-          <p className="login-subtitle">Sign in to your hospital workspace.</p>
+          <h2 className="login-title">{isPlatform ? "Platform Admin Console" : "Welcome to HospAI"}</h2>
+          <p className="login-subtitle">{isPlatform ? "Sign in to manage hospitals, databases and module access." : "Sign in to your hospital workspace."}</p>
 
           <form ref={formRef} className="login-form" onSubmit={handleSubmit} noValidate>
             <label className="ui-label" htmlFor="login-username">
-              Username or email
+              {isPlatform ? "Username" : "Username or email"}
               <Input
                 id="login-username"
                 name="username"
-                placeholder="username or email"
+                placeholder={isPlatform ? "username" : "username or email"}
                 autoFocus
                 required
                 autoComplete="username"
@@ -272,6 +275,7 @@ export default function AuthView({ onLogin }: Props) {
                 }}
               />
             </label>
+            {!isPlatform && (
             <label className="ui-label" htmlFor="login-hospital">
               Hospital code
               <Input
@@ -284,6 +288,7 @@ export default function AuthView({ onLogin }: Props) {
                 spellCheck={false}
               />
             </label>
+            )}
             <label className="ui-label" htmlFor="login-password">
               Password
               <div className="login-password-wrap">
@@ -361,13 +366,22 @@ export default function AuthView({ onLogin }: Props) {
                 or your password reset.
               </div>
             )}
-            <p>Access is based on your assigned role.</p>
-            <p className="login-help">
-              <span className="login-help-label">Platform or group admin?</span>
-              <a className="link login-help-link" href="/platform-admin">Platform console</a>
-              {" · "}
-              <a className="link login-help-link" href="/org">Group console</a>
-            </p>
+            {isPlatform ? (
+              <p className="login-help">
+                <span className="login-help-label">Hospital user?</span>
+                <a className="link login-help-link" href="/">Hospital sign-in</a>
+              </p>
+            ) : (
+              <>
+                <p>Access is based on your assigned role.</p>
+                <p className="login-help">
+                  <span className="login-help-label">Platform or group admin?</span>
+                  <a className="link login-help-link" href="/platform-admin">Platform console</a>
+                  {" · "}
+                  <a className="link login-help-link" href="/org">Group console</a>
+                </p>
+              </>
+            )}
             <p className="login-footer-brand">HospAI • Connected care, simplified</p>
             {/* Narrow screens hide the left panel, so the Kalpra Tech logo moves here. */}
             <img className="login-footer-kalpra" src={`${LOGO_BASE}kalpra_logo.png`} alt="Kalpra Tech" loading="lazy" />

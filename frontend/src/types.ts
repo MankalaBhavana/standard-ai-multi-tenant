@@ -3,6 +3,8 @@ export type ModuleId =
   | "dashboard"
   | "patient-registration"
   | "patients"
+  | "pre-booking"
+  | "branding"
   | "queue-management"
   | "consultation"
   | "doctor-prescription"
@@ -72,6 +74,8 @@ export interface User {
   hospital_name?: string;
   /** True when a platform admin opened this hospital for support: every action is logged under their name. */
   support_session?: boolean;
+  /** Modules the hospital is licensed for; null/undefined = all. */
+  hospital_modules?: string[] | null;
   session_expires_at?: string;
   /** Server idle timeout; the UI logs out after this long without user activity. */
   session_ttl_seconds?: number;
