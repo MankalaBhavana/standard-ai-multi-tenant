@@ -1,6 +1,6 @@
 import type { FormEvent } from "react";
 import { useCallback, useEffect, useState } from "react";
-import { Button, Input, Label } from "../components/ui";
+import { Button, Input, Label, Select } from "../components/ui";
 import AuthView from "../components/AuthView";
 import HospitalBrand from "../components/HospitalBrand";
 import PlatformHospitalsPanel from "../components/PlatformHospitalsPanel";
@@ -8,7 +8,7 @@ import { PlatformApiError, platformFetch } from "../lib/platformApi";
 
 type PlatformAdmin = { id: number; username: string; full_name?: string | null; email?: string | null; is_root: boolean; status?: string; last_login_at?: string | null };
 type AuditEntry = { id: number; admin: string | null; action: string; outcome: string; hospital_code: string | null; details: string | null; created_at: string | null };
-type OrgAdmin = { id: number; username: string; full_name?: string | null; status: string; hospital_ids: number[] };
+type OrgAdmin = { id: number; username: string; full_name?: string | null; email?: string | null; status: string; hospital_ids: number[] };
 type Org = { id: number; code: string; name: string; status: string; hospitals: { id: number; code: string; name: string }[]; admins: OrgAdmin[] };
 type Isolation = {
   rls_mode: string; tables: number; tables_without_hospital_id: string[]; rls_enforced_tables: number; rls_expected_tables: number;
@@ -35,6 +35,10 @@ export default function PlatformAdminPage() {
   const [admins, setAdmins] = useState<PlatformAdmin[]>([]);
   const [audit, setAudit] = useState<AuditEntry[]>([]);
   const [orgs, setOrgs] = useState<Org[]>([]);
+  type HospitalLite = { id: number; code: string; name: string; status?: string; database?: string; database_healthy?: boolean | null; user_count?: number; active_user_count?: number; last_activity?: string | null };
+  const [allHospitals, setAllHospitals] = useState<HospitalLite[]>([]);
+  const [orgView, setOrgView] = useState<"overview" | "manage">("overview");
+  const [addPick, setAddPick] = useState<Record<number, string>>({});
   const [isolation, setIsolation] = useState<Isolation | null>(null);
 
   const fail = useCallback((error: unknown, fallback: string) => {
@@ -58,8 +62,11 @@ export default function PlatformAdminPage() {
   const loadAudit = useCallback(() => platformFetch<{ entries: AuditEntry[] }>("/api/platform/audit-log?limit=200")
     .then((d) => setAudit(d.entries)).catch((e) => fail(e, "Unable to load the audit log.")), [fail]);
 
-  const loadOrgs = useCallback(() => platformFetch<{ organizations: Org[] }>("/api/platform/organizations")
-    .then((d) => setOrgs(d.organizations)).catch((e) => fail(e, "Unable to load organizations.")), [fail]);
+  const loadOrgs = useCallback(() => Promise.all([
+    platformFetch<{ organizations: Org[] }>("/api/platform/organizations"),
+    platformFetch<{ hospitals: HospitalLite[] }>("/api/platform/hospitals"),
+  ]).then(([d, h]) => { setOrgs(d.organizations); setAllHospitals(h.hospitals); })
+    .catch((e) => fail(e, "Unable to load organizations.")), [fail]);
   const loadIsolation = useCallback(() => platformFetch<Isolation>("/api/platform/tenant-isolation")
     .then(setIsolation).catch((e) => fail(e, "Unable to read isolation status.")), [fail]);
 
@@ -181,15 +188,98 @@ export default function PlatformAdminPage() {
 
         {tab === "organizations" && (
           <>
+            <div style={{ display: "flex", gap: "0.5rem", marginBottom: "1rem" }} role="tablist" aria-label="Organizations view">
+              <Button type="button" variant={orgView === "overview" ? "primary" : "ghost"} role="tab" aria-selected={orgView === "overview"} onClick={() => setOrgView("overview")}>Overview</Button>
+              <Button type="button" variant={orgView === "manage" ? "primary" : "ghost"} role="tab" aria-selected={orgView === "manage"} onClick={() => setOrgView("manage")}>Manage</Button>
+            </div>
+            {orgView === "overview" && (() => {
+              const byId = new Map(allHospitals.map((h) => [h.id, h]));
+              const assigned = new Set(orgs.flatMap((o) => o.hospitals.map((h) => h.id)));
+              const unassigned = allHospitals.filter((h) => !assigned.has(h.id));
+              return (
+                <>
+                  <div className="pc-chips" style={{ marginBottom: "1rem" }}>
+                    <span className="pc-chip">{orgs.length} organization{orgs.length === 1 ? "" : "s"}</span>
+                    <span className="pc-chip">{assigned.size} hospital{assigned.size === 1 ? "" : "s"} in organizations</span>
+                    <span className="pc-chip">{orgs.reduce((n, o) => n + o.admins.length, 0)} group admin{orgs.reduce((n, o) => n + o.admins.length, 0) === 1 ? "" : "s"}</span>
+                    <span className="pc-chip">{unassigned.length} unassigned hospital{unassigned.length === 1 ? "" : "s"}</span>
+                  </div>
+                  {orgs.length === 0 && <p className="muted">No organizations yet. Use the Manage tab to create one.</p>}
+                  {orgs.map((o) => (
+                    <section key={o.id} className="pc-section" style={{ marginBottom: "1rem" }}>
+                      <h3 style={{ margin: 0 }}>{o.name} <span className="muted">({o.code})</span> <span className={`pc-badge${o.status === "active" ? "" : " off"}`}>{o.status}</span></h3>
+                      <h4 style={{ margin: "1rem 0 0.4rem" }}>Hospitals ({o.hospitals.length})</h4>
+                      {o.hospitals.length === 0 ? <p className="muted">No hospitals yet.</p> : (
+                        <table className="ui-table" style={{ width: "100%" }}>
+                          <thead><tr><th>Hospital</th><th>Code</th><th>Status</th><th>Database</th><th>Users</th><th>Last activity</th></tr></thead>
+                          <tbody>
+                            {o.hospitals.map((h) => {
+                              const d = byId.get(h.id);
+                              return (
+                                <tr key={h.id}>
+                                  <td>{h.name}</td><td>{h.code}</td><td>{d?.status ?? "-"}</td>
+                                  <td>{d?.database ?? "-"}{d?.database_healthy === false ? " (unhealthy)" : ""}</td>
+                                  <td>{d?.user_count != null ? `${d.active_user_count ?? 0} active / ${d.user_count}` : "-"}</td>
+                                  <td>{d?.last_activity ? new Date(d.last_activity).toLocaleString() : "-"}</td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      )}
+                      <h4 style={{ margin: "1rem 0 0.4rem" }}>Group admins ({o.admins.length})</h4>
+                      {o.admins.length === 0 ? <p className="muted">No group admins.</p> : (
+                        <table className="ui-table" style={{ width: "100%" }}>
+                          <thead><tr><th>Username</th><th>Name</th><th>Email</th><th>Status</th><th>Can see</th></tr></thead>
+                          <tbody>
+                            {o.admins.map((a) => (
+                              <tr key={a.id}>
+                                <td>{a.username}</td><td>{a.full_name || "-"}</td><td>{a.email || "-"}</td><td>{a.status}</td>
+                                <td>{o.hospitals.filter((h) => a.hospital_ids.includes(h.id)).map((h) => h.name).join(", ") || "nothing"}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      )}
+                    </section>
+                  ))}
+                  {unassigned.length > 0 && (
+                    <section className="pc-section">
+                      <h3 style={{ margin: 0 }}>Not in any organization</h3>
+                      <div className="pc-chips">{unassigned.map((h) => <span key={h.id} className="pc-chip">{h.name} ({h.code})</span>)}</div>
+                    </section>
+                  )}
+                </>
+              );
+            })()}
+            {orgView === "manage" && (
+          <>
             {orgs.map((o) => (
               <section key={o.id} className="pc-section">
                 <h3 style={{ margin: 0 }}>{o.name} <span className="muted">({o.code})</span></h3>
                 <p className="muted" style={{ margin: "0.25rem 0" }}>Hospitals: {o.hospitals.length ? o.hospitals.map((h) => h.name).join(", ") : "none yet"}</p>
                 <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", margin: "0.4rem 0" }}>
-                  <Button type="button" variant="ghost" onClick={() => {
-                    const code = window.prompt("Hospital code to add to this organization:");
-                    if (code) void run(() => platformFetch(`/api/platform/organizations/${o.id}/hospitals`, { method: "POST", body: { hospital_code: code.trim().toLowerCase() } }), "Hospital added.", loadOrgs);
-                  }}>Add hospital</Button>
+                  {(() => {
+                    // A hospital belongs to at most one organization, so only offer the unassigned ones.
+                    const taken = new Set(orgs.flatMap((x) => x.hospitals.map((h) => h.id)));
+                    const available = allHospitals.filter((h) => !taken.has(h.id));
+                    const pick = addPick[o.id] || "";
+                    return available.length === 0 ? (
+                      <span className="muted">No unassigned hospitals to add.</span>
+                    ) : (
+                      <>
+                        <Select value={pick} onChange={(e) => setAddPick((prev) => ({ ...prev, [o.id]: e.target.value }))} aria-label={`Hospital to add to ${o.name}`}>
+                          <option value="">Select a hospital to add…</option>
+                          {available.map((h) => <option key={h.id} value={h.code}>{h.name} ({h.code})</option>)}
+                        </Select>
+                        <Button type="button" variant="ghost" disabled={!pick} onClick={() => {
+                          void run(() => platformFetch(`/api/platform/organizations/${o.id}/hospitals`, { method: "POST", body: { hospital_code: pick } }), "Hospital added.", async () => {
+                            setAddPick((prev) => ({ ...prev, [o.id]: "" })); await loadOrgs();
+                          });
+                        }}>Add hospital</Button>
+                      </>
+                    );
+                  })()}
                   {o.hospitals.map((h) => (
                     <Button key={h.id} type="button" variant="ghost" onClick={() => {
                       if (window.confirm(`Remove ${h.name} from ${o.name}? Group admins lose access to it.`))
@@ -256,6 +346,8 @@ export default function PlatformAdminPage() {
               <Button type="submit" variant="primary">Create organization</Button>
             </form>
             <p className="muted">Group admins sign in at <a href="/org">/org</a> and see consolidated, read-only figures for the hospitals granted to them.</p>
+          </>
+            )}
           </>
         )}
 
