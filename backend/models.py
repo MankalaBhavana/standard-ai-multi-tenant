@@ -2502,8 +2502,10 @@ class Sessions(Base):
     ip_address: Mapped[Optional[str]] = mapped_column(Text)
     user_agent: Mapped[Optional[str]] = mapped_column(Text)
     hospital_id: Mapped[Optional[int]] = mapped_column(Integer)
-    # Set only on a platform SUPPORT session (a platform admin acting inside this hospital).
+    # Legacy: the removed platform "support session" feature. Rows carrying it are never honoured.
     platform_admin_id: Mapped[Optional[int]] = mapped_column(Integer)
+    # Set when a hospital-group admin opened this hospital from the group console (the admin lives in the control database).
+    org_admin_id: Mapped[Optional[int]] = mapped_column(Integer)
 
     user: Mapped['Users'] = relationship('Users', back_populates='sessions')
 

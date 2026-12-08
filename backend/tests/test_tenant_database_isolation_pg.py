@@ -389,7 +389,6 @@ class TwoHospitalIsolation(unittest.TestCase):
         try:
             self.assertEqual(call("GET", "/api/patients", token=self.token[METRO])[0], 401, "existing sessions end")
             self.assertEqual(call("POST", "/api/auth/login", headers={"X-Hospital-Code": METRO}, body={"username": "mc_admin", "password": PASSWORD})[0], 403)
-            self.assertEqual(self.platform("POST", f"/api/platform/hospitals/{METRO}/support-session", {"reason": "should be refused"})[0], 409)
             self.assertEqual(len(self.names(CITY, "/api/patients", "patients")), 1, "the other hospital is unaffected")
         finally:
             self.platform("POST", f"/api/platform/hospitals/{METRO}/enable")

@@ -144,6 +144,48 @@ class OrganizationTests(unittest.TestCase):
         self.assertEqual(call("GET", "/api/org/hospitals", token=hospital_token)[0], 401)
         self.assertEqual(with_cookie("GET", "/api/org/hospitals", org_service.ORG_COOKIE_NAME, hospital_token)[0], 401)
 
+    def open_hospital(self, token, code):
+        status, _h, data, cookies = self.org("POST", f"/api/org/hospitals/{code}/open", token)
+        return status, data, (cookie(cookies, security.SESSION_COOKIE_NAME) if cookies else None)
+
+    def test_group_admin_opens_a_granted_hospital_and_works_as_its_super_admin(self):
+        res = security.signup_hospital_admin(self.db, {"username": f"boss_{self.tag}", "password": PASSWORD}, hospital_id=self.h["a"])
+        self.assertTrue(res["success"], res)
+        _s, _d, token = self.login()
+        status, data, hospital_token = self.open_hospital(token, f"orga-{self.tag}")
+        self.assertEqual(status, 200, data)
+        user = call("GET", "/api/auth/session", token=hospital_token)[2]["user"]
+        self.assertTrue(user["org_session"])
+        self.assertEqual(user["user_type"], "super_admin")
+        self.assertEqual(user["hospital_id"], self.h["a"])
+        self.assertEqual(user["username"], f"group:grp_{self.tag}")
+        self.assertEqual(call("GET", "/api/admin/users", token=hospital_token)[0], 200)
+        # account-level features are not available from a borrowed session
+        self.assertEqual(call("GET", "/api/auth/memberships", token=hospital_token)[2]["memberships"], [])
+        self.assertEqual(call("POST", "/api/auth/switch-hospital", token=hospital_token, body={"hospital_id": self.h["b"]})[0], 403)
+        # signing out of the group console closes the hospital session too
+        self.assertEqual(self.org("POST", "/api/org/auth/logout", token)[0], 200)
+        self.assertIsNone(call("GET", "/api/auth/session", token=hospital_token)[2]["user"])
+
+    def test_group_admin_cannot_open_hospitals_that_are_not_granted(self):
+        _s, _d, token = self.login()
+        for key in ("b", "c"):  # b is in the organization but not granted to this admin; c is unrelated
+            self.assertEqual(self.open_hospital(token, f"org{key}-{self.tag}")[0], 403, key)
+        self.assertEqual(self.open_hospital(token, "does-not-exist")[0], 403)
+        self.assertEqual(self.open_hospital(None, f"orga-{self.tag}")[0], 401)
+
+    def test_withdrawn_grant_ends_an_open_hospital_session(self):
+        res = security.signup_hospital_admin(self.db, {"username": f"boss2_{self.tag}", "password": PASSWORD}, hospital_id=self.h["a"])
+        self.assertTrue(res["success"] or "exists" in str(res).lower(), res)
+        _s, _d, token = self.login()
+        _status, _data, hospital_token = self.open_hospital(token, f"orga-{self.tag}")
+        self.assertIsNotNone(call("GET", "/api/auth/session", token=hospital_token)[2]["user"])
+        org_service.set_admin_hospitals(self.db, self.admin_id, self.org_id, [])
+        try:
+            self.assertIsNone(call("GET", "/api/auth/session", token=hospital_token)[2]["user"])
+        finally:
+            org_service.set_admin_hospitals(self.db, self.admin_id, self.org_id, [self.h["a"]])
+
     def test_org_admin_has_no_write_routes_and_cannot_use_platform_routes(self):
         _s, _d, token = self.login()
         for method, path in (("POST", "/api/org/reports/summary"), ("PUT", "/api/org/hospitals"), ("DELETE", "/api/org/hospitals")):

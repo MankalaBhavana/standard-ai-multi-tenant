@@ -6,8 +6,10 @@ organization and are active), and the report queries are read-only aggregates co
 hospital record is merged, copied or changed.
 """
 import hashlib
+import logging
 import os
 import secrets
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 from typing import Optional
 
@@ -15,6 +17,8 @@ from sqlalchemy import func, text
 from sqlalchemy.orm import Session
 
 import security
+
+logger = logging.getLogger(__name__)
 
 ORG_COOKIE_NAME = os.getenv("ORG_SESSION_COOKIE_NAME", "hospai_org_session")
 ORG_SESSION_TTL_MINUTES = float(os.getenv("ORG_SESSION_TTL_MINUTES", "30"))
@@ -129,6 +133,17 @@ def drop_admin_sessions(db: Session, admin_id: int, keep_token: Optional[str] = 
     db.commit()
 
 
+def drop_org_hospital_sessions(db: Session, admin_id: int) -> None:
+    """End every hospital session this group admin opened, in the hospitals' own databases."""
+    import tenancy
+    for (db_name,) in db.execute(text("SELECT db_name FROM hospitals WHERE db_name IS NOT NULL")).fetchall():
+        try:
+            with tenancy.admin_engine_for(db_name).begin() as conn:  # owner connection: the shared login cannot open a hospital database
+                conn.execute(text("DELETE FROM sessions WHERE org_admin_id = :i"), {"i": admin_id})
+        except Exception:
+            logger.exception("could not end group sessions in %s", db_name)
+
+
 # --------------------------------------------------------------- scope --
 
 def authorized_hospitals(db: Session, admin: dict) -> list[dict]:
@@ -209,15 +224,21 @@ def _hospital_figures(hospital: dict, start: date, end: date) -> dict:
     }
 
 
+def _safe_hospital_figures(h: dict, start: date, end: date) -> dict:
+    try:
+        return _hospital_figures(h, start, end)
+    except Exception:
+        return {**{k: 0 for k in _empty_totals()}, "hospital_id": h["id"], "code": h["code"], "name": h["name"], "unavailable": True}
+
+
 def consolidated_report(hospitals: list[dict], start: date, end: date) -> dict:
     """Per-hospital figures plus a column total. Each hospital is read from its OWN database, read-only; the
     hospital list is the admin's server-side grants, never a client-supplied list."""
-    rows = []
-    for h in hospitals:
-        try:
-            rows.append(_hospital_figures(h, start, end))
-        except Exception:
-            rows.append({**{k: 0 for k in _empty_totals()}, "hospital_id": h["id"], "code": h["code"], "name": h["name"], "unavailable": True})
+    if len(hospitals) <= 1:
+        rows = [_safe_hospital_figures(h, start, end) for h in hospitals]
+    else:
+        with ThreadPoolExecutor(max_workers=min(8, len(hospitals))) as pool:
+            rows = list(pool.map(lambda h: _safe_hospital_figures(h, start, end), hospitals))
     totals = _empty_totals()
     for row in rows:
         for key in totals:

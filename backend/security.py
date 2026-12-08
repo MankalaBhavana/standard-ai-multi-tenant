@@ -801,20 +801,42 @@ def create_session(db: Session, user_id: int, hospital_id: int, ip_address: Opti
     raise RuntimeError("Failed to create session")
 
 
-SUPPORT_SESSION_TTL_SECONDS = int(float(os.getenv("SUPPORT_SESSION_TTL_MINUTES", "30")) * 60)
-
-
-def create_support_session(db: Session, user_id: int, hospital_id: int, platform_admin_id: int,
-                           ip_address: Optional[str] = None, user_agent: Optional[str] = None):
-    """Hospital session opened by a platform admin. It borrows the hospital's Super Admin row for
-    permissions only: it never touches that user's own sessions, and every request is attributed to
-    the platform admin (see get_session_user / deps.get_current_user_optional)."""
-    expires_at = _now_utc() + timedelta(seconds=SUPPORT_SESSION_TTL_SECONDS)
+def create_org_session(db: Session, user_id: int, hospital_id: int, org_admin_id: int,
+                       ip_address: Optional[str] = None, user_agent: Optional[str] = None):
+    """Hospital session opened by a hospital-group admin for a hospital granted to them. It borrows the
+    hospital's Super Admin row for permissions only and never touches that user's own sessions; every request
+    is attributed to the group admin (see get_session_user)."""
+    expires_at = _now_utc() + timedelta(seconds=SESSION_TTL_SECONDS)
     token = f"h{int(hospital_id)}.{secrets.token_urlsafe(32)}"
     db.add(Sessions(user_id=user_id, hospital_id=hospital_id, token_hash=_hash_session_token(token), expires_at=expires_at,
-                    ip_address=ip_address, user_agent=user_agent, platform_admin_id=platform_admin_id))
+                    ip_address=ip_address, user_agent=user_agent, org_admin_id=org_admin_id))
     db.commit()
     return token, expires_at
+
+
+def owner_target_user(db: Session, hospital_id: int):
+    """The hospital's active Super Admin whose permissions a group admin's session borrows, or None."""
+    return (db.query(Users).filter(Users.hospital_id == hospital_id, Users.user_type == "super_admin", Users.status != "inactive")
+            .order_by(Users.id).first())
+
+
+def _org_admin_for_session(org_admin_id: int, hospital_id: int):
+    """The group admin behind a session, only while they are still active, their organization is active and the
+    hospital is still granted to them. Group admins live in the CONTROL database."""
+    from types import SimpleNamespace
+    from sqlalchemy import text as _text
+    from database import engine as _control_engine
+    with _control_engine.connect() as control:
+        row = control.execute(_text("""
+            SELECT a.id, a.username, a.full_name, a.status, o.status, o.name
+            FROM organization_admins a JOIN organizations o ON o.id = a.organization_id
+            WHERE a.id = :a AND EXISTS (
+                SELECT 1 FROM organization_admin_hospitals g
+                JOIN organization_hospitals oh ON oh.hospital_id = g.hospital_id AND oh.organization_id = a.organization_id
+                WHERE g.organization_admin_id = a.id AND g.hospital_id = :h)"""), {"a": org_admin_id, "h": hospital_id}).first()
+    if not row or row[3] != "active" or row[4] != "active":
+        return None
+    return SimpleNamespace(id=row[0], username=row[1], full_name=row[2], organization_name=row[5])
 
 
 def _drop_session(db: Session, session_id: int) -> None:
@@ -837,22 +859,28 @@ def get_session_user(db: Session, token: Optional[str], extend: bool = True):
     if not token or not re.match(r"^h\d+\.", token):
         return None  # every session token names its hospital; anything else is not a session
     token_hash = _hash_session_token(token)
-    session_row = db.query(Sessions).filter(Sessions.token_hash == token_hash).first()
-    if not session_row:
+    row = (
+        db.query(Sessions, Users, Hospitals)
+        .outerjoin(Users, (Users.id == Sessions.user_id) & (Users.hospital_id == Sessions.hospital_id))
+        .outerjoin(Hospitals, Hospitals.id == Sessions.hospital_id)
+        .filter(Sessions.token_hash == token_hash)
+        .first()
+    )
+    if not row:
         return None
+    session_row, user, hospital = row
     session_id, user_id, hospital_id = session_row.id, session_row.user_id, session_row.hospital_id
-    support_admin = None
     if session_row.platform_admin_id:
-        # Platform admins live in the CONTROL database, never in a hospital's own database.
-        from types import SimpleNamespace
-        from sqlalchemy import text as _text
-        from database import engine as _control_engine
-        with _control_engine.connect() as control:
-            row = control.execute(_text("SELECT id, username, full_name, status, is_root FROM platform_admins WHERE id = :i"),
-                                  {"i": session_row.platform_admin_id}).first()
-        support_admin = SimpleNamespace(**row._mapping) if row else None
-        if not support_admin or support_admin.status != "active" or not support_admin.is_root:
-            _drop_session(db, session_id)  # the platform admin was deactivated or lost the right
+        # Platform admins never get a session inside a hospital's application. A row like this can only be
+        # left over from the removed "support session" feature, so it is closed, never honoured.
+        _drop_session(db, session_id)
+        return None
+
+    org_admin = None
+    if getattr(session_row, "org_admin_id", None):
+        org_admin = _org_admin_for_session(session_row.org_admin_id, hospital_id)
+        if not org_admin:
+            _drop_session(db, session_id)  # deactivated, hospital no longer granted, or organization disabled
             return None
 
     now = _now_utc()
@@ -861,15 +889,13 @@ def get_session_user(db: Session, token: Optional[str], extend: bool = True):
         _drop_session(db, session_id)
         return None
 
-    user = db.query(Users).filter(Users.id == user_id, Users.hospital_id == hospital_id).first()
-    hospital = db.query(Hospitals).filter(Hospitals.id == hospital_id).first()
     if not user or not hospital or user.status == "inactive" or hospital.status != "active":
         _drop_session(db, session_id)
         return None
 
     new_expires_at = expires_at
     if extend:
-        new_expires_at = now + timedelta(seconds=SUPPORT_SESSION_TTL_SECONDS if support_admin else SESSION_TTL_SECONDS)
+        new_expires_at = now + timedelta(seconds=SESSION_TTL_SECONDS)
         updated = (
             db.query(Sessions)
             .filter(Sessions.id == session_id, Sessions.expires_at > now)
@@ -892,13 +918,14 @@ def get_session_user(db: Session, token: Optional[str], extend: bool = True):
     profile["hospital_code"] = hospital.code
     profile["hospital_name"] = hospital.name
     profile["session_expires_at"] = _format_ts(new_expires_at)
-    profile["session_ttl_seconds"] = SUPPORT_SESSION_TTL_SECONDS if support_admin else SESSION_TTL_SECONDS
-    if support_admin:
-        # Everything done in this session is attributed to the platform admin, not to the borrowed user.
-        profile["support_session"] = True
-        profile["platform_admin_id"] = support_admin.id
-        profile["username"] = f"platform:{support_admin.username}"
-        profile["full_name"] = f"Platform support ({support_admin.full_name or support_admin.username})"
+    profile["session_ttl_seconds"] = SESSION_TTL_SECONDS
+    if org_admin:
+        # Everything done in this session is attributed to the group admin, not to the borrowed Super Admin.
+        profile["org_session"] = True
+        profile["org_admin_id"] = org_admin.id
+        profile["organization_name"] = org_admin.organization_name
+        profile["username"] = f"group:{org_admin.username}"
+        profile["full_name"] = f"{org_admin.full_name or org_admin.username} (Group admin)"
     return profile
 
 

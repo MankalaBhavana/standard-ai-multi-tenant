@@ -29,14 +29,6 @@ def get_current_user_optional(request: Request, db: Session = Depends(get_db)) -
         # (see database._bind_tenant); nothing the client sends can change it.
         request.state.hospital_id = user.get("hospital_id")
     db.close()  # release the pooled connection now; the route may open its own session
-    if user and user.get("support_session") and extend:
-        # A platform admin acting inside a hospital: record every real request (method + path, never the
-        # body) so there is a complete trail of what was viewed or changed.
-        import platform_service
-        platform_service.audit(None, "support.request", hospital_code=user.get("hospital_code"), admin_id=user.get("platform_admin_id"),
-                               admin_username=user["username"].split(":", 1)[-1],
-                               details={"method": request.method, "path": request.url.path},
-                               ip=request.headers.get("X-Forwarded-For") or (request.client.host if request.client else None))
     if user and extend:
         # main.py turns this into the X-Session-Refreshed response header, which
         # tells the frontend the server-side idle timer was just reset.

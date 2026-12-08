@@ -1,5 +1,8 @@
 """Platform admin API: log in as a platform admin and manage hospitals. Nothing here reads or returns
 hospital clinical, billing or patient data - only hospital records and head-counts."""
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
 from typing import Optional
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request, Response
@@ -79,10 +82,6 @@ def platform_login(request: Request, response: Response, payload: dict = Body(..
 @router.post("/auth/logout")
 def platform_logout(request: Request, response: Response, db: Session = Depends(get_control_db)):
     token = request.cookies.get(ps.PLATFORM_COOKIE_NAME)
-    current = ps.get_session_admin(db, token, extend=False)
-    if current:  # signing out of the console also closes any hospital the admin opened
-        ps.drop_support_sessions(db, current["id"])
-        db.commit()
     ps.delete_session(db, token)
     response.delete_cookie(ps.PLATFORM_COOKIE_NAME, path="/")
     return {"success": True}
@@ -117,35 +116,58 @@ def _hospital_row(h: Hospitals, stats: dict) -> dict:
     return data
 
 
+_DB_SIZE_CACHE_TTL = 60.0
+_db_size_lock = threading.Lock()
+_db_size_cache: tuple[float, tuple[str, ...], dict[str, int]] = (0.0, (), {})
+
+
+def _database_sizes(names: list[str]) -> dict[str, int]:
+    if not names:
+        return {}
+    key = tuple(sorted(names))
+    now = time.monotonic()
+    with _db_size_lock:
+        ts, cached_key, cached = _db_size_cache
+        if cached_key == key and now - ts < _DB_SIZE_CACHE_TTL:
+            return cached
+    with tenant_provision._autocommit(database_admin()) as conn:
+        sizes = dict(conn.execute(text("SELECT datname, pg_database_size(datname) FROM pg_database WHERE datname = ANY(:n)"), {"n": names}).fetchall())
+    with _db_size_lock:
+        globals()["_db_size_cache"] = (time.monotonic(), key, sizes)
+    return sizes
+
+
+def _hospital_stats(hid: int, db_name: Optional[str], provision_status: Optional[str], sizes: dict[str, int]) -> tuple[int, dict]:
+    entry = {"database": db_name or "shared", "database_size_bytes": sizes.get(db_name), "database_healthy": None}
+    if provision_status != "ready":
+        entry.update({"user_count": 0, "active_user_count": 0, "super_admin_count": 0, "last_activity": None, "database_healthy": False})
+        return hid, entry
+    try:
+        with db_session(hospital_id=hid, bypass_rls=True) as hdb:
+            total, active, supers, last = hdb.execute(text("""
+                SELECT COUNT(*),
+                       COUNT(*) FILTER (WHERE COALESCE(status,'active') <> 'inactive'),
+                       COUNT(*) FILTER (WHERE user_type = 'super_admin' AND COALESCE(status,'active') <> 'inactive'),
+                       (SELECT MAX(last_seen) FROM sessions WHERE hospital_id = :h)
+                FROM users WHERE hospital_id = :h"""), {"h": hid}).one()
+        entry.update({"user_count": total, "active_user_count": active, "super_admin_count": supers,
+                      "last_activity": last.isoformat() if last else None, "database_healthy": True})
+    except Exception:
+        entry.update({"user_count": 0, "active_user_count": 0, "super_admin_count": 0, "last_activity": None,
+                      "database_healthy": False, "database_error": True})
+    return hid, entry
+
+
 def _stats(db: Session) -> dict:
     """Per-hospital dashboard figures, read from each hospital's own database: head-counts (never records),
     connection health and size."""
-    sizes = {}
-    names = [r[0] for r in db.execute(text("SELECT db_name FROM hospitals WHERE db_name IS NOT NULL")).fetchall()]
-    if names:
-        with tenant_provision._autocommit(database_admin()) as conn:
-            sizes = dict(conn.execute(text("SELECT datname, pg_database_size(datname) FROM pg_database WHERE datname = ANY(:n)"), {"n": names}).fetchall())
-    out = {}
-    for hid, db_name, provision_status in db.execute(text("SELECT id, db_name, provision_status FROM hospitals")).fetchall():
-        entry = {"database": db_name or "shared", "database_size_bytes": sizes.get(db_name), "database_healthy": None}
-        if provision_status != "ready":
-            entry.update({"user_count": 0, "active_user_count": 0, "super_admin_count": 0, "last_activity": None, "database_healthy": False})
-            out[hid] = entry
-            continue
-        try:
-            with db_session(hospital_id=hid, bypass_rls=True) as hdb:
-                total, active, supers = hdb.execute(text("""
-                    SELECT COUNT(*), COUNT(*) FILTER (WHERE COALESCE(status,'active') <> 'inactive'),
-                           COUNT(*) FILTER (WHERE user_type = 'super_admin' AND COALESCE(status,'active') <> 'inactive')
-                    FROM users WHERE hospital_id = :h"""), {"h": hid}).one()
-                last = hdb.execute(text("SELECT MAX(last_seen) FROM sessions WHERE hospital_id = :h"), {"h": hid}).scalar()
-            entry.update({"user_count": total, "active_user_count": active, "super_admin_count": supers,
-                          "last_activity": last.isoformat() if last else None, "database_healthy": True})
-        except Exception:
-            entry.update({"user_count": 0, "active_user_count": 0, "super_admin_count": 0, "last_activity": None,
-                          "database_healthy": False, "database_error": True})
-        out[hid] = entry
-    return out
+    rows = db.execute(text("SELECT id, db_name, provision_status FROM hospitals")).fetchall()
+    names = [r[1] for r in rows if r[1]]
+    sizes = _database_sizes(names)
+    if len(rows) <= 1:
+        return dict(_hospital_stats(hid, db_name, provision_status, sizes) for hid, db_name, provision_status in rows)
+    with ThreadPoolExecutor(max_workers=min(8, len(rows))) as pool:
+        return dict(pool.map(lambda r: _hospital_stats(r[0], r[1], r[2], sizes), rows))
 
 
 def database_admin():
@@ -291,35 +313,6 @@ def _sync_tenant_row(hospital_id: int, sql: str, params: dict, drop_sessions: bo
         if drop_sessions:
             hdb.execute(text("DELETE FROM sessions WHERE hospital_id = :i"), {"i": hospital_id})
         hdb.commit()
-
-
-@router.post("/hospitals/{hospital_code}/support-session")
-def platform_open_hospital(hospital_code: str, request: Request, response: Response, payload: dict = Body(...),
-                           db: Session = Depends(get_control_db), admin: dict = Depends(require_platform_root)):
-    """Open a hospital to view and manage ALL of its modules and records as its Super Admin.
-
-    Root platform admins only. A written reason is required and is stored in the audit trail; the
-    session is short-lived, every request in it is logged under the platform admin's name, and it
-    cannot reach account-level settings (see the checks in routers/auth.py). The session is created in
-    the hospital's own database."""
-    hospital = _hospital_or_404(db, hospital_code)
-    reason = (payload.get("reason") or "").strip()
-    if len(reason) < 10:
-        raise HTTPException(status_code=400, detail="Give a reason of at least 10 characters (it is kept in the audit log).")
-    if hospital.status != "active":
-        raise HTTPException(status_code=409, detail="This hospital is disabled. Enable it first.")
-    with db_session(hospital_id=hospital.id) as hdb:
-        target = ps.support_target_user(hdb, hospital.id)
-        if not target:
-            raise HTTPException(status_code=409, detail="This hospital has no active Super Admin yet. Add one first.")
-        token, expires_at = security.create_support_session(
-            hdb, target.id, hospital.id, admin["id"], client_ip(request), request.headers.get("User-Agent"))
-    from routers.auth import _session_cookie_kwargs
-    response.headers["Cache-Control"] = "no-store"
-    response.set_cookie(security.SESSION_COOKIE_NAME, token, **_session_cookie_kwargs(request))
-    ps.audit(admin, "support.open", hospital_code=hospital.code, ip=client_ip(request),
-             details={"reason": reason, "expires_at": expires_at.isoformat()})
-    return {"success": True, "hospital_code": hospital.code, "expires_at": expires_at.isoformat(), "redirect": "/dashboard"}
 
 
 @router.post("/hospitals/{hospital_code}/disable")
@@ -594,6 +587,11 @@ def platform_orgs_add_hospital(org_id: int, request: Request, payload: dict = Bo
     if owner and owner != org_id:
         raise HTTPException(status_code=409, detail="That hospital already belongs to another organization.")
     db.execute(text("INSERT INTO organization_hospitals (organization_id, hospital_id) VALUES (:o, :h) ON CONFLICT DO NOTHING"),
+               {"o": org_id, "h": hospital.id})
+    # A hospital added to the group is opened by the group's admins: grant it to the ones that exist now. Access can
+    # still be narrowed per admin afterwards ("Set hospitals"); admins created later choose their own hospitals.
+    db.execute(text("""INSERT INTO organization_admin_hospitals (organization_admin_id, hospital_id)
+                       SELECT a.id, :h FROM organization_admins a WHERE a.organization_id = :o ON CONFLICT DO NOTHING"""),
                {"o": org_id, "h": hospital.id})
     db.commit()
     ps.audit(admin, "organization.add_hospital", hospital_code=hospital.code, ip=client_ip(request), details={"organization": org["code"]})

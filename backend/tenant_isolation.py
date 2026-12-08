@@ -298,14 +298,20 @@ def status(engine) -> dict:
     """Read-only report for the platform console."""
     with engine.connect() as conn:
         tables = tenant_tables(conn)
-        without = [t for t in tables if "hospital_id" not in _columns(conn, t)]
+        col_rows = conn.execute(text(
+            "SELECT table_name, column_name FROM information_schema.columns WHERE table_schema = 'public'"
+        )).fetchall()
+        cols_by_table: dict[str, set[str]] = {}
+        for tname, cname in col_rows:
+            cols_by_table.setdefault(tname, set()).add(cname)
+        without = [t for t in tables if "hospital_id" not in cols_by_table.get(t, ())]
         rls = {r[0] for r in conn.execute(text(
             "SELECT relname FROM pg_class WHERE relkind = 'r' AND relrowsecurity AND relforcerowsecurity "
             "AND relnamespace = 'public'::regnamespace")).fetchall()}
         expected = [t for t in tables if t not in RLS_EXCLUDED]
         global_unique = []
         for table, cols in PER_HOSPITAL_UNIQUE:
-            if "hospital_id" in _columns(conn, table):
+            if "hospital_id" in cols_by_table.get(table, ()):
                 rows = conn.execute(text(_UNIQUE_SQL), {"t": f'public."{table}"'}).fetchall()
                 if any(list(r._mapping["cols"]) == list(cols) for r in rows):
                     global_unique.append(f"{table}({', '.join(cols)})")

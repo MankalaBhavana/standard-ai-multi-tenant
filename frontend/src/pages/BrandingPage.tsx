@@ -27,6 +27,29 @@ export default function BrandingPage({ setNotice }: Props) {
   const [error, setError] = useState("");
   const logoInput = useRef<HTMLInputElement>(null);
   const footerInput = useRef<HTMLInputElement>(null);
+  const sheetRef = useRef<HTMLDivElement>(null);
+  const innerRef = useRef<HTMLDivElement>(null);
+  const [previewScale, setPreviewScale] = useState(1);
+  const [previewHeight, setPreviewHeight] = useState<number | null>(null);
+
+  useEffect(() => {
+    const sheet = sheetRef.current;
+    const inner = innerRef.current;
+    if (!sheet || !inner) return;
+    const update = () => {
+      const style = window.getComputedStyle(sheet);
+      const avail = sheet.clientWidth - parseFloat(style.paddingLeft || "0") - parseFloat(style.paddingRight || "0");
+      const contentW = 180 * PX_PER_MM;
+      const nextScale = avail > 0 ? Math.min(1, avail / contentW) : 1;
+      setPreviewScale(nextScale);
+      setPreviewHeight(inner.offsetHeight * nextScale);
+    };
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(sheet);
+    ro.observe(inner);
+    return () => ro.disconnect();
+  }, [cfg]);
 
   const hydrate = useCallback((data: BrandingConfig) => {
     setCfg(data);
@@ -153,7 +176,7 @@ export default function BrandingPage({ setNotice }: Props) {
     ? customPt
     : (maxLineLen <= 20 ? 18 : maxLineLen <= 32 ? 15.5 : maxLineLen <= 48 ? 13.5 : maxLineLen <= 65 ? 11.5 : 10);
   const titleEl = titleLines.length ? (
-    <div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 2, textAlign: "center" }}>
+    <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 2, textAlign: "center" }}>
       {titleLines.map((line, idx) => (
         <div
           key={idx}
@@ -295,7 +318,7 @@ export default function BrandingPage({ setNotice }: Props) {
                     X offset (mm)
                   </label>
                   <div style={{ width: 90 }}>
-                    <Input id="branding-offset-x" type="number" min={-30} max={30} step={0.5} value={offsetX} onChange={(e) => setOffsetX(e.target.value)} />
+                    <Input id="branding-offset-x" type="number" min={-30} max={30} step={0.5} data-allow-wheel="true" value={offsetX} onChange={(e) => setOffsetX(e.target.value)} />
                   </div>
                 </div>
                 <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -303,7 +326,7 @@ export default function BrandingPage({ setNotice }: Props) {
                     Y offset (mm)
                   </label>
                   <div style={{ width: 90 }}>
-                    <Input id="branding-offset-y" type="number" min={-30} max={30} step={0.5} value={offsetY} onChange={(e) => setOffsetY(e.target.value)} />
+                    <Input id="branding-offset-y" type="number" min={-30} max={30} step={0.5} data-allow-wheel="true" value={offsetY} onChange={(e) => setOffsetY(e.target.value)} />
                   </div>
                 </div>
               </div>
@@ -356,8 +379,16 @@ export default function BrandingPage({ setNotice }: Props) {
             </div>
             <span className="branding-preview-tag">A4 Print</span>
           </div>
-          <div className="branding-preview-sheet">
-            <div style={{ width: 180 * PX_PER_MM, maxWidth: "100%", margin: "0 auto" }}>
+          <div className="branding-preview-sheet" ref={sheetRef}>
+            <div style={{ width: "100%", height: previewHeight ?? "auto", overflow: "hidden" }}>
+              <div
+                ref={innerRef}
+                style={{
+                  width: 180 * PX_PER_MM,
+                  transform: `scale(${previewScale})`,
+                  transformOrigin: "top left",
+                }}
+              >
               <div style={{
                 minHeight: Math.max(28 * PX_PER_MM, (lh + 10) * PX_PER_MM),
                 display: "flex",
@@ -381,16 +412,14 @@ export default function BrandingPage({ setNotice }: Props) {
                       {titleEl}
                     </div>
                   ) : alignment === "right" ? (
-                    <div style={{ width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-                      <div style={{ width: lw * PX_PER_MM, flexShrink: 0, visibility: "hidden" }} aria-hidden="true" />
+                    <div style={{ width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
                       {titleEl}
                       <div style={{ width: lw * PX_PER_MM, flexShrink: 0, display: "flex", justifyContent: "flex-end" }}>{logoEl}</div>
                     </div>
                   ) : (
-                    <div style={{ width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                    <div style={{ width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
                       <div style={{ width: lw * PX_PER_MM, flexShrink: 0, display: "flex", justifyContent: "flex-start" }}>{logoEl}</div>
                       {titleEl}
-                      <div style={{ width: lw * PX_PER_MM, flexShrink: 0, visibility: "hidden" }} aria-hidden="true" />
                     </div>
                   )
                 ) : trimmedTitle ? (
@@ -423,6 +452,7 @@ export default function BrandingPage({ setNotice }: Props) {
                   <span>{footerText.trim() || `Thank you for choosing ${title.trim().replace(/[\r\n]+/g, ", ") || "HospAI"}.`}</span>
                   <span>Page 1 of 1</span>
                 </div>
+              </div>
               </div>
             </div>
           </div>

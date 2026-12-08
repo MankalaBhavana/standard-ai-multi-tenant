@@ -33,10 +33,6 @@ def cookie_value(cookies, name):
     return cookie[name].value
 
 
-def with_hospital_cookie_platform_call(token):
-    """A hospital cookie (even a support one) is not a platform session."""
-    return call("POST", "/api/platform/hospitals/x/support-session", token=token, body={"reason": "a" * 12})[0]
-
 
 def pcall(method, path, token=None, body=None):
     """Request carrying only the platform cookie."""
@@ -210,89 +206,32 @@ class PlatformAdminTests(unittest.TestCase):
         self.assertEqual(self.login("pw", "Another-pass-456")[0], 200)
         self.assertTrue(admin.id)
 
-    # ------------------------------------------------------ support session --
+    # ------------------------------------------- no access to a client's application --
 
-    def hospital_with_admin(self):
+    def test_platform_admins_cannot_open_a_hospitals_application(self):
+        """The product provider runs the platform; it never views or manages a client's modules."""
         code = self.new_code("sup")
-        hid, _ = security.create_hospital(self.db, code, "Support Target")
+        security.create_hospital(self.db, code, "Client Hospital")
+        _s, _d, root_token = self.login()
+        for path in (f"/api/platform/hospitals/{code}/support-session", f"/api/platform/hospitals/{code}/open"):
+            status, *_ = pcall("POST", path, root_token, {"reason": "Investigating billing ticket 42"})
+            self.assertIn(status, (404, 405), path)
+
+    def test_a_leftover_support_session_row_is_never_honoured(self):
+        from models import Sessions
+        from datetime import timedelta
+        code = self.new_code("old")
+        hid, _ = security.create_hospital(self.db, code, "Old Support")
         res = security.signup_hospital_admin(self.db, {"username": f"boss_{self.tag}", "password": PASSWORD}, hospital_id=hid)
         self.assertTrue(res["success"], res)
-        return code, hid
-
-    def open_hospital(self, token, code, reason="Investigating billing ticket 42"):
-        status, _h, data, cookies = pcall("POST", f"/api/platform/hospitals/{code}/support-session", token, {"reason": reason})
-        return status, data, (cookie_value(cookies, security.SESSION_COOKIE_NAME) if cookies else None)
-
-    def test_root_opens_a_hospital_and_acts_as_its_super_admin_under_its_own_name(self):
-        code, hid = self.hospital_with_admin()
-        _s, _d, root_token = self.login()
-        status, data, hospital_token = self.open_hospital(root_token, code)
-        self.assertEqual(status, 200, data)
-        _s, _h, session, _c = call("GET", "/api/auth/session", token=hospital_token)
-        user = session["user"]
-        self.assertTrue(user["support_session"])
-        self.assertEqual(user["user_type"], "super_admin")
-        self.assertEqual(user["hospital_id"], hid)
-        self.assertEqual(user["username"], f"platform:root_{self.tag}")
-        self.assertEqual(call("GET", "/api/admin/users", token=hospital_token)[0], 200)
-        _s, _h, log, _c = pcall("GET", f"/api/platform/audit-log?hospital_code={code}", root_token)
-        actions = [e["action"] for e in log["entries"]]
-        self.assertIn("support.open", actions)
-        self.assertIn("support.request", actions)
-        opened = next(e for e in log["entries"] if e["action"] == "support.open")
-        self.assertIn("billing ticket 42", opened["details"])
-
-    def test_support_session_requires_root_a_reason_an_active_hospital_and_a_super_admin(self):
-        code, hid = self.hospital_with_admin()
-        _s, _d, ops_token = self.login("ops")
-        self.assertEqual(self.open_hospital(ops_token, code)[0], 403, "non-root platform admins cannot")
-        self.assertEqual(self.open_hospital(None, code)[0], 401)
-        _s, _d, root_token = self.login()
-        self.assertEqual(self.open_hospital(root_token, code, reason="short")[0], 400)
-        empty = self.new_code("empty")
-        security.create_hospital(self.db, empty, "No users")
-        self.assertEqual(self.open_hospital(root_token, empty)[0], 409)
-        security.set_hospital_status(self.db, code, "inactive")
-        self.assertEqual(self.open_hospital(root_token, code)[0], 409)
-        security.set_hospital_status(self.db, code, "active")
-
-    def test_support_session_cannot_use_account_level_features(self):
-        code, _ = self.hospital_with_admin()
-        _s, _d, root_token = self.login()
-        _status, _data, token = self.open_hospital(root_token, code)
-        self.assertEqual(call("GET", "/api/auth/memberships", token=token)[2]["memberships"], [])
-        for path, body in (("/api/auth/switch-hospital", {"hospital_id": 1}), ("/api/auth/account/username", {"username": "takeover"}),
-                           ("/api/auth/account/change-password", {"current_password": "x", "new_password": "y" * 12})):
-            self.assertEqual(call("POST", path, token=token, body=body)[0], 403, path)
-
-    def test_hospital_users_own_login_does_not_end_a_support_session(self):
-        code, _ = self.hospital_with_admin()
-        _s, _d, root_token = self.login()
-        _status, _data, support_token = self.open_hospital(root_token, code)
-        status, *_ = call("POST", "/api/auth/login", headers={"X-Hospital-Code": code}, body={"username": f"boss_{self.tag}", "password": PASSWORD})
-        self.assertEqual(status, 200)
-        self.assertEqual(call("GET", "/api/auth/session", token=support_token)[2]["user"]["support_session"], True)
-
-    def test_support_session_ends_when_the_platform_admin_signs_out_or_is_deactivated(self):
-        code, _ = self.hospital_with_admin()
-        _s, _d, root_token = self.login()
-        _status, _data, token = self.open_hospital(root_token, code)
-        self.assertEqual(pcall("POST", "/api/platform/auth/logout", root_token)[0], 200)
+        from models import Users
+        user = self.db.query(Users).filter(Users.hospital_id == hid, Users.username == f"boss_{self.tag}").one()
+        token = f"h{hid}.leftover-{self.tag}"
+        self.db.add(Sessions(user_id=user.id, hospital_id=hid,
+                             token_hash=security._hash_session_token(token), expires_at=security._now_utc() + timedelta(minutes=10),
+                             platform_admin_id=1))
+        self.db.commit()
         self.assertIsNone(call("GET", "/api/auth/session", token=token)[2]["user"])
-        # deactivating the platform admin also ends it
-        second = ps.create_admin(self.db, f"gone2_{self.tag}", PLATFORM_PASSWORD, is_root=True)
-        _s, _d, second_token = self.login("gone2")
-        _status, _data, token2 = self.open_hospital(second_token, code)
-        self.assertTrue(call("GET", "/api/auth/session", token=token2)[2]["user"]["support_session"])
-        _s, _d, root_token = self.login()
-        self.assertEqual(pcall("POST", f"/api/platform/admins/{second.id}/deactivate", root_token)[0], 200)
-        self.assertIsNone(call("GET", "/api/auth/session", token=token2)[2]["user"])
-
-    def test_hospital_session_cannot_open_other_hospitals_or_use_platform_routes(self):
-        code, _ = self.hospital_with_admin()
-        _s, _d, root_token = self.login()
-        _status, _data, token = self.open_hospital(root_token, code)
-        self.assertEqual(with_hospital_cookie_platform_call(token), 401)
 
     # -------------------------------------------------------------- audit --
 

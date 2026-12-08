@@ -18152,7 +18152,8 @@ label,
 .pharmacy-overview-stat-card,
 .pharmacy-kpi-card-styled,
 .analysis-kpi-tile,
-.billing-kpi-card {
+.billing-kpi-card,
+.pc-kpi {
   transition: transform 120ms ease-out, box-shadow 120ms ease-out, border-color 120ms ease-out !important;
 }
 
@@ -18166,7 +18167,8 @@ label,
 .pharmacy-overview-stat-card:hover,
 .pharmacy-kpi-card-styled:hover,
 .analysis-kpi-tile:hover,
-.billing-kpi-card:hover {
+.billing-kpi-card:hover,
+.pc-kpi:hover {
   transform: translateY(-2px) !important;
   border-color: #1B3B5A !important;
   box-shadow: 0 8px 20px rgba(15, 29, 46, 0.08) !important;
@@ -18349,8 +18351,17 @@ label,
 .pc-header h1 { margin: 0; font-size: 22px; line-height: 28px; letter-spacing: -.2px; }
 .pc-header p { margin: 4px 0 0; font-size: 14px; color: #3e484f; }
 .pc-pill { display: inline-flex; align-items: center; gap: 8px; padding: 4px 12px; border-radius: 999px; background: #fff; border: 1px solid #bec8d1; font-size: 12px; font-weight: 600; }
+.pc-header-right { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.pc-header-user { display: inline-flex; align-items: center; gap: 10px; padding: 5px 14px 5px 7px; border-radius: 999px; background: #fff; border: 1px solid #bec8d1; box-shadow: 0 1px 2px rgba(15,23,42,.04); cursor: pointer; text-align: left; font: inherit; transition: border-color 120ms ease-out, box-shadow 120ms ease-out, background 120ms ease-out; }
+.pc-header-user:hover { border-color: #1B3B5A; background: #f8faff; box-shadow: 0 4px 12px rgba(15, 29, 46, 0.08); }
+.pc-header-user:focus-visible { outline: 2px solid #0298D1; outline-offset: 2px; }
+.pc-header-user .pc-avatar { width: 30px; height: 30px; border-radius: 50%; background: #0f2136; color: #f1f5f9; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+.pc-header-user-info { display: flex; flex-direction: column; line-height: 1.2; }
+.pc-header-user-info strong { font-size: 12px; font-weight: 700; color: #0b1c30; }
+.pc-header-user-info small { font-size: 11px; color: #3e484f; }
 .pc-dot { width: 8px; height: 8px; border-radius: 50%; background: #16a34a; }
-.pc-card { background: #fff; border: 1px solid #bec8d1; border-radius: 12px; padding: 24px; box-shadow: 0 1px 2px rgba(15,23,42,.05); display: flex; flex-direction: column; gap: 16px; }
+.pc-card { background: #fff; border: 1px solid #bec8d1; border-radius: 12px; padding: 24px; box-shadow: 0 1px 2px rgba(15,23,42,.05); display: flex; flex-direction: column; gap: 16px; transition: box-shadow 120ms ease-out, border-color 120ms ease-out; }
+.pc-card:hover, .pc-card-flush:hover, .pc-section:hover { box-shadow: 0 8px 20px rgba(15, 29, 46, 0.06); }
 .pc-card-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 16px; }
 .pc-card h2 { margin: 0; font-size: 18px; line-height: 24px; }
 .pc-title-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
@@ -18371,7 +18382,7 @@ label,
 .pc-actions .ui-button.ghost:hover { background: #eff4ff !important; }
 .pc-actions .pc-danger { color: #ba1a1a !important; }
 .pc-actions .pc-danger:hover { background: #ffdad6 !important; }
-.pc-section { background: #fff; border: 1px solid #bec8d1; border-radius: 12px; padding: 24px; box-shadow: 0 1px 2px rgba(15,23,42,.05); }
+.pc-section { background: #fff; border: 1px solid #bec8d1; border-radius: 12px; padding: 24px; box-shadow: 0 1px 2px rgba(15,23,42,.05); transition: box-shadow 120ms ease-out, border-color 120ms ease-out; }
 .pc-content { display: flex; flex-direction: column; gap: 16px; }
 @media (max-width: 1023px) {
   .pc-shell { flex-direction: column; }
@@ -18399,3 +18410,51 @@ label,
 .pc-mod-item small { display: block; font-size: 11px; color: #3e484f; }
 .pc-mod-note { margin: 0; font-size: 12px; color: #3e484f; }
 .pc-dialog { background: #fff; color: #0b1c30; border-radius: 12px; padding: 20px; width: 100%; max-width: 760px; max-height: 90vh; overflow-y: auto; box-shadow: 0 10px 30px rgba(0,0,0,.3); }
+
+/* ---- Platform console: organization overview and data tables ---- */
+.pc-subtabs { display: flex; gap: 8px; }
+.pc-summary { gap: 10px; padding: 0; }
+.pc-summary .pc-chip { font-size: 12px; padding: 5px 12px; border-radius: 999px; }
+.pc-org-card { display: flex; flex-direction: column; gap: 4px; }
+.pc-org-card h3 { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.pc-subhead { margin: 18px 0 8px; font-size: 13px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #5b6b7b; }
+.pc-table-wrap { width: 100%; overflow-x: auto; border: 1px solid #e1e7ed; border-radius: 10px; }
+.pc-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.pc-table th { text-align: left; font-size: 12px; font-weight: 700; letter-spacing: .03em; color: #5b6b7b; background: #f6f8fb; padding: 10px 14px; white-space: nowrap; border-bottom: 1px solid #e1e7ed; }
+.pc-table td { text-align: left; padding: 11px 14px; vertical-align: middle; border-bottom: 1px solid #eef2f6; color: #0f2136; }
+.pc-table tbody tr:last-child td { border-bottom: 0; }
+.pc-table tbody tr:hover td { background: #fafcff; }
+
+.pc-checklist { border: 1px solid #d5dde5; border-radius: 10px; padding: 10px 14px; margin: 6px 0; display: flex; flex-direction: column; gap: 8px; }
+.pc-checklist legend { font-size: 13px; font-weight: 600; padding: 0 6px; color: #0f2136; }
+.pc-checklist label { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.pc-modal-backdrop { position: fixed; inset: 0; background: rgba(15,23,42,.55); display: flex; align-items: center; justify-content: center; z-index: 10000; padding: 1rem; }
+
+/* Group Console additions */
+.pc-card-flush { background: #fff; border: 1px solid #bec8d1; border-radius: 12px; box-shadow: 0 1px 2px rgba(15,23,42,.05); overflow: hidden; display: flex; flex-direction: column; transition: box-shadow 120ms ease-out, border-color 120ms ease-out; }
+.pc-card-head { padding: 16px 24px; border-bottom: 1px solid #dae4ed; display: flex; align-items: center; justify-content: space-between; }
+.pc-card-head h2 { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #3e484f; }
+.pc-card-flush .pc-table-wrap { border: 0; border-radius: 0; }
+.pc-table th.pc-num, .pc-table td.pc-num { text-align: right; font-variant-numeric: tabular-nums; }
+.pc-table tr.pc-total-row td { background: #eff4ff; font-weight: 700; border-top: 1px solid #bec8d1; border-bottom: 0; }
+.pc-btn-navy { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 7px 14px; border-radius: 6px; border: 0; background: #0f2136; color: #f1f5f9; font-size: 12px; font-weight: 600; cursor: pointer; transition: background .12s ease-out; white-space: nowrap; }
+.pc-btn-navy:hover:not(:disabled) { background: #1b3a5c; }
+.pc-btn-navy:disabled { opacity: .6; cursor: not-allowed; }
+.pc-org-controls { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; padding-bottom: 16px; border-bottom: 1px solid #dae4ed; }
+.pc-org-dates { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+.pc-org-filter { display: flex; flex-direction: column; gap: 6px; }
+.pc-org-filter-label { font-size: 11px; font-weight: 600; color: #3e484f; }
+.pc-org-checks { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
+.pc-org-checks label { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; }
+.pc-org-note { margin: 0; font-size: 12px; color: #3e484f; }
+
+/* Console Dashboard KPI & comparison bars */
+.pc-kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; }
+.pc-kpi { background: #fff; border: 1px solid #bec8d1; border-radius: 12px; padding: 16px 20px; box-shadow: 0 1px 2px rgba(15,23,42,.05); display: flex; flex-direction: column; gap: 6px; }
+.pc-kpi-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: #3e484f; }
+.pc-kpi-val { font-size: 24px; line-height: 30px; font-weight: 700; color: #0b1c30; font-variant-numeric: tabular-nums; }
+.pc-kpi-sub { font-size: 12px; color: #3e484f; }
+.pc-dash-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+.pc-bar-track { width: 100%; height: 8px; border-radius: 999px; background: #eff4ff; overflow: hidden; }
+.pc-bar-fill { height: 100%; border-radius: 999px; background: #006389; transition: width .2s ease-out; }
+.pc-modal { background: #fff; color: #0f172a; border-radius: 12px; padding: 1.25rem; width: 100%; max-width: 460px; box-shadow: 0 10px 30px rgba(0,0,0,.3); }

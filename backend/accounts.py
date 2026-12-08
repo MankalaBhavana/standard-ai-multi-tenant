@@ -185,14 +185,6 @@ def session_membership(db: Session, token: Optional[str]) -> Optional[Users]:
     )
 
 
-def is_support_session(db: Session, token: Optional[str]) -> bool:
-    """True when the session was opened by a platform admin rather than by the hospital user."""
-    if not token:
-        return False
-    return bool(db.query(Sessions.id).filter(Sessions.token_hash == security._hash_session_token(token),
-                                             Sessions.platform_admin_id.isnot(None)).first())
-
-
 def drop_account_sessions(db: Session, account_id: int) -> None:
     ids = [r[0] for r in db.query(Users.id).filter(Users.account_id == account_id).all()]
     if ids:

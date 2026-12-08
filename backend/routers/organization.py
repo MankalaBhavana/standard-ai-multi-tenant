@@ -10,9 +10,10 @@ from sqlalchemy.orm import Session
 
 import org_service as os_
 import platform_service as ps
+import admin_guard
 import security
 from common import client_ip
-from database import get_control_db
+from database import db_session, get_control_db
 from deps import require_org_admin
 
 router = APIRouter(prefix="/api/org", tags=["organization"])
@@ -53,7 +54,11 @@ def org_login(request: Request, response: Response, payload: dict = Body(...), d
 
 @router.post("/auth/logout")
 def org_logout(request: Request, response: Response, db: Session = Depends(get_control_db)):
-    os_.delete_session(db, request.cookies.get(os_.ORG_COOKIE_NAME))
+    token = request.cookies.get(os_.ORG_COOKIE_NAME)
+    current = os_.get_session_admin(db, token, extend=False)
+    if current:  # signing out of the group console also closes every hospital this admin opened
+        os_.drop_org_hospital_sessions(db, current["id"])
+    os_.delete_session(db, token)
     response.delete_cookie(os_.ORG_COOKIE_NAME, path="/")
     return {"success": True}
 
@@ -82,6 +87,33 @@ def org_change_password(request: Request, payload: dict = Body(...), admin: dict
 @router.get("/hospitals")
 def org_hospitals(admin: dict = Depends(require_org_admin), db: Session = Depends(get_control_db)):
     return {"hospitals": os_.authorized_hospitals(db, admin)}
+
+
+@router.post("/hospitals/{hospital_code}/open")
+def org_open_hospital(hospital_code: str, request: Request, response: Response, admin: dict = Depends(require_org_admin),
+                      db: Session = Depends(get_control_db)):
+    """Open one of the hospitals granted to this group admin and work in it with the hospital's Super Admin
+    permissions (every module the hospital is licensed for). The hospital is only a request: it is accepted when
+    it is in the admin's server-side grants right now. The session is created in the hospital's own database and
+    every request in it is attributed to the group admin."""
+    code = (hospital_code or "").strip().lower()
+    granted = next((h for h in os_.authorized_hospitals(db, admin) if h["code"] == code), None)
+    if not granted:
+        _audit(admin, "open_hospital", request, "denied", details={"hospital_code": code})
+        raise HTTPException(status_code=403, detail="You do not have access to that hospital.")
+    with db_session(hospital_id=granted["id"]) as hdb:
+        target = security.owner_target_user(hdb, granted["id"])
+        if not target:
+            raise HTTPException(status_code=409, detail="This hospital has no active Super Admin yet. Ask the platform team to add one.")
+        token, expires_at = security.create_org_session(
+            hdb, target.id, granted["id"], admin["id"], client_ip(request), request.headers.get("User-Agent"))
+    from routers.auth import _session_cookie_kwargs
+    response.headers["Cache-Control"] = "no-store"
+    response.set_cookie(security.SESSION_COOKIE_NAME, token, **_session_cookie_kwargs(request))
+    _audit(admin, "open_hospital", request, details={"hospital_code": code})
+    admin_guard.record({"username": f"group:{admin['username']}"}, granted["id"], "org.open_hospital",
+                       details={"organization": admin.get("organization_name")}, ip=client_ip(request))
+    return {"success": True, "hospital_code": code, "expires_at": expires_at.isoformat(), "redirect": "/dashboard"}
 
 
 @router.get("/reports/summary")

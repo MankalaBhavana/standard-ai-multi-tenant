@@ -5,15 +5,17 @@ import BrandLogo from "./BrandLogo";
 import { getHospitalCode } from "../lib/api";
 
 type Props = {
-  /** "platform" = the vendor console sign-in: same look, no hospital code, shows the server's message on failure. */
-  variant?: "hospital" | "platform";
+  /** "platform" / "organization" = the vendor and hospital-group console sign-ins: same look, no hospital code,
+   *  shows the server's message on failure. */
+  variant?: "hospital" | "platform" | "organization";
   onLogin: (username: string, password: string, hospitalCode?: string) => Promise<void>;
 };
 
 const LOGO_BASE = import.meta.env.BASE_URL || "./";
 
 export default function AuthView({ onLogin, variant = "hospital" }: Props) {
-  const isPlatform = variant === "platform";
+  const isOrg = variant === "organization";
+  const isPlatform = variant === "platform" || isOrg;
   const formRef = useRef<HTMLFormElement>(null);
   const [showPassword, setShowPassword] = useState(false);
   const [capsLockOn, setCapsLockOn] = useState(false);
@@ -248,8 +250,8 @@ export default function AuthView({ onLogin, variant = "hospital" }: Props) {
             <BrandLogo />
           </div>
 
-          <h2 className="login-title">{isPlatform ? "Platform Admin Console" : "Welcome to HospAI"}</h2>
-          <p className="login-subtitle">{isPlatform ? "Sign in to manage hospitals, databases and module access." : "Sign in to your hospital workspace."}</p>
+          <h2 className="login-title">{isOrg ? "Group Console" : isPlatform ? "Platform Admin Console" : "Welcome to HospAI"}</h2>
+          <p className="login-subtitle">{isOrg ? "Sign in to see your hospitals together." : isPlatform ? "Sign in to manage hospitals, databases and module access." : "Sign in to your hospital workspace."}</p>
 
           <form ref={formRef} className="login-form" onSubmit={handleSubmit} noValidate>
             <label className="ui-label" htmlFor="login-username">

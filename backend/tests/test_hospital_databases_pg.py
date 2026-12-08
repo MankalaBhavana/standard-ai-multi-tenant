@@ -133,21 +133,10 @@ class HospitalDatabaseTests(unittest.TestCase):
         other = tenancy.lookup_by_code(b)["id"]
         self.assertEqual(call("GET", "/api/auth/session", token=f"h{other}.{token.split('.', 1)[1]}")[2]["user"], None)
 
-    def test_support_session_opens_only_that_hospitals_database(self):
+    def test_platform_cannot_open_a_hospitals_application(self):
         a, _ = self.new_hospital(admin_user="xa")
-        b, _ = self.new_hospital(admin_user="xb")
-        status, _h, _d, cookies = self.platform("POST", f"/api/platform/hospitals/{a}/support-session", {"reason": "Checking isolation of databases"})
-        self.assertEqual(status, 200)
-        token = cookie_value(cookies, security.SESSION_COOKIE_NAME)
-        session = call("GET", "/api/auth/session", token=token)[2]["user"]
-        self.assertTrue(session["support_session"])
-        users = call("GET", "/api/admin/users", token=token)[2]["users"]
-        self.assertEqual([u["username"] for u in users], [f"xa_{self.tag}"])
-        # ending the platform session ends the support session in the hospital's own database
-        self.platform("POST", "/api/platform/auth/logout")
-        self.assertIsNone(call("GET", "/api/auth/session", token=token)[2]["user"])
-        _s, _h, _d, cookies = call("POST", "/api/platform/auth/login", body={"username": f"dbroot_{self.tag}", "password": PLATFORM_PASSWORD})
-        type(self).platform_token = cookie_value(cookies, ps.PLATFORM_COOKIE_NAME)
+        status, *_ = self.platform("POST", f"/api/platform/hospitals/{a}/support-session", {"reason": "Checking isolation of databases"})
+        self.assertIn(status, (404, 405))
 
     def test_disable_and_enable_apply_inside_the_hospitals_database(self):
         code, _ = self.new_hospital(admin_user="dis")

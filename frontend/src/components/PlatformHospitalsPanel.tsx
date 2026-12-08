@@ -19,26 +19,19 @@ export type HospitalRow = {
 type Props = {
   /** Only root platform admins may open a hospital for support. */
   isRoot: boolean;
-  /** Hospital currently open in a support session (shown as "Current"). */
-  currentHospitalId?: number;
   /** Called when the platform session has ended (the console returns to its login). */
   onUnauthorized?: () => void;
 };
 
-const MIN_REASON = 10;
 const field = (form: HTMLFormElement, name: string) => ((form.elements.namedItem(name) as HTMLInputElement | null)?.value || "").trim();
 const bytes = (value?: number | null) => (value == null ? "—" : value >= 1048576 ? `${(value / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(value / 1024))} KB`);
 const when = (value?: string | null) => (value ? new Date(value).toLocaleString() : "—");
 
-/** Create hospitals, see all of them, and open one to view and manage every module. Used by the platform
- *  console and as the extra "Hospitals" module inside the hospital app during a support session. */
-export default function PlatformHospitalsPanel({ isRoot, currentHospitalId, onUnauthorized }: Props) {
+/** Create and provision hospitals, choose their modules, back them up, reset their Super Admin and disable them.
+ *  Platform admins run the product here; they never open a client's application. */
+export default function PlatformHospitalsPanel({ isRoot, onUnauthorized }: Props) {
   const [hospitals, setHospitals] = useState<HospitalRow[]>([]);
   const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
-  const [target, setTarget] = useState<HospitalRow | null>(null);
-  const [reason, setReason] = useState("");
-  const [dialogError, setDialogError] = useState<string | null>(null);
-  const [opening, setOpening] = useState(false);
   const [deleting, setDeleting] = useState<HospitalRow | null>(null);
   const [confirmCode, setConfirmCode] = useState("");
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -142,23 +135,6 @@ export default function PlatformHospitalsPanel({ isRoot, currentHospitalId, onUn
     }
   };
 
-  const openHospital = (h: HospitalRow) => { setTarget(h); setReason(""); setDialogError(null); };
-  const confirmOpen = async () => {
-    if (!target || opening) return;
-    const text = reason.trim();
-    if (text.length < MIN_REASON) { setDialogError(`Please write at least ${MIN_REASON} characters (${text.length} so far).`); return; }
-    setOpening(true);
-    setDialogError(null);
-    try {
-      await platformFetch(`/api/platform/hospitals/${target.code}/support-session`, { method: "POST", body: { reason: text } });
-      window.location.assign("/dashboard");
-    } catch (error) {
-      if (error instanceof PlatformApiError && error.status === 401) { setTarget(null); fail(error, "Session ended."); }
-      else setDialogError(error instanceof Error ? error.message : "Could not open the hospital.");
-      setOpening(false);
-    }
-  };
-
   return (
     <div>
       {message && (
@@ -205,29 +181,6 @@ export default function PlatformHospitalsPanel({ isRoot, currentHospitalId, onUn
         </div>
       )}
 
-      {target && (
-        <div role="dialog" aria-modal="true" aria-label={`Open ${target.name}`}
-          style={{ position: "fixed", inset: 0, background: "rgba(15,23,42,.55)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 10000, padding: "1rem" }}>
-          <form onSubmit={(e) => { e.preventDefault(); void confirmOpen(); }}
-            style={{ background: "#fff", color: "#0f172a", borderRadius: 12, padding: "1.25rem", width: "100%", maxWidth: 480, boxShadow: "0 10px 30px rgba(0,0,0,.3)" }}>
-            <h3 style={{ marginTop: 0 }}>Open {target.name}</h3>
-            <p className="muted">You will manage all of this hospital's modules and records as its Super Admin. Every action is logged under your name, and the session lasts 30 minutes.</p>
-            <label style={{ display: "block", fontWeight: 600 }}>
-              Reason for access
-              <textarea autoFocus value={reason} rows={3} placeholder="e.g. Investigating billing ticket 42"
-                onChange={(e) => { setReason(e.target.value); setDialogError(null); }}
-                style={{ width: "100%", marginTop: 6, padding: 8, borderRadius: 8, border: "1px solid #cbd5e1", font: "inherit" }} />
-            </label>
-            <div className="muted" style={{ textAlign: "right", fontSize: "0.8rem" }}>{reason.trim().length}/{MIN_REASON} minimum</div>
-            {dialogError && <div className="login-error" role="alert" style={{ margin: "0.5rem 0" }}>{dialogError}</div>}
-            <div style={{ display: "flex", gap: "0.5rem", justifyContent: "flex-end", marginTop: "0.75rem" }}>
-              <Button type="button" variant="ghost" onClick={() => setTarget(null)} disabled={opening}>Cancel</Button>
-              <Button type="submit" variant="primary" disabled={opening || reason.trim().length < MIN_REASON}>{opening ? "Opening..." : "Open hospital"}</Button>
-            </div>
-          </form>
-        </div>
-      )}
-
       <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 12, margin: "0 0 1rem" }}>
         <span className="pc-pill"><span className="pc-dot" aria-hidden="true" />{hospitals.filter((h) => h.status === "active").length} Active Hospitals</span>
         <a href="#add-hospital" className="ui-button primary" style={{ textDecoration: "none" }}>+ Add hospital</a>
@@ -235,7 +188,6 @@ export default function PlatformHospitalsPanel({ isRoot, currentHospitalId, onUn
       <div style={{ display: "grid", gap: 16, margin: "0 0 1.5rem" }}>
         {hospitals.map((h) => {
           const active = h.status === "active";
-          const canOpen = isRoot && active && h.super_admin_count > 0 && h.id !== currentHospitalId;
           const chips = [
             { label: h.database_healthy === false ? "Database unreachable" : "Database healthy", bad: h.database_healthy === false, title: "" },
             { label: `Provisioning: ${h.provision_status || "ready"}`, bad: (h.provision_status || "ready") !== "ready", title: "" },
@@ -249,7 +201,6 @@ export default function PlatformHospitalsPanel({ isRoot, currentHospitalId, onUn
                   <div className="pc-title-row">
                     <h2>{h.name}</h2>
                     <span className={`pc-badge${active ? "" : " off"}`}>{active ? "Active" : "Disabled"}</span>
-                    {h.id === currentHospitalId && <span className="pc-badge now">Open now</span>}
                     <span className="pc-mono">{h.code}</span>
                   </div>
                   {!active && h.disabled_reason && <span className="pc-mono">{h.disabled_reason}</span>}
@@ -267,14 +218,13 @@ export default function PlatformHospitalsPanel({ isRoot, currentHospitalId, onUn
                 </div>
               </div>
               <footer className="pc-actions">
-                {canOpen && <Button type="button" variant="primary" onClick={() => openHospital(h)}>Open hospital</Button>}
                 {isRoot && h.database && h.database !== "shared" && <Button type="button" variant="ghost" onClick={() => backupNow(h)}>Back up now</Button>}
                 <Button type="button" variant="ghost" onClick={() => openModules(h)} disabled={!catalog.length}>Manage modules</Button>
                 <Button type="button" variant="ghost" onClick={() => rename(h)}>Rename</Button>
                 {h.super_admin_count === 0 && <Button type="button" variant="primary" onClick={() => onboardAdmin(h)}>Add Super Admin</Button>}
                 <Button type="button" variant="ghost" onClick={() => resetAdminPassword(h)}>Reset admin password</Button>
                 <Button type="button" variant="ghost" className="pc-danger" onClick={() => toggle(h)}>{active ? "Disable" : "Enable"}</Button>
-                {isRoot && !active && h.id !== currentHospitalId && (
+                {isRoot && !active && (
                   <Button type="button" variant="ghost" className="pc-danger" onClick={() => startDelete(h)} style={{ marginLeft: "auto" }}>Delete…</Button>
                 )}
               </footer>

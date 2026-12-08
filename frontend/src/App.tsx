@@ -4,8 +4,6 @@ import { FiSettings } from "react-icons/fi";
 import AuthView from "./components/AuthView";
 import HospitalSelectView from "./components/HospitalSelectView";
 import HospitalSwitcher from "./components/HospitalSwitcher";
-import SupportBar from "./components/SupportBar";
-import PlatformHospitalsPanel from "./components/PlatformHospitalsPanel";
 import SettingsModal from "./components/SettingsModal";
 import ShareModal from "./components/ShareModal";
 import ExportShareModal from "./components/ExportShareModal";
@@ -55,6 +53,7 @@ import LabDiagnosticsQualityPage from "./pages/LabDiagnosticsQualityPage";
 import SettingsPage from "./pages/SettingsPage";
 import PlatformAdminPage from "./pages/PlatformAdminPage";
 import OrgPortalPage from "./pages/OrgPortalPage";
+import GroupBar from "./components/GroupBar";
 import PatientJourneyPage from "./pages/PatientJourneyPage";
 import DischargeSummaryPage from "./pages/DischargeSummaryPage";
 import PatientReachAiPage from "./pages/PatientReachAiPage";
@@ -114,7 +113,7 @@ export const normalizeRouteAlias = (rawPage: string): string => {
 // URL path so an unknown/stale link (e.g. an old "/login" bookmark) falls
 // back to the dashboard instead of rendering a blank page.
 const VALID_PAGE_IDS = new Set([
-  "platform-hospitals", "access-denied", "accounts", "accounts-doctor-payouts", "accounts-ledger", "accounts-overview", "analytics",
+  "access-denied", "accounts", "accounts-doctor-payouts", "accounts-ledger", "accounts-overview", "analytics",
   "accounts-vendor-payments", "add", "registration", "registration-desk", "patient-registration", "admin", "branding", "bed-management",
   "billing", "billing-aging", "billing-create-invoice", "billing-record-payment",
   "billing-insurance-claims", "billing-invoices", "billing-mode-breakdown", "billing-module-collections",
@@ -623,7 +622,6 @@ function App() {
     return false;
   };
   const canAccessNavItem = (itemId: string, permission?: string, moduleId?: import("./types").ModuleId) => {
-    if (itemId === "platform-hospitals") return Boolean(user?.support_session);
     if (itemId === "employees") return isLicensed("employees") && hasPermission("admin.users.read");
     // Doctor Clinicals: attending doctors (linked login) and admins only.
     if (itemId === "doctor-clinicals" && !scopedDoctor && !isNurseUser(user) && !isAdmin) return false;
@@ -637,7 +635,7 @@ function App() {
   };
   const sidebarNavItems = useMemo(
     () => NAV_ITEMS.filter((item) => item.id !== "settings" && !item.hidden && canAccessNavItem(item.id, item.permission, item.module)),
-    [permissions, user?.module_access, user?.job_role, isAdmin, user?.support_session]
+    [permissions, user?.module_access, user?.job_role, isAdmin]
   );
   const sidebarGroups = useMemo(() => {
     const groups: Array<{ key: string; label: string; items: typeof sidebarNavItems }> = [
@@ -1315,7 +1313,6 @@ function App() {
     );
   }
 
-  const supportBanner = user?.support_session ? <SupportBar hospitalId={user.hospital_id} hospitalName={user.hospital_name || user.hospital_code} /> : null;
 
   if (!user && pendingSelection) {
     return (
@@ -1346,7 +1343,7 @@ function App() {
 
   return (
     <div className="app-shell">
-      {supportBanner}
+      {user?.org_session && <GroupBar hospitalId={user.hospital_id} hospitalName={user.hospital_name || user.hospital_code} organizationName={user.organization_name} />}
       {isSidebarOpen && (
         <div className="sidebar-overlay" onClick={() => setIsSidebarOpen(false)} />
       )}
@@ -1887,9 +1884,6 @@ function App() {
 
         {page === "branding" && isLicensed("branding") && hasPermission("admin.use") && <BrandingPage key={pageKeys[page] || 0} setNotice={setNotice} />}
 
-        {page === "platform-hospitals" && user?.support_session && (
-          <PlatformHospitalsPanel isRoot currentHospitalId={user.hospital_id} onUnauthorized={() => window.location.assign("/platform-admin")} />
-        )}
         {page === "admin" && hasPermission("admin.users.create") && <AdminPage key={pageKeys[page] || 0} setNotice={setNotice} />}
 
         {page === "access-denied" && (

@@ -8,7 +8,7 @@ export function installDisableNumberWheel(): void {
     "wheel",
     (event) => {
       const el = event.target;
-      if (el instanceof HTMLInputElement && el.type === "number" && document.activeElement === el) {
+      if (el instanceof HTMLInputElement && el.type === "number" && el.dataset.allowWheel !== "true" && document.activeElement === el) {
         el.blur();
       }
     },
