@@ -15174,7 +15174,7 @@ label,
 /* Add button sits in the same row as the five fields instead of alone underneath them. */
 @media (min-width: 1101px) {
   .op-perfect-schedule-form {
-    grid-template-columns: repeat(5, minmax(0, 1fr)) auto;
+    grid-template-columns: repeat(6, minmax(0, 1fr)) auto;
   }
   .op-perfect-schedule-form .ui-button {
     min-height: 42px;
@@ -15195,7 +15195,7 @@ label,
    of view and the header bar ended short of the Delete button. */
 .module-table-schedule .table-head,
 .module-table-schedule .table-row {
-  grid-template-columns: minmax(110px, 1.3fr) minmax(110px, 1.3fr) minmax(90px, 1fr) minmax(90px, 1fr) minmax(80px, 0.9fr) 156px;
+  grid-template-columns: minmax(110px, 1.3fr) minmax(110px, 1.3fr) minmax(90px, 1fr) minmax(90px, 1fr) minmax(80px, 0.9fr) minmax(80px, 0.9fr) 156px;
   column-gap: 0.75rem;
 }
 
@@ -15215,7 +15215,7 @@ label,
 @media (max-width: 1024px) {
   .module-table-schedule { overflow-x: auto; }
   .module-table-schedule .table-head,
-  .module-table-schedule .table-row { min-width: 660px; }
+  .module-table-schedule .table-row { min-width: 760px; }
   .module-table-schedule .table-head > span,
   .module-table-schedule .table-row > span { display: block; }
 }

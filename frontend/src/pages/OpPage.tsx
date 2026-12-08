@@ -6,6 +6,7 @@ import { formatDateTime } from "../lib/format";
 import { openRazorpayCheckout } from "../lib/razorpay";
 import { fullPatientName, lookupPatientByUhid, normalizeUhidLookup } from "../lib/patientLookup";
 import type { Appointment, DoctorSchedule, Notice, OpSummary } from "../types";
+import { useConsultationValidity } from "../components/ConsultationValidityDialog";
 import { PRINT_BRAND_HEADER_DATA_URI } from "../lib/printBrand";
 import { printViaIframe } from "../lib/printViaIframe";
 
@@ -32,6 +33,7 @@ type ScheduleForm = {
   end_time: string;
   consultation_fee: string;
   review_fee: string;
+  validity_days: string;
   status: string;
   notes: string;
 };
@@ -41,6 +43,7 @@ type Doctor = {
   department?: string | null;
   consultation_fee?: number | null;
   review_fee?: number | null;
+  validity_days?: number | null;
   status?: string | null;
 };
 
@@ -79,6 +82,7 @@ const DEFAULT_SCHEDULE_FORM: ScheduleForm = {
   end_time: "13:00",
   consultation_fee: "",
   review_fee: "",
+  validity_days: "",
   status: "available",
   notes: "",
 };
@@ -165,6 +169,7 @@ export default function OpPage({ setNotice, canEdit }: Props) {
   const [appointmentPatientName, setAppointmentPatientName] = useState("");
   const [savingSchedule, setSavingSchedule] = useState(false);
   const [savingAppointment, setSavingAppointment] = useState(false);
+  const { confirmValidity, validityDialog } = useConsultationValidity();
   const [isRazorpayReady, setIsRazorpayReady] = useState(true);
   const [selectedDate, setSelectedDate] = useState(todayIsoDate());
   const [selectedDoctor, setSelectedDoctor] = useState("");
@@ -304,6 +309,7 @@ export default function OpPage({ setNotice, canEdit }: Props) {
           // Sending a dummy date like "2000-01-01" caused duplicate-name errors.
           consultation_fee: Number(scheduleForm.consultation_fee) || undefined,
           review_fee: Number(scheduleForm.review_fee) || undefined,
+          validity_days: scheduleForm.validity_days.trim() === "" ? null : Number(scheduleForm.validity_days),
           status: scheduleForm.status,
           notes: scheduleForm.notes.trim() || undefined,
         }),
@@ -358,7 +364,11 @@ export default function OpPage({ setNotice, canEdit }: Props) {
     try {
       const appointmentId = Number(appointmentForm.id);
       const path = appointmentId ? `/api/appointments/${appointmentId}` : "/api/appointments";
+      // A new booking for a patient who still holds a valid paid consultation with this doctor: ask how to book it.
+      const validity = appointmentId ? "none" : await confirmValidity(appointmentForm.patient_id, appointmentForm.doctor_name, appointmentForm.appointment_date);
+      if (validity === "cancel") return;
       const appointmentPayload = {
+        ...(validity === "free_followup" ? { fee_kind: "free_followup" } : {}),
         patient_id: appointmentForm.patient_id.trim() || undefined,
         patient_name: appointmentForm.patient_name.trim(),
         visit_type: "OP",
@@ -409,6 +419,12 @@ export default function OpPage({ setNotice, canEdit }: Props) {
     }
     setSavingAppointment(true);
     try {
+      const validity = await confirmValidity(appointmentForm.patient_id, appointmentForm.doctor_name, appointmentForm.appointment_date);
+      if (validity === "cancel") return;
+      if (validity === "free_followup") {
+        setNotice({ type: "info", message: "This is a free follow-up, so no online payment is needed. Use the Schedule button to book it." });
+        return;
+      }
       const appointmentPayload = {
         patient_id: appointmentForm.patient_id.trim() || undefined,
         patient_name: appointmentForm.patient_name.trim(),
@@ -592,6 +608,7 @@ export default function OpPage({ setNotice, canEdit }: Props) {
 
   return (
     <section className="module-page">
+      {validityDialog}
       {loading ? <p className="muted">Loading Doctor Scheduling...</p> : null}
 
       <div className="op-desk-stack">
@@ -668,6 +685,7 @@ export default function OpPage({ setNotice, canEdit }: Props) {
             </Select>
             <Input type="number" min={0} value={scheduleForm.consultation_fee} onChange={(event) => setScheduleForm((current) => ({ ...current, consultation_fee: event.target.value }))} placeholder="Consultation fee" aria-label="Consultation fee" disabled={!canEdit} />
             <Input type="number" min={0} value={scheduleForm.review_fee} onChange={(event) => setScheduleForm((current) => ({ ...current, review_fee: event.target.value }))} placeholder="Review fee" aria-label="Review fee" disabled={!canEdit} />
+            <Input type="number" min={0} max={365} step={1} value={scheduleForm.validity_days} onChange={(event) => setScheduleForm((current) => ({ ...current, validity_days: event.target.value }))} placeholder="Validity (days)" aria-label="Validity (days)" title="Number of days a paid consultation with this doctor stays valid" disabled={!canEdit} />
             <Select value={scheduleForm.status} onChange={(event) => setScheduleForm((current) => ({ ...current, status: event.target.value }))} aria-label="Schedule status" disabled={!canEdit}>
               <option value="available">Available</option>
               <option value="full">Full</option>
@@ -692,6 +710,7 @@ export default function OpPage({ setNotice, canEdit }: Props) {
                 <TableCell>Department</TableCell>
                 <TableCell>Consult Fee</TableCell>
                 <TableCell>Review Fee</TableCell>
+                <TableCell>Validity</TableCell>
                 <TableCell>Status</TableCell>
                 <TableCell>Actions</TableCell>
               </TableHead>
@@ -701,6 +720,7 @@ export default function OpPage({ setNotice, canEdit }: Props) {
                   <TableCell>{schedule.department || "-"}</TableCell>
                   <TableCell>{schedule.consultation_fee ? `₹${schedule.consultation_fee}` : "-"}</TableCell>
                   <TableCell>{schedule.review_fee ? `₹${schedule.review_fee}` : "-"}</TableCell>
+                  <TableCell>{schedule.validity_days ? `${schedule.validity_days} day${schedule.validity_days === 1 ? "" : "s"}` : "-"}</TableCell>
                   <TableCell>{schedule.status || "available"}</TableCell>
                   <TableCell>
                     <div className="module-inline-actions">
@@ -718,6 +738,7 @@ export default function OpPage({ setNotice, canEdit }: Props) {
                                 end_time: schedule.end_time,
                                 consultation_fee: String(schedule.consultation_fee || ""),
                                 review_fee: String(schedule.review_fee || ""),
+                                validity_days: String(schedule.validity_days || ""),
                                 status: schedule.status || "available",
                                 notes: schedule.notes || "",
                               })
@@ -753,6 +774,7 @@ export default function OpPage({ setNotice, canEdit }: Props) {
                 <TableCell>Department</TableCell>
                 <TableCell>Consultation Fee</TableCell>
                 <TableCell>Review Fee</TableCell>
+                <TableCell>Validity</TableCell>
                 <TableCell>Status</TableCell>
               </TableHead>
               {doctors.map((doctor) => (
@@ -761,6 +783,7 @@ export default function OpPage({ setNotice, canEdit }: Props) {
                   <TableCell>{doctor.department || "-"}</TableCell>
                   <TableCell>{doctor.consultation_fee ? `₹${doctor.consultation_fee}` : "-"}</TableCell>
                   <TableCell>{doctor.review_fee ? `₹${doctor.review_fee}` : "-"}</TableCell>
+                  <TableCell>{doctor.validity_days ? `${doctor.validity_days} day${doctor.validity_days === 1 ? "" : "s"}` : "-"}</TableCell>
                   <TableCell>{doctor.status ? doctor.status.charAt(0).toUpperCase() + doctor.status.slice(1) : "Active"}</TableCell>
                 </TableRow>
               ))}

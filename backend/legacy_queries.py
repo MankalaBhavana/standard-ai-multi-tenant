@@ -3279,10 +3279,24 @@ def _assert_roster_unique(cursor, doctor_name, department, exclude_id=None):
         )
 
 
+def _coerce_validity_days(value):
+    """Days a paid consultation stays valid: a whole number 0-365, or None when blank (0 means 'none set')."""
+    if value is None or str(value).strip() == "":
+        return None
+    try:
+        days = int(str(value).strip())
+    except ValueError:
+        raise ValueError("Validity must be a whole number of days.")
+    if days < 0 or days > 365:
+        raise ValueError("Validity must be between 0 and 365 days.")
+    return days or None
+
+
 def create_doctor_schedule(db, data):
     with get_connection(db) as conn:
         cursor = conn.cursor()
         slot_capacity = int(data.get("slot_capacity") or 12)
+        validity_days = _coerce_validity_days(data.get("validity_days"))
         consultation_fee = _coerce_float(data.get("consultation_fee"))
         review_fee = _coerce_float(data.get("review_fee"))
         status = data.get("status", "available")
@@ -3299,8 +3313,8 @@ def create_doctor_schedule(db, data):
                 """
                 INSERT INTO doctor_schedules (
                     doctor_name, department, schedule_date, start_time, end_time,
-                    slot_capacity, consultation_fee, review_fee, status, notes
-                ) VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, ?)
+                    slot_capacity, consultation_fee, review_fee, status, notes, validity_days
+                ) VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     doctor_name,
@@ -3312,6 +3326,7 @@ def create_doctor_schedule(db, data):
                     review_fee,
                     status,
                     notes,
+                    validity_days,
                 ),
             )
             conn.commit()
@@ -3345,8 +3360,8 @@ def create_doctor_schedule(db, data):
                 """
                 INSERT INTO doctor_schedules (
                     doctor_name, department, schedule_date, start_time, end_time,
-                    slot_capacity, consultation_fee, review_fee, status, notes
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    slot_capacity, consultation_fee, review_fee, status, notes, validity_days
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     doctor_name,
@@ -3359,6 +3374,7 @@ def create_doctor_schedule(db, data):
                     review_fee,
                     status,
                     notes,
+                    validity_days,
                 ),
             )
             created_ids.append(cursor.lastrowid)
@@ -3449,7 +3465,7 @@ def update_doctor_schedule(db, schedule_id, data):
             """
             UPDATE doctor_schedules
             SET doctor_name = ?, department = ?, schedule_date = ?, start_time = ?,
-                end_time = ?, slot_capacity = ?, consultation_fee = ?, review_fee = ?, status = ?, notes = ?
+                end_time = ?, slot_capacity = ?, consultation_fee = ?, review_fee = ?, status = ?, notes = ?, validity_days = ?
             WHERE id = ?
             """,
             (
@@ -3463,6 +3479,7 @@ def update_doctor_schedule(db, schedule_id, data):
                 _coerce_float(data.get("review_fee", existing["review_fee"])),
                 data.get("status", existing["status"]),
                 data.get("notes", existing["notes"]),
+                _coerce_validity_days(data["validity_days"]) if "validity_days" in data else existing["validity_days"],
                 schedule_id,
             ),
         )

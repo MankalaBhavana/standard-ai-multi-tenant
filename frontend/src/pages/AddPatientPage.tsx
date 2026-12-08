@@ -1,3 +1,4 @@
+import { useConsultationValidity } from "../components/ConsultationValidityDialog";
 import { applyPercentDiscount, cleanPercent, formatRupees } from "../lib/discount";
 import { useState, useMemo, useEffect } from "react";
 import { brandTitle, escapeBrandText } from "../lib/branding";
@@ -74,6 +75,7 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
     date: string;
   } | null>(null);
   const [bookingAppointment, setBookingAppointment] = useState(false);
+  const { confirmValidity, validityDialog } = useConsultationValidity();
   const [registering, setRegistering] = useState(false);
   const [duplicateInfo, setDuplicateInfo] = useState<any>(null);
   const [lastRegisteredPatient, setLastRegisteredPatient] = useState<{
@@ -832,16 +834,22 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
     setBookingAppointment(true);
 
     try {
+      const bookingDate = new Date().toLocaleDateString("en-CA"); // local date; toISOString() is UTC (yesterday before 5:30 AM IST)
+      // A patient who still holds a valid paid consultation with this doctor: ask how to book this visit.
+      const validity = visitType === "IP" ? "none" : await confirmValidity(currentId, selectedDoctor, bookingDate);
+      if (validity === "cancel") return;
+      const freeFollowUp = validity === "free_followup";
       const apptPayload = {
+        ...(freeFollowUp ? { fee_kind: "free_followup" } : {}),
         patient_id: currentId,
         patient_name: currentName,
         phone: currentPhone,
         department: selectedDepartment,
         doctor_name: selectedDoctor,
-        consultation_fee: Number(consultationFee) || 500,
+        consultation_fee: freeFollowUp ? 0 : Number(consultationFee) || 500,
         discount_percent: feeCalc.pct || undefined,
         visit_type: visitType === "IP" ? "ip" : "op",
-        appointment_date: new Date().toLocaleDateString("en-CA"), // local date; toISOString() is UTC (yesterday before 5:30 AM IST)
+        appointment_date: bookingDate,
         payment_mode: paymentMode.toLowerCase(),
         status: "waiting",
         notes: visitType === "IP"
@@ -861,8 +869,8 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
         appointmentId: apptRes?.appointment_id,
         doctor: selectedDoctor,
         department: selectedDepartment,
-        fee: feeCalc.net,
-        discountPercent: feeCalc.pct,
+        fee: freeFollowUp ? 0 : feeCalc.net,
+        discountPercent: freeFollowUp ? 0 : feeCalc.pct,
         paymentMode,
         date: new Date().toLocaleDateString("en-GB"),
       });
@@ -1189,6 +1197,7 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
 
   return (
     <div className="patient-registration-page" style={{ padding: "20px 28px 48px", background: "#f8fafc", minHeight: "100vh" }}>
+      {validityDialog}
       {/* Top Breadcrumb */}
       <div style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "12.5px", color: "#64748b", fontWeight: 500, marginBottom: "8px" }}>
         <span style={{ color: "#3b82f6", cursor: "pointer" }} onClick={() => window.history.back()}>

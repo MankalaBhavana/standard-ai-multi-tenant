@@ -54,6 +54,8 @@ class OrganizationTests(unittest.TestCase):
         cls.admin_id = org_service.create_admin(cls.db, cls.org_id, f"grp_{cls.tag}", ORG_PASSWORD, "Group Admin")
         org_service.set_admin_hospitals(cls.db, cls.admin_id, cls.org_id, [cls.h["a"]])
         cls.platform = ps.create_admin(cls.db, f"plat_{cls.tag}", PLATFORM_PASSWORD, is_root=True)
+        res = security.signup_hospital_admin(cls.db, {"username": f"sa_{cls.tag}", "password": PASSWORD}, hospital_id=cls.h["a"])
+        assert res["success"], res  # the hospital's Super Admin, whose permissions a group admin's session borrows
 
     @classmethod
     def tearDownClass(cls):
@@ -136,8 +138,6 @@ class OrganizationTests(unittest.TestCase):
         # platform cookie is not an org session
         self.assertEqual(with_cookie("GET", "/api/org/hospitals", org_service.ORG_COOKIE_NAME, platform)[0], 401)
         # a hospital Super Admin is not an org admin
-        res = security.signup_hospital_admin(self.db, {"username": f"sa_{self.tag}", "password": PASSWORD}, hospital_id=self.h["a"])
-        self.assertTrue(res["success"], res)
         _s, _h, _d, cookies = call("POST", "/api/auth/login", headers={"X-Hospital-Code": f"orga-{self.tag}"},
                                    body={"username": f"sa_{self.tag}", "password": PASSWORD})
         hospital_token = cookie(cookies, security.SESSION_COOKIE_NAME)
@@ -149,8 +149,6 @@ class OrganizationTests(unittest.TestCase):
         return status, data, (cookie(cookies, security.SESSION_COOKIE_NAME) if cookies else None)
 
     def test_group_admin_opens_a_granted_hospital_and_works_as_its_super_admin(self):
-        res = security.signup_hospital_admin(self.db, {"username": f"boss_{self.tag}", "password": PASSWORD}, hospital_id=self.h["a"])
-        self.assertTrue(res["success"], res)
         _s, _d, token = self.login()
         status, data, hospital_token = self.open_hospital(token, f"orga-{self.tag}")
         self.assertEqual(status, 200, data)
@@ -160,9 +158,11 @@ class OrganizationTests(unittest.TestCase):
         self.assertEqual(user["hospital_id"], self.h["a"])
         self.assertEqual(user["username"], f"group:grp_{self.tag}")
         self.assertEqual(call("GET", "/api/admin/users", token=hospital_token)[0], 200)
-        # account-level features are not available from a borrowed session
-        self.assertEqual(call("GET", "/api/auth/memberships", token=hospital_token)[2]["memberships"], [])
-        self.assertEqual(call("POST", "/api/auth/switch-hospital", token=hospital_token, body={"hospital_id": self.h["b"]})[0], 403)
+        # account-level features are not available from a borrowed session (even with the shared-account routes on)
+        from unittest import mock
+        with mock.patch.dict(os.environ, {"SHARED_ACCOUNTS": "true"}):
+            self.assertEqual(call("GET", "/api/auth/memberships", token=hospital_token)[2]["memberships"], [])
+            self.assertEqual(call("POST", "/api/auth/switch-hospital", token=hospital_token, body={"hospital_id": self.h["b"]})[0], 403)
         # signing out of the group console closes the hospital session too
         self.assertEqual(self.org("POST", "/api/org/auth/logout", token)[0], 200)
         self.assertIsNone(call("GET", "/api/auth/session", token=hospital_token)[2]["user"])
@@ -175,8 +175,6 @@ class OrganizationTests(unittest.TestCase):
         self.assertEqual(self.open_hospital(None, f"orga-{self.tag}")[0], 401)
 
     def test_withdrawn_grant_ends_an_open_hospital_session(self):
-        res = security.signup_hospital_admin(self.db, {"username": f"boss2_{self.tag}", "password": PASSWORD}, hospital_id=self.h["a"])
-        self.assertTrue(res["success"] or "exists" in str(res).lower(), res)
         _s, _d, token = self.login()
         _status, _data, hospital_token = self.open_hospital(token, f"orga-{self.tag}")
         self.assertIsNotNone(call("GET", "/api/auth/session", token=hospital_token)[2]["user"])

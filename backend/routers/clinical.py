@@ -351,9 +351,23 @@ def op_doctors_list(department: str | None = None, db: Session = Depends(get_db)
         seen[name] = {
             "doctor_name": name, "department": row.get("department") or "",
             "consultation_fee": row.get("consultation_fee") or 0, "review_fee": row.get("review_fee") or 0,
+            "validity_days": row.get("validity_days") or 0,
             "status": row_status,
         }
     return {"doctors": list(seen.values())}
+
+
+@router.get("/op/consultation-validity")
+def op_consultation_validity(patient_id: str, doctor_name: str, date: str | None = None, db: Session = Depends(get_db),
+                             user: dict = Depends(require_permissions("patients.read")),
+                             hospital_id: int = Depends(current_hospital_id)):
+    """Does this patient still hold a valid (paid) consultation with this doctor? Drives the popup shown when an
+    appointment is being scheduled. Read-only; the fee itself is always decided on the server when booking."""
+    import op_fees
+    registered = _registered_patient(db, patient_id.strip(), hospital_id)
+    if not registered:
+        return {"applies": False, "valid": False}
+    return op_fees.consultation_validity(db, registered["patient_id"], doctor_name, date)
 
 
 @router.put("/op/doctor-schedules/{schedule_id}")

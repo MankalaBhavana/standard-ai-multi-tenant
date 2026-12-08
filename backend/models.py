@@ -699,6 +699,8 @@ class DoctorSchedules(Base):
     created_at: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime, server_default=text('CURRENT_TIMESTAMP'))
     consultation_fee: Mapped[Optional[float]] = mapped_column(REAL, server_default=text('0'))
     review_fee: Mapped[Optional[float]] = mapped_column(REAL, server_default=text('0'))
+    # Days a paid consultation with this doctor stays valid (NULL / 0 = none set).
+    validity_days: Mapped[Optional[int]] = mapped_column(Integer)
 
 
 class DocumentAccessLogs(Base):

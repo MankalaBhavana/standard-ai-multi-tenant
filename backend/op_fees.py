@@ -11,7 +11,7 @@ resolve_consultation_fee() decides the fee for an appointment from:
 Whatever amount the screen sends is ignored, so a fee cannot be typed over.
 """
 
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 import legacy_queries as lq
 from legacy_sql import get_connection
 
@@ -40,10 +40,73 @@ def doctor_fees(db, doctor_name):
     return (row.get('consultation_fee'), row.get('review_fee'))
 
 
-def eligible_for_free_followup(db, patient_id, on_date=None) -> bool:
-    """A completed visit within FREE_FOLLOWUP_DAYS days before the appointment date."""
+def _to_date(value, default=None):
+    if isinstance(value, datetime):
+        return value.date()
+    if isinstance(value, date):
+        return value
+    if isinstance(value, str):
+        try:
+            return datetime.strptime(value.split('T')[0].split(' ')[0], '%Y-%m-%d').date()
+        except ValueError:
+            return default
+    return default
+
+
+def doctor_validity_days(db, doctor_name) -> int:
+    """Days a paid consultation with this doctor stays valid (from Doctor Scheduling); 0 when none is set."""
+    name = str(doctor_name or '').strip()
+    if not name:
+        return 0
+    for row in lq.list_doctor_schedules(db, doctor_name=name):
+        days = dict(row).get('validity_days')
+        if days and int(days) > 0:
+            return int(days)
+    return 0
+
+
+def consultation_validity(db, patient_id, doctor_name, on_date=None) -> dict:
+    """Is the patient's latest PAID consultation with this doctor still valid on `on_date`?
+
+    A consultation counts when it was booked with a fee (follow-ups and free follow-ups do not renew it) and was
+    not cancelled or marked no-show. It is valid for the doctor's validity_days after its date, that day included
+    ("valid until" = consultation date + validity days)."""
+    result = {'applies': False, 'valid': False, 'validity_days': 0, 'doctor_name': str(doctor_name or '').strip(),
+              'last_consultation_date': None, 'valid_until': None, 'days_left': None}
+    days = doctor_validity_days(db, doctor_name)
+    if not patient_id or not days:
+        return result
+    result['applies'] = True
+    result['validity_days'] = days
+    target = _to_date(on_date, date.today())
+    with get_connection(db) as conn:
+        cursor = conn.cursor()
+        cursor.execute(
+            """SELECT appointment_date FROM appointments
+               WHERE patient_id = ? AND doctor_name = ? AND COALESCE(consultation_fee, 0) > 0
+                 AND status NOT IN ('cancelled') AND COALESCE(no_show_marked, 0) = 0
+                 AND LOWER(COALESCE(appointment_kind, 'new')) NOT IN ('follow_up', 'followup', 'review', 'revisit')
+                 AND DATE(appointment_date) <= ?
+               ORDER BY appointment_date DESC LIMIT 1""",
+            (patient_id, str(doctor_name).strip(), target.isoformat()),
+        )
+        row = cursor.fetchone()
+    last = _to_date(row['appointment_date'] if row and isinstance(row, dict) else (row[0] if row else None))
+    if not last:
+        return result
+    until = last + timedelta(days=days)
+    result.update({'last_consultation_date': last.isoformat(), 'valid_until': until.isoformat(),
+                   'days_left': (until - target).days, 'valid': target <= until})
+    return result
+
+
+def eligible_for_free_followup(db, patient_id, on_date=None, doctor_name=None) -> bool:
+    """Free follow-up. When the doctor has a validity set it is a still-valid paid consultation with THAT doctor;
+    otherwise the original rule: a completed visit within FREE_FOLLOWUP_DAYS days before the appointment date."""
     if not patient_id:
         return False
+    if doctor_name and doctor_validity_days(db, doctor_name):
+        return consultation_validity(db, patient_id, doctor_name, on_date)['valid']
     with get_connection(db) as conn:
         cursor = conn.cursor()
         cursor.execute(
@@ -98,8 +161,11 @@ def resolve_consultation_fee(db, payload) -> tuple[float, str]:
             appt_date = date.fromisoformat(str(payload.get('appointment_date') or '')[:10])
         except (ValueError, TypeError):
             pass
-        if eligible_for_free_followup(db, payload.get('patient_id'), appt_date):
+        if eligible_for_free_followup(db, payload.get('patient_id'), appt_date, doctor):
             return (0.0, kind)
+        days = doctor_validity_days(db, doctor)
+        if days:
+            raise ValueError(f"A free follow-up needs a paid consultation with {doctor} within the last {days} days.")
         raise ValueError(f'A free follow-up needs a completed visit within the last {FREE_FOLLOWUP_DAYS} days.')
 
     consultation_fee, review_fee = fees

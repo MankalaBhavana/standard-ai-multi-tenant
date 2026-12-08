@@ -134,8 +134,11 @@ def drop_admin_sessions(db: Session, admin_id: int, keep_token: Optional[str] = 
 
 
 def drop_org_hospital_sessions(db: Session, admin_id: int) -> None:
-    """End every hospital session this group admin opened, in the hospitals' own databases."""
+    """End every hospital session this group admin opened: in the shared (control) database for hospitals that still
+    use it, and in each hospital's own database."""
     import tenancy
+    db.execute(text("DELETE FROM sessions WHERE org_admin_id = :i"), {"i": admin_id})
+    db.commit()
     for (db_name,) in db.execute(text("SELECT db_name FROM hospitals WHERE db_name IS NOT NULL")).fetchall():
         try:
             with tenancy.admin_engine_for(db_name).begin() as conn:  # owner connection: the shared login cannot open a hospital database

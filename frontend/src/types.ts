@@ -440,6 +440,8 @@ export interface DoctorSchedule {
   slot_capacity?: number | null;
   consultation_fee?: number | null;
   review_fee?: number | null;
+  /** Days a paid consultation with this doctor stays valid (empty / 0 = not set). */
+  validity_days?: number | null;
   status?: string | null;
   notes?: string | null;
   created_at?: string;

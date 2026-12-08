@@ -1,3 +1,4 @@
+import { useConsultationValidity } from "../components/ConsultationValidityDialog";
 import { cleanCountryCode, formatPhone, normalizeSearchQuery, validateMobileByCountry } from "../lib/phone";
 import PhoneInput from "../components/PhoneInput";
 import { Fragment, useEffect, useMemo, useState } from "react";
@@ -168,6 +169,7 @@ export default function ReadmitPage({ onSelect, setNotice, onReadmitComplete, oc
   const [previousDocuments, setPreviousDocuments] = useState<DocumentItem[]>([]);
   const [previousDocumentsLoading, setPreviousDocumentsLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const { confirmValidity, validityDialog } = useConsultationValidity();
   const [queueByUhid, setQueueByUhid] = useState<Record<string, QueueEntry>>({});
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("All");
 
@@ -718,6 +720,10 @@ export default function ReadmitPage({ onSelect, setNotice, onReadmitComplete, oc
     setReadmitValidationErrors({});
 
     try {
+      // This patient may still hold a valid paid consultation with this doctor: ask before anything is saved.
+      const validity = await confirmValidity(activePatient.patient_id, doctorName, new Date().toLocaleDateString("en-CA"), { continueLabel: "Charge review fee" });
+      if (validity === "cancel") return;
+      const freeFollowUp = validity === "free_followup";
       const numberOrNull = (value: number | string) => {
         if (value === "" || value === null || value === undefined) return null;
         const parsed = Number(value);
@@ -765,8 +771,9 @@ export default function ReadmitPage({ onSelect, setNotice, onReadmitComplete, oc
           doctor_name: doctorName || undefined,
           appointment_date: localNow,
           appointment_kind: "follow_up",
+          ...(freeFollowUp ? { fee_kind: "free_followup" } : {}),
           notes: finalNotes,
-          consultation_fee: Number(reviewFee) || 0,
+          consultation_fee: freeFollowUp ? 0 : Number(reviewFee) || 0,
           discount_percent: feeCalc.pct || undefined,
           payment_mode: paymentMode || "cash",
         }),
@@ -816,6 +823,7 @@ export default function ReadmitPage({ onSelect, setNotice, onReadmitComplete, oc
 
   return (
     <section className="panel">
+      {validityDialog}
       <h3>Re-visit Patient</h3>
       <div className="search-bar">
         <Input value={query} onChange={(event) => setQuery(normalizeSearchQuery(event.target.value, "+91"))} placeholder="Search by Name, UHID, or Mobile Number" />
