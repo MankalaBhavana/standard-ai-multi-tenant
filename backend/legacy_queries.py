@@ -5484,6 +5484,19 @@ def update_medicine(db, medicine_id, data):
 
 
 
+def _parse_pack_units(pack_size, default=10):
+    s = str(pack_size or "").strip()
+    if not s:
+        return default
+    m = re.search(r"x\s*(\d+)", s, re.IGNORECASE)
+    if m and int(m.group(1)) > 0:
+        return int(m.group(1))
+    m = re.search(r"(\d+)", s)
+    if m and int(m.group(1)) > 0:
+        return int(m.group(1))
+    return default
+
+
 def upsert_inventory_item(db, data):
     """Create/update one stock batch. qty_available/qty_damaged are the
     source of truth; `quantity` is mirrored for any legacy readers.
@@ -5527,12 +5540,24 @@ def upsert_inventory_item(db, data):
         stock_source = data.get("stock_source")
         if stock_source not in ("CASH", "INSURANCE"):
             raise ValueError("stock_source must be CASH or INSURANCE for a new batch.")
+        raw_unit_type = str(data.get("unit_type") or "").strip()
+        total_strips = int(data.get("total_strips") or 0)
+        units_per_strip = int(data.get("units_per_strip") or 0)
+        unit_price = float(data.get("unit_price", 0) or 0)
+        if raw_unit_type.lower() == "strip":
+            units_per_strip = units_per_strip if units_per_strip > 0 else _parse_pack_units(data.get("pack_size"), default=10)
+            total_strips = total_strips if total_strips > 0 else qty_available
+            qty_available = qty_available * units_per_strip
+            qty_damaged = qty_damaged * units_per_strip
+            unit_price = round(unit_price / units_per_strip, 4)
+            raw_unit_type = "Tablet"
         cursor.execute(
             """
             INSERT INTO pharmacy_inventory (
                 medicine_id, medicine_name, batch_no, mfg_date, expiry_date,
-                qty_available, qty_damaged, quantity, reorder_level, unit_price, stock_condition, stock_source, unit_type
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                qty_available, qty_damaged, quantity, reorder_level, unit_price, stock_condition, stock_source, unit_type,
+                total_strips, units_per_strip
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 data.get("medicine_id"),
@@ -5544,10 +5569,12 @@ def upsert_inventory_item(db, data):
                 qty_damaged,
                 qty_available,
                 data.get("reorder_level", 10),
-                data.get("unit_price", 0),
+                unit_price,
                 data.get("stock_condition", "proper"),
                 stock_source,
-                data.get("unit_type"),
+                raw_unit_type or None,
+                total_strips,
+                units_per_strip,
             ),
         )
         item_id = cursor.lastrowid
@@ -5573,6 +5600,9 @@ def list_inventory_items(db, stock_source=None):
                    m.unit AS medicine_unit,
                    m.dosage_form AS medicine_dosage_form,
                    m.category AS medicine_category,
+                   m.generic_name AS generic_name,
+                   COALESCE(NULLIF(m.manufacturer, ''), (SELECT gri.manufacturer FROM goods_receipt_items gri WHERE gri.medicine_name = pi.medicine_name AND gri.batch_no IS NOT DISTINCT FROM pi.batch_no AND gri.manufacturer IS NOT NULL AND gri.manufacturer <> '' ORDER BY gri.id DESC LIMIT 1), '') AS brand_name,
+                   COALESCE(NULLIF(pi.total_strips, 0), NULLIF((SELECT COALESCE(SUM(sm.delta_qty), 0) FROM stock_movements sm WHERE sm.pharmacy_inventory_id = pi.id AND sm.movement_type = 'receipt'), 0), pi.qty_available, 0) AS qty_added,
                    COALESCE((SELECT gri.pack_size FROM goods_receipt_items gri WHERE gri.medicine_name = pi.medicine_name AND gri.batch_no IS NOT DISTINCT FROM pi.batch_no ORDER BY gri.id DESC LIMIT 1), '') AS pack_size,
                    COALESCE(ps_batch.supplier_name, ps_po.supplier_name, ps_pr.supplier_name, ps_def.supplier_name) AS supplier_name,
                    COALESCE(ps_batch.phone, ps_po.phone, ps_pr.phone, ps_def.phone) AS supplier_phone,
@@ -5935,9 +5965,22 @@ def verify_goods_receipt(db, grn_id, actor=None):
                 raise ValueError(f"Goods-receipt line for {item['medicine_name']} has no valid stock_source.")
             item_unit_type = item["unit_type"]
             item_mfg_date = item["mfg_date"]
+            item_pack_size = item["pack_size"] if "pack_size" in item.keys() else None
+            item_total_strips = 0
+            item_units_per_strip = _parse_pack_units(item_pack_size, default=10) if item_pack_size else 0
+            if str(item_unit_type or "").strip().lower() == "strip":
+                if item_units_per_strip <= 0:
+                    item_units_per_strip = 10
+                item_total_strips = accepted
+                accepted = accepted * item_units_per_strip
+                damaged = damaged * item_units_per_strip
+                unit_price = round(unit_price / item_units_per_strip, 4)
+                purchase_price = round(purchase_price / item_units_per_strip, 4)
+                mrp = round(mrp / item_units_per_strip, 4)
+                item_unit_type = "Tablet"
             cursor.execute(
                 """
-                SELECT id, qty_available, qty_damaged, unit_price FROM pharmacy_inventory
+                SELECT id, qty_available, qty_damaged, unit_price, total_strips, units_per_strip FROM pharmacy_inventory
                 WHERE medicine_name = ? AND batch_no IS NOT DISTINCT FROM ? AND expiry_date IS NOT DISTINCT FROM ?
                   AND stock_source = ?
                 """,
@@ -5947,15 +5990,18 @@ def verify_goods_receipt(db, grn_id, actor=None):
             if existing_batch:
                 new_available = (existing_batch["qty_available"] or 0) + accepted
                 new_damaged = (existing_batch["qty_damaged"] or 0) + damaged
+                new_strips = (existing_batch["total_strips"] or 0) + item_total_strips
+                eff_ups = item_units_per_strip if item_units_per_strip > 0 else (existing_batch["units_per_strip"] or 0)
                 up = unit_price if unit_price > 0 else (existing_batch["unit_price"] or 0)
                 cursor.execute(
                     """
                     UPDATE pharmacy_inventory
                     SET qty_available=?, qty_damaged=?, quantity=?, unit_price=?, purchase_price=?,
+                        total_strips=?, units_per_strip=?,
                         mfg_date=COALESCE(?, mfg_date)
                     WHERE id=?
                     """,
-                    (new_available, new_damaged, new_available, up, purchase_price, item_mfg_date, existing_batch["id"]),
+                    (new_available, new_damaged, new_available, up, purchase_price, new_strips, eff_ups, item_mfg_date, existing_batch["id"]),
                 )
                 batch_id = existing_batch["id"]
             else:
@@ -5978,10 +6024,11 @@ def verify_goods_receipt(db, grn_id, actor=None):
                     """
                     INSERT INTO pharmacy_inventory (
                         medicine_id, medicine_name, batch_no, mfg_date, expiry_date, qty_available, qty_damaged, quantity,
-                        reorder_level, unit_price, stock_condition, stock_source, batch_status, purchase_price, mrp, unit_type, supplier_id
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'proper', ?, 'available', ?, ?, ?, ?)
+                        reorder_level, unit_price, stock_condition, stock_source, batch_status, purchase_price, mrp, unit_type, supplier_id,
+                        total_strips, units_per_strip
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'proper', ?, 'available', ?, ?, ?, ?, ?, ?)
                     """,
-                    (item["medicine_id"], item["medicine_name"], item["batch_no"], item_mfg_date, item["expiry_date"], accepted, damaged, accepted, batch_reorder_level, unit_price, item_source, purchase_price, mrp, item_unit_type, supplier_id),
+                    (item["medicine_id"], item["medicine_name"], item["batch_no"], item_mfg_date, item["expiry_date"], accepted, damaged, accepted, batch_reorder_level, unit_price, item_source, purchase_price, mrp, item_unit_type, supplier_id, item_total_strips, item_units_per_strip),
                 )
                 batch_id = cursor.lastrowid
             if accepted:
@@ -6361,7 +6408,10 @@ def create_pharmacy_dispense(db, data, username):
 
         for line in items:
             medicine_name = line["medicine_name"]
-            qty_needed = int(line["quantity"])
+            qty_in_sell_unit = int(line["quantity"])
+            qty_needed = qty_in_sell_unit
+            sell_unit = str(line.get("sell_unit") or "").strip().lower()
+            req_pack = int(line.get("units_per_pack") or 0)
 
             if indent_id:
                 indent_item_id = line.get("indent_item_id")
@@ -6381,13 +6431,14 @@ def create_pharmacy_dispense(db, data, username):
                                         "reason": "This medication order was cancelled and cannot be dispensed."})
                     continue
 
-            unit_price = float(line.get("unit_price") or line.get("price") or 0)
+            line_price = float(line.get("unit_price") or line.get("price") or 0)
+            unit_price = line_price
             requested_batch_id = line.get("pharmacy_inventory_id") or line.get("batch_id")
 
             if requested_batch_id:
                 cursor.execute(
                     """
-                    SELECT id, qty_available, unit_price, stock_source, batch_status, expiry_date
+                    SELECT id, qty_available, unit_price, stock_source, batch_status, expiry_date, unit_type, units_per_strip
                     FROM pharmacy_inventory WHERE id = ? FOR UPDATE
                     """,
                     (requested_batch_id,),
@@ -6400,13 +6451,18 @@ def create_pharmacy_dispense(db, data, username):
                     and (not batch["expiry_date"] or str(batch["expiry_date"]) > str(datetime.now().date()))
                 )
                 candidate_batches = [batch] if eligible else []
+                if batch and sell_unit == "strip" and str(batch["unit_type"] or "").strip().lower() != "strip":
+                    pack = req_pack if req_pack > 0 else (int(batch["units_per_strip"] or 0) or 10)
+                    qty_needed = qty_in_sell_unit * pack
+                    if line_price > 0:
+                        unit_price = round(line_price / pack, 4)
             else:
                 # FEFO (earliest expiry first) across the single shared
                 # inventory -- the hospital owns all stock outright, so there
                 # is no source pool to scope this to.
                 cursor.execute(
                     """
-                    SELECT id, qty_available, unit_price, stock_source, batch_status, expiry_date
+                    SELECT id, qty_available, unit_price, stock_source, batch_status, expiry_date, unit_type, units_per_strip
                     FROM pharmacy_inventory
                     WHERE medicine_name = ? AND batch_status = 'available'
                       AND qty_available > 0
@@ -6417,6 +6473,11 @@ def create_pharmacy_dispense(db, data, username):
                     (medicine_name,),
                 )
                 candidate_batches = cursor.fetchall()
+                if candidate_batches and sell_unit == "strip" and str(candidate_batches[0]["unit_type"] or "").strip().lower() != "strip":
+                    pack = req_pack if req_pack > 0 else (int(candidate_batches[0]["units_per_strip"] or 0) or 10)
+                    qty_needed = qty_in_sell_unit * pack
+                    if line_price > 0:
+                        unit_price = round(line_price / pack, 4)
 
             line_movements = []
             remaining = qty_needed
@@ -6461,7 +6522,11 @@ def create_pharmacy_dispense(db, data, username):
             if dispensed_qty <= 0:
                 continue
 
-            amount = dispensed_qty * unit_price
+            if sell_unit == "strip" and line_price > 0 and dispensed_qty == qty_needed:
+                amount = round(qty_in_sell_unit * line_price, 2)
+                unit_price = round(amount / dispensed_qty, 4)
+            else:
+                amount = round(dispensed_qty * unit_price, 2)
             total_amount += amount
             item_stock_source = stock_source
             cursor.execute(

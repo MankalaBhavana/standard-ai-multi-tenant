@@ -33,6 +33,8 @@ TENANT_EXCLUDED = {
     "hospitals", "users", "sessions", "accounts", "login_selections", "admin_audit_log",
     "platform_admins", "platform_sessions", "platform_audit_log", "alembic_version",
     "organizations", "organization_hospitals", "organization_admins", "organization_admin_hospitals", "organization_sessions",
+    "patient_accounts", "patient_hospital_memberships", "patient_activation_tokens", "patient_sessions", "patient_audit_logs",
+    "patient_login_tickets", "patient_mobile_attempts",
 }
 # Tagged with hospital_id but read without a session by design (unguessable share token; branding is
 # keyed by hospital and read for the login page).

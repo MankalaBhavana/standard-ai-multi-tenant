@@ -53,6 +53,7 @@ import LabDiagnosticsQualityPage from "./pages/LabDiagnosticsQualityPage";
 import SettingsPage from "./pages/SettingsPage";
 import PlatformAdminPage from "./pages/PlatformAdminPage";
 import OrgPortalPage from "./pages/OrgPortalPage";
+import PatientPortalPage from "./pages/PatientPortalPage";
 import GroupBar from "./components/GroupBar";
 import PatientJourneyPage from "./pages/PatientJourneyPage";
 import DischargeSummaryPage from "./pages/DischargeSummaryPage";
@@ -479,6 +480,8 @@ function formatMinutes(ms: number): string {
 function App() {
   const isPlatformAdminRoute = typeof window !== "undefined" && window.location.pathname === "/platform-admin";
   const isOrgPortalRoute = typeof window !== "undefined" && window.location.pathname === "/org";
+  // The patient portal has its own login, cookie and pages; it never touches the staff session.
+  const isPatientPortalRoute = typeof window !== "undefined" && /^\/patient(\/|$)/.test(window.location.pathname);
   const [user, setUser] = useState<User | null>(null);
   const userRef = useRef<User | null>(null);
   userRef.current = user;
@@ -713,7 +716,7 @@ function App() {
   // "/platform-admin" has its own separate auth flow, so it is exempt from
   // this main-session gate.
   const goToLogin = () => {
-    if (typeof window === "undefined" || isPlatformAdminRoute || isOrgPortalRoute) return;
+    if (typeof window === "undefined" || isPlatformAdminRoute || isOrgPortalRoute || isPatientPortalRoute) return;
     if (window.location.pathname !== "/login") {
       window.history.replaceState({}, "", "/login");
     }
@@ -751,7 +754,7 @@ function App() {
   useEffect(() => {
     if (typeof window === "undefined" || !authChecked || !user) return;
     const { pathname } = window.location;
-    if (pathname === "/login" || pathname === "/platform-admin" || pathname === "/org") return;
+    if (pathname === "/login" || pathname === "/platform-admin" || pathname === "/org" || /^\/patient(\/|$)/.test(pathname)) return;
     const segment = decodeURIComponent(pathname.replace(/^\/+|\/+$/g, ""));
     const normalized = normalizeRouteAlias(segment);
     if (!VALID_PAGE_IDS.has(segment) && !VALID_PAGE_IDS.has(normalized)) {
@@ -1290,6 +1293,10 @@ function App() {
 
   if (isOrgPortalRoute) {
     return <OrgPortalPage />;
+  }
+
+  if (isPatientPortalRoute) {
+    return <PatientPortalPage />;
   }
 
   if (!authChecked) {

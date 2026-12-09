@@ -7,6 +7,8 @@ import type { StandardPdfPayload } from "../lib/exportService";
 import { Button, Modal } from "../components/ui";
 import type { Notice, Patient } from "../types";
 import type { ReportDetail } from "../lib/diagReports";
+import { prescriptionSheetPdf } from "../lib/prescriptionPdf";
+import { useBranding } from "../lib/branding";
 
 type Props = {
   setNotice: Dispatch<SetStateAction<Notice | null>>;
@@ -204,6 +206,7 @@ export default function PatientJourneyPage({ setNotice, onNavigate, selectedPati
   // Document viewer: the generated PDF is rendered inline, with print and download.
   const [docPreview, setDocPreview] = useState<{ title: string; loading: boolean; blob: Blob | null; url: string | null; filename: string } | null>(null);
   const docPreviewUrl = useRef<string | null>(null);
+  const docBrand = useBranding();
 
   useEffect(() => {
     const saved = localStorage.getItem("selected_journey_patient");
@@ -368,6 +371,34 @@ export default function PatientJourneyPage({ setNotice, onNavigate, selectedPati
     } catch (error) {
       setDocPreview(null);
       reportError(setNotice, error as { message?: string; status?: number }, `Unable to generate the ${title.toLowerCase()} PDF.`);
+    }
+  };
+
+  /** Prescription PDF in the doctor's A4 prescription layout (same sheet as the Doctor Prescription page). */
+  const openPrescriptionSheet = async (rx: JourneyPrescription | undefined, evt: JourneyEvent | undefined) => {
+    if (!journey) return;
+    setDocPreview({ title: "Prescription", loading: true, blob: null, url: null, filename: "" });
+    try {
+      const p = journey.patient;
+      const day = (evt?.date || "").slice(0, 10);
+      const blob = await prescriptionSheetPdf({
+        patientName: p.name, patientUhid: p.patient_id,
+        dateTimeText: [day, evt?.time].filter(Boolean).join(" • ") || "-",
+        tokenText: journey.selected?.encounter_type === "IP" ? "In-patient" : "OPD Visit",
+        ageGenderText: `${p.age != null ? `${p.age} Years` : "—"} / ${p.gender || "—"}`,
+        doctorName: journey.doctor_name || "", department: journey.department || "",
+        diagnosis: rx?.diagnosis || "Under Evaluation",
+        medicines: (rx?.medicines || []).map((m) => ({ medicine_name: m.name, dosage: m.dosage, frequency: m.frequency, duration: m.duration, instructions: m.instructions })),
+        labTests: rx?.lab_tests, advice: rx?.advice, followUpDate: rx?.follow_up_date,
+      }, docBrand);
+      const filename = `${patientFilename(p.name, p.patient_id, `Prescription_RX-${rx?.id ?? ""}`)}.pdf`;
+      if (docPreviewUrl.current) URL.revokeObjectURL(docPreviewUrl.current);
+      const url = URL.createObjectURL(blob);
+      docPreviewUrl.current = url;
+      setDocPreview({ title: "Prescription", loading: false, blob, url, filename });
+    } catch (error) {
+      setDocPreview(null);
+      reportError(setNotice, error as { message?: string; status?: number }, "Unable to generate the prescription PDF.");
     }
   };
 
@@ -1140,18 +1171,7 @@ export default function PatientJourneyPage({ setNotice, onNavigate, selectedPati
                           } else if (d.type === "prescription") {
                             const rxEvt = journey.events.find((e) => e.type === "prescription");
                             const rx = rxEvt?.prescription;
-                            void openDocumentPdf("Prescription", async () => {
-                              const notes = [
-                                rx?.diagnosis ? ["Diagnosis", rx.diagnosis] : null, rx?.lab_tests ? ["Tests advised", rx.lab_tests] : null,
-                                rx?.advice ? ["Advice", rx.advice] : null, rx?.follow_up_date ? ["Follow-up", rx.follow_up_date] : null,
-                              ].filter(Boolean) as string[][];
-                              return { subtitle: `RX-${rx?.id ?? d.ref ?? ""} · ${rxEvt?.date || ""}`, suffix: `Prescription_RX-${rx?.id ?? d.ref ?? ""}`,
-                                sections: [
-                                  { title: "Medicines", headers: ["Medicine", "Dosage", "Frequency", "Duration", "Instructions"],
-                                    rows: rx?.medicines?.length ? rx.medicines.map((m) => [m.name, m.dosage || "-", m.frequency || "-", m.duration || "-", m.instructions || "-"]) : [["No medicines prescribed", "-", "-", "-", "-"]] },
-                                  ...(notes.length ? [{ title: "Prescription notes", headers: ["Item", "Details"], rows: notes }] : []),
-                                ] };
-                            });
+                            void openPrescriptionSheet(rx, rxEvt);
                           }
                         }}
                         style={{ fontSize: "12px", fontWeight: 700, color: "#0891b2", background: "none", border: "none", cursor: "pointer" }}

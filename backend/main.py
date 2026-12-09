@@ -130,6 +130,7 @@ async def handle_http_exception(request: Request, exc: HTTPException):
 from routers.auth import router as auth_router
 from routers.platform import router as platform_router
 from routers.organization import router as org_router
+from routers.patient_portal import router as patient_portal_router, staff_router as patient_portal_staff_router
 from routers.clinical import router as clinical_router
 from routers.patients import router as patients_router
 from routers.employees_bed import router as employees_bed_router
@@ -149,7 +150,7 @@ from routers.patient_history import router as patient_history_router
 
 from access_scope import patient_access_guard
 
-for r in (auth_router, platform_router, org_router):
+for r in (auth_router, platform_router, org_router, patient_portal_router):
     app.include_router(r)
 # Data routers: a doctor-linked login can never reach another doctor's patient, even via direct API calls.
 for r in (
@@ -157,6 +158,7 @@ for r in (
     billing_router, pharmacy_router, emar_router, lab_ot_accounts_hr_router, reports_exports_router,
     diagnostics_router, patient_reach_router, nursing_router, lab_orders_router,
     pre_bookings_router, branding_router, doctor_notes_router, analysis_drilldown_router, patient_history_router,
+    patient_portal_staff_router,
 ):
     app.include_router(r, dependencies=[Depends(patient_access_guard)])
 

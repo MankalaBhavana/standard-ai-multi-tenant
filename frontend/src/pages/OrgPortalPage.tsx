@@ -67,6 +67,9 @@ export default function OrgPortalPage() {
       const data = await platformFetch<{ admin: any; hospitals: Hospital[] }>("/api/org/auth/login", { method: "POST", body: { username, password } });
       setAdmin(data.admin); setHospitals(data.hospitals);
     } catch (e) {
+      if (e instanceof PlatformApiError && (e.status === 0 || e.status >= 500)) {
+        throw new Error("Unable to reach the server. Please try again.");
+      }
       throw new Error(e instanceof PlatformApiError && e.status === 403 ? e.message : "Invalid credentials");
     }
   };

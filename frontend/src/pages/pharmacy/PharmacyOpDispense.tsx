@@ -35,6 +35,7 @@ type StockBatch = {
   medicine_dosage_form?: string;
   medicine_category?: string;
   pack_size?: string;
+  units_per_strip?: number;
   stock_source: "CASH" | "INSURANCE";
   gst_rate?: number;
 };
@@ -80,8 +81,17 @@ function calcEffectiveUnitPrice(baseUnitPrice: number, batchUnitType: string, se
   const b = (batchUnitType || "Tablet").trim().toLowerCase();
   const s = (sellUnit || b).trim().toLowerCase();
   if (b === "strip" && s === "tablet") return Number((baseUnitPrice / pack).toFixed(2));
-  if (b === "tablet" && s === "strip") return Number((baseUnitPrice * pack).toFixed(2));
+  if (b !== "strip" && s === "strip") return Number((baseUnitPrice * pack).toFixed(2));
   return baseUnitPrice;
+}
+
+function getMaxAllowedQty(availableQty: number, batchUnitType: string, sellUnit: string, unitsPerPack: number): number {
+  const pack = Math.max(1, unitsPerPack || 10);
+  const b = (batchUnitType || "Tablet").trim().toLowerCase();
+  const s = (sellUnit || b).trim().toLowerCase();
+  if (b === "strip" && s === "tablet") return availableQty * pack;
+  if (b !== "strip" && s === "strip") return Math.floor(availableQty / pack);
+  return availableQty;
 }
 
 type DispenseResult = {
@@ -407,7 +417,7 @@ export default function PharmacyOpDispense({ setNotice, onNavigate }: Props) {
           mrp: batch.mrp || basePrice,
           batch_unit_type: batchUnit,
           sell_unit: batchUnit,
-          units_per_pack: parsePackUnits(batch.pack_size),
+          units_per_pack: batch.units_per_strip && batch.units_per_strip > 0 ? Math.round(batch.units_per_strip) : parsePackUnits(batch.pack_size),
           discount_percent: 0,
           gst_rate: batch.gst_rate || 12,
           stock_source: batch.stock_source || "CASH",
@@ -556,7 +566,7 @@ export default function PharmacyOpDispense({ setNotice, onNavigate }: Props) {
           mrp: selectedBatch.mrp || selectedBatch.unit_price || 0,
           batch_unit_type: selectedBatch.effective_unit_type || selectedBatch.unit_type || selectedBatch.medicine_unit || selectedBatch.medicine_dosage_form || selectedBatch.medicine_category || "Tablet",
           sell_unit: selectedBatch.effective_unit_type || selectedBatch.unit_type || selectedBatch.medicine_unit || selectedBatch.medicine_dosage_form || selectedBatch.medicine_category || "Tablet",
-          units_per_pack: parsePackUnits(selectedBatch.pack_size),
+          units_per_pack: selectedBatch.units_per_strip && selectedBatch.units_per_strip > 0 ? Math.round(selectedBatch.units_per_strip) : parsePackUnits(selectedBatch.pack_size),
           discount_percent: 0,
           gst_rate: selectedBatch.gst_rate || 12,
           stock_source: selectedBatch.stock_source || "CASH",
@@ -579,10 +589,7 @@ export default function PharmacyOpDispense({ setNotice, onNavigate }: Props) {
   const handleUpdateCartQty = (index: number, qty: number) => {
     if (qty < 0 || Number.isNaN(qty)) return;
     const item = cart[index];
-    const maxAllowed =
-      item.batch_unit_type.toLowerCase() === "strip" && item.sell_unit.toLowerCase() === "tablet"
-        ? item.available_qty * Math.max(1, item.units_per_pack)
-        : item.available_qty;
+    const maxAllowed = getMaxAllowedQty(item.available_qty, item.batch_unit_type, item.sell_unit, item.units_per_pack);
     if (qty > maxAllowed) {
       setNotice({ type: "warning", message: `Quantity cannot exceed available stock (${maxAllowed} ${item.sell_unit}(s))` });
       return;
@@ -596,12 +603,14 @@ export default function PharmacyOpDispense({ setNotice, onNavigate }: Props) {
     const item = cart[index];
     const pack = nextPackUnits !== undefined ? Math.max(1, nextPackUnits) : item.units_per_pack;
     const nextPrice = calcEffectiveUnitPrice(item.base_unit_price, item.batch_unit_type, nextSellUnit, pack);
+    const maxAllowed = getMaxAllowedQty(item.available_qty, item.batch_unit_type, nextSellUnit, pack);
     const updated = [...cart];
     updated[index] = {
       ...item,
       sell_unit: nextSellUnit,
       units_per_pack: pack,
       unit_price: nextPrice,
+      quantity: item.quantity > maxAllowed ? maxAllowed : item.quantity,
     };
     setCart(updated);
   };
@@ -943,6 +952,8 @@ export default function PharmacyOpDispense({ setNotice, onNavigate }: Props) {
           batch_id: c.batch_id,
           medicine_name: c.medicine_name,
           quantity: c.quantity,
+          sell_unit: c.sell_unit,
+          units_per_pack: c.units_per_pack,
           price: c.unit_price,
           discount: (c.unit_price * c.quantity * (c.discount_percent / 100)),
           tax: ((c.unit_price * c.quantity * (1 - c.discount_percent / 100)) * (c.gst_rate / 100)),
@@ -1947,11 +1958,7 @@ export default function PharmacyOpDispense({ setNotice, onNavigate }: Props) {
                               <input
                                 type="number"
                                 min={0}
-                                max={
-                                  item.batch_unit_type.toLowerCase() === "strip" && item.sell_unit.toLowerCase() === "tablet"
-                                    ? item.available_qty * Math.max(1, item.units_per_pack)
-                                    : item.available_qty
-                                }
+                                max={getMaxAllowedQty(item.available_qty, item.batch_unit_type, item.sell_unit, item.units_per_pack)}
                                 value={item.quantity > 0 ? item.quantity : ""}
                                 placeholder=""
                                 onChange={(e) => {

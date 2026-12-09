@@ -1,4 +1,4 @@
-import type { FormEvent } from "react";
+import type { FormEvent, ReactNode } from "react";
 import { useCallback, useEffect, useState } from "react";
 import { Button, Input, Label, Select } from "../components/ui";
 import ConfirmDialog from "../components/ui/ConfirmDialog";
@@ -14,6 +14,7 @@ type Org = { id: number; code: string; name: string; status: string; hospitals: 
 type Isolation = {
   rls_mode: string; tables: number; tables_without_hospital_id: string[]; rls_enforced_tables: number; rls_expected_tables: number;
   role_bypasses_rls: boolean; global_unique_keys: string[];
+  hospitals_with_own_database?: string[]; hospitals_on_shared_database?: string[];
 };
 type Tab = "dashboard" | "hospitals" | "organizations" | "isolation" | "admins" | "audit" | "account";
 
@@ -519,14 +520,99 @@ export default function PlatformAdminPage() {
           </div>
         )}
 
-        {tab === "isolation" && isolation && (
-          <div className="pc-section">
-            <p><strong>Row-level security:</strong> {isolation.rls_mode === "on" ? `on — ${isolation.rls_enforced_tables} of ${isolation.rls_expected_tables} tables enforced` : "off (set TENANT_RLS=on after verifying on staging)"}</p>
-            {isolation.role_bypasses_rls && <div className="login-error" role="alert">The database role is a superuser or has BYPASSRLS, so row-level security would NOT protect anything. Connect the app as a normal role.</div>}
-            <p><strong>Tables:</strong> {isolation.tables}. Missing hospital_id: {isolation.tables_without_hospital_id.length ? isolation.tables_without_hospital_id.join(", ") : "none"}.</p>
-            <p><strong>Business numbers still unique across hospitals:</strong> {isolation.global_unique_keys.length ? isolation.global_unique_keys.join(", ") : "none — all are per hospital"}.</p>
-          </div>
-        )}
+        {tab === "isolation" && !isolation && <p className="muted">Loading isolation status…</p>}
+        {tab === "isolation" && isolation && (() => {
+          const missing = isolation.tables_without_hospital_id;
+          const tagged = isolation.tables - missing.length;
+          const rlsOn = isolation.rls_mode === "on";
+          const rlsFull = rlsOn && isolation.rls_enforced_tables === isolation.rls_expected_tables;
+          const own = isolation.hospitals_with_own_database ?? [];
+          const shared = isolation.hospitals_on_shared_database ?? [];
+          type Level = "ok" | "warn" | "bad";
+          const checks: { level: Level; title: string; value: string; why: string; detail?: ReactNode }[] = [
+            {
+              level: missing.length ? "bad" : "ok",
+              title: "Every record belongs to a hospital",
+              value: `${tagged} of ${isolation.tables} tables tagged`,
+              why: "Each business table has a hospital_id column, and new rows are stamped with the signed-in user's hospital automatically.",
+              detail: missing.length ? <><strong>Missing hospital_id:</strong><div className="pc-chips">{missing.map((t) => <span key={t} className="pc-chip bad">{t}</span>)}</div></> : undefined,
+            },
+            {
+              level: isolation.global_unique_keys.length ? "warn" : "ok",
+              title: "Bill and record numbers are per hospital",
+              value: isolation.global_unique_keys.length ? `${isolation.global_unique_keys.length} still shared` : "All per hospital",
+              why: "Invoice, order, prescription and GRN numbers only need to be unique within a hospital, so two hospitals can both issue INV-0001.",
+              detail: isolation.global_unique_keys.length ? <><strong>Still unique across all hospitals:</strong><div className="pc-chips">{isolation.global_unique_keys.map((k) => <span key={k} className="pc-chip bad">{k}</span>)}</div></> : undefined,
+            },
+            {
+              level: rlsFull ? "ok" : rlsOn ? "bad" : "warn",
+              title: "Database safety net (row-level security)",
+              value: rlsOn ? `On — ${isolation.rls_enforced_tables} of ${isolation.rls_expected_tables} tables` : "Off",
+              why: "When on, PostgreSQL itself hides other hospitals' rows, even if a query in the code forgets to filter by hospital.",
+              detail: !rlsOn ? <>To enable: set <code>TENANT_RLS=on</code> in <code>backend/.env</code> and restart the backend. Test on staging first.</> : !rlsFull ? <>Some tables are not protected yet. Check the backend startup log for skipped tables.</> : undefined,
+            },
+            {
+              level: isolation.role_bypasses_rls ? "bad" : "ok",
+              title: "App database user can't skip the safety net",
+              value: isolation.role_bypasses_rls ? "Superuser / BYPASSRLS" : "Normal user",
+              why: "Row-level security does not apply to a superuser or a user with BYPASSRLS, so the app must connect as a normal user.",
+              detail: isolation.role_bypasses_rls ? <>Change <code>DATABASE_URL</code> to a normal database user, otherwise row-level security protects nothing.</> : undefined,
+            },
+          ];
+          const label: Record<Level, string> = { ok: "Pass", warn: "Attention", bad: "Action needed" };
+          const passing = checks.filter((c) => c.level === "ok").length;
+          const worst: Level = checks.some((c) => c.level === "bad") ? "bad" : checks.some((c) => c.level === "warn") ? "warn" : "ok";
+          const summary: Record<Level, string> = {
+            ok: "Hospital data is fully separated.",
+            warn: "Hospital data is separated. One or more optional protections are not on yet.",
+            bad: "There is a gap in hospital data separation. Review the items marked Action needed.",
+          };
+          return (
+            <div className="pc-content">
+              <section className={`pc-iso-banner ${worst}`}>
+                <div>
+                  <strong>{summary[worst]}</strong>
+                  <p>This page checks that one hospital can never see or change another hospital's data. It is read-only.</p>
+                </div>
+                <div className="pc-iso-score"><b>{passing}/{checks.length}</b><span>checks passing</span></div>
+                <Button type="button" variant="ghost" onClick={() => void loadIsolation()}>Refresh</Button>
+              </section>
+
+              <section className="pc-card-flush">
+                <header className="pc-card-head"><h2>Isolation checks</h2></header>
+                <ul className="pc-iso-list">
+                  {checks.map((c) => (
+                    <li key={c.title} className="pc-iso-row">
+                      <span className={`pc-badge ${c.level === "ok" ? "" : c.level === "warn" ? "warn" : "off"}`}>{label[c.level]}</span>
+                      <div className="pc-iso-text">
+                        <strong>{c.title}</strong>
+                        <p>{c.why}</p>
+                        {c.detail && <div className="pc-iso-detail">{c.detail}</div>}
+                      </div>
+                      <span className="pc-iso-value">{c.value}</span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+
+              <section className="pc-card-flush">
+                <header className="pc-card-head"><h2>Where each hospital's data lives</h2></header>
+                <div className="pc-iso-dbs">
+                  <div>
+                    <label>Own database ({own.length})</label>
+                    <p>Fully separate database for this hospital.</p>
+                    <div className="pc-chips">{own.length ? own.map((c) => <span key={c} className="pc-chip">{c}</span>) : <span className="muted">None</span>}</div>
+                  </div>
+                  <div>
+                    <label>Shared database ({shared.length})</label>
+                    <p>Kept apart by the checks above.</p>
+                    <div className="pc-chips">{shared.length ? shared.map((c) => <span key={c} className="pc-chip">{c}</span>) : <span className="muted">None</span>}</div>
+                  </div>
+                </div>
+              </section>
+            </div>
+          );
+        })()}
 
         {tab === "admins" && admin.is_root && (
           <>

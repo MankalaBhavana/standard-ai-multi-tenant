@@ -35,6 +35,12 @@ type StockItem = {
   stock_source: "CASH" | "INSURANCE";
   batch_status?: string;
   unit_type?: string;
+  effective_unit_type?: string;
+  brand_name?: string;
+  pack_size?: string;
+  total_strips?: number;
+  units_per_strip?: number;
+  qty_added?: number;
   master_reorder_level?: number;
   supplier_name?: string;
   supplier_phone?: string;
@@ -54,12 +60,29 @@ type StockMovement = {
   created_at: string;
 };
 
+function parsePackUnits(packSize?: string): number {
+  const s = (packSize || "").trim();
+  if (!s) return 10;
+  const xMatch = s.match(/x\s*(\d+)/i);
+  if (xMatch) {
+    const n = parseInt(xMatch[1], 10);
+    if (n > 0) return n;
+  }
+  const numMatch = s.match(/(\d+)/);
+  if (numMatch) {
+    const n = parseInt(numMatch[1], 10);
+    if (n > 0) return n;
+  }
+  return 10;
+}
+
 export default function PharmacyInventoryStock({ setNotice, onNavigate }: Props) {
   const [activeTab, setActiveTab] = useState<
     "overview" | "ledger" | "batches" | "low_stock" | "returns" | "adjustments" | "physical_count" | "transfers"
   >("overview");
 
   const [loading, setLoading] = useState(false);
+  const [deletingBatchId, setDeletingBatchId] = useState<number | null>(null);
   const [patientReturns, setPatientReturns] = useState<any[]>([]);
   const [reviewingReturn, setReviewingReturn] = useState<number | null>(null);
   const [stock, setStock] = useState<StockItem[]>([]);
@@ -227,9 +250,10 @@ export default function PharmacyInventoryStock({ setNotice, onNavigate }: Props)
     const q = searchQuery.trim().toLowerCase();
     if (!q) return stock;
     return stock.filter((s) =>
-      s.medicine_name.toLowerCase().includes(q) ||
+      (s.medicine_name || "").toLowerCase().includes(q) ||
+      (s.brand_name || "").toLowerCase().includes(q) ||
       (s.generic_name || "").toLowerCase().includes(q) ||
-      s.batch_no.toLowerCase().includes(q)
+      (s.batch_no || "").toLowerCase().includes(q)
     );
   }, [stock, searchQuery]);
 
@@ -237,10 +261,14 @@ export default function PharmacyInventoryStock({ setNotice, onNavigate }: Props)
   const medicineAggregates = useMemo(() => {
     const map = new Map<string, {
       medicine_name: string;
+      brand_name?: string;
       generic_name?: string;
       total_qty: number;
+      qty_added: number;
+      units_per_strip: number;
       returned_pending: number;
       batch_count: number;
+      single_batch_id?: number;
       total_val: number;
       nearest_exp?: string;
       unit_type?: string;
@@ -252,15 +280,23 @@ export default function PharmacyInventoryStock({ setNotice, onNavigate }: Props)
 
     for (const item of filteredStock) {
       const key = item.medicine_name;
+      const itemUnitsPerStrip = item.units_per_strip && item.units_per_strip > 0
+        ? Math.round(item.units_per_strip)
+        : parsePackUnits(item.pack_size);
+      const itemUnitType = item.unit_type || item.effective_unit_type;
       const existing = map.get(key) || {
         medicine_name: item.medicine_name,
+        brand_name: item.brand_name,
         generic_name: item.generic_name,
         total_qty: 0,
+        qty_added: 0,
+        units_per_strip: itemUnitsPerStrip,
         returned_pending: 0,
         batch_count: 0,
+        single_batch_id: item.id,
         total_val: 0,
         nearest_exp: item.expiry_date,
-        unit_type: item.unit_type,
+        unit_type: itemUnitType,
         reorder_level: item.master_reorder_level ?? 10,
         supplier_name: item.supplier_name,
         supplier_phone: item.supplier_phone,
@@ -268,10 +304,12 @@ export default function PharmacyInventoryStock({ setNotice, onNavigate }: Props)
       };
 
       existing.total_qty += item.qty_available;
+      existing.qty_added += Number(item.qty_added ?? item.qty_available ?? 0);
       existing.returned_pending += item.qty_quarantine || 0;
       existing.batch_count += 1;
       existing.total_val += (item.qty_available * (item.unit_price || 0));
-      if (!existing.unit_type && item.unit_type) existing.unit_type = item.unit_type;
+      if (!existing.brand_name && item.brand_name) existing.brand_name = item.brand_name;
+      if (!existing.unit_type && itemUnitType) existing.unit_type = itemUnitType;
       if (item.master_reorder_level != null) existing.reorder_level = item.master_reorder_level;
       if (!existing.supplier_name && item.supplier_name) {
         existing.supplier_name = item.supplier_name;
@@ -288,6 +326,20 @@ export default function PharmacyInventoryStock({ setNotice, onNavigate }: Props)
 
     return Array.from(map.values());
   }, [filteredStock]);
+
+  const handleDeleteBatch = async (batchId: number, medicineName: string) => {
+    if (!window.confirm(`Delete stock batch for "${medicineName}"?`)) return;
+    setDeletingBatchId(batchId);
+    try {
+      await apiFetch(`/api/pharmacy/stock/${batchId}`, { method: "DELETE" });
+      setNotice({ type: "success", message: `Deleted stock batch for ${medicineName}.` });
+      await loadStock();
+    } catch (err) {
+      reportError(setNotice, err as any, "Failed to delete stock batch");
+    } finally {
+      setDeletingBatchId(null);
+    }
+  };
 
   // Low stock medicines: total available at or below the medicine's real,
   // configured reorder level (same rule the Pharmacy Overview KPI uses) --
@@ -519,7 +571,7 @@ export default function PharmacyInventoryStock({ setNotice, onNavigate }: Props)
               <Input
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Filter by medicine name or generic..."
+                placeholder="Filter by medicine name, brand, or generic..."
               />
             </div>
             <div style={{ fontSize: "0.85rem", color: "#64748b" }}>
@@ -532,19 +584,29 @@ export default function PharmacyInventoryStock({ setNotice, onNavigate }: Props)
               <thead>
                 <tr style={{ borderBottom: "2px solid #e2e8f0", textAlign: "left", color: "#64748b" }}>
                   <th style={{ padding: "0.6rem 0.75rem" }}>Medicine Name</th>
+                  <th style={{ padding: "0.6rem 0.75rem" }}>Brand Name</th>
                   <th style={{ padding: "0.6rem 0.75rem" }}>Unit / Form</th>
                   <th style={{ padding: "0.6rem 0.75rem", textAlign: "center" }}>Active Batches</th>
-                  <th style={{ padding: "0.6rem 0.75rem", textAlign: "center" }}>Total Quantity</th>
-                  <th style={{ padding: "0.6rem 0.75rem", textAlign: "center" }} title="Returned by patients, awaiting release to stock (already counted in Total Quantity)">Returned (Pending)</th>
+                  <th style={{ padding: "0.6rem 0.75rem", textAlign: "center" }}>Qty Added</th>
+                  <th style={{ padding: "0.6rem 0.75rem", textAlign: "center" }}>Available Strips</th>
+                  <th style={{ padding: "0.6rem 0.75rem", textAlign: "center" }}>Tablets per Strip</th>
+                  <th style={{ padding: "0.6rem 0.75rem", textAlign: "center" }}>Loose Tablets</th>
+                  <th style={{ padding: "0.6rem 0.75rem", textAlign: "center" }}>Total Available Tablets</th>
+                  <th style={{ padding: "0.6rem 0.75rem", textAlign: "center" }} title="Returned by patients, awaiting release to stock">Returned (Pending)</th>
                   <th style={{ padding: "0.6rem 0.75rem", textAlign: "right" }}>Stock Value</th>
                   <th style={{ padding: "0.6rem 0.75rem" }}>Earliest Expiry</th>
                   <th style={{ padding: "0.6rem 0.75rem", textAlign: "center" }}>Stock Status</th>
+                  <th style={{ padding: "0.6rem 0.75rem", textAlign: "center" }}>Action</th>
                 </tr>
               </thead>
               <tbody>
                 {medicineAggregates.map((m) => {
                   const isLow = m.total_qty <= m.reorder_level;
                   const isOut = m.total_qty === 0;
+                  const tabletsPerStrip = Math.max(1, m.units_per_strip || 10);
+                  const totalAvailableTablets = m.total_qty + m.returned_pending;
+                  const availableStrips = Math.floor(m.total_qty / tabletsPerStrip);
+                  const looseTablets = m.total_qty % tabletsPerStrip;
 
                   return (
                     <tr key={m.medicine_name} style={{ borderBottom: "1px solid #f1f5f9" }}>
@@ -552,13 +614,29 @@ export default function PharmacyInventoryStock({ setNotice, onNavigate }: Props)
                         {m.medicine_name}
                       </td>
                       <td style={{ padding: "0.6rem 0.75rem", color: "#475569" }}>
+                        {m.brand_name || "-"}
+                      </td>
+                      <td style={{ padding: "0.6rem 0.75rem", color: "#475569" }}>
                         {m.unit_type || "-"}
                       </td>
                       <td style={{ padding: "0.6rem 0.75rem", textAlign: "center", color: "#475569" }}>
                         {m.batch_count}
                       </td>
-                      <td style={{ padding: "0.6rem 0.75rem", textAlign: "center", fontWeight: 700 }}>
-                        {m.total_qty + m.returned_pending}
+                      <td style={{ padding: "0.6rem 0.75rem", textAlign: "center" }}>
+                        <div style={{ fontWeight: 700, color: "#0369a1" }}>{m.qty_added}</div>
+                        <div style={{ fontSize: "0.72rem", color: "#64748b" }}>{m.unit_type || "Tablet"}</div>
+                      </td>
+                      <td style={{ padding: "0.6rem 0.75rem", textAlign: "center", fontWeight: 700, color: "#0f172a" }}>
+                        {availableStrips}
+                      </td>
+                      <td style={{ padding: "0.6rem 0.75rem", textAlign: "center", color: "#475569" }}>
+                        {tabletsPerStrip}
+                      </td>
+                      <td style={{ padding: "0.6rem 0.75rem", textAlign: "center", color: "#64748b" }}>
+                        {looseTablets}
+                      </td>
+                      <td style={{ padding: "0.6rem 0.75rem", textAlign: "center", fontWeight: 700, color: "#0f172a" }}>
+                        {totalAvailableTablets}
                         {m.returned_pending > 0 && (
                           <div style={{ fontSize: "0.68rem", fontWeight: 500, color: "#64748b" }}>
                             {m.total_qty} sellable + {m.returned_pending} returned
@@ -587,6 +665,48 @@ export default function PharmacyInventoryStock({ setNotice, onNavigate }: Props)
                         >
                           {isOut ? "Out of Stock" : (isLow ? "Low Stock" : "In Stock")}
                         </span>
+                      </td>
+                      <td style={{ padding: "0.6rem 0.75rem", textAlign: "center" }}>
+                        {m.batch_count > 1 ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSearchQuery(m.medicine_name);
+                              setActiveTab("batches");
+                            }}
+                            style={{
+                              padding: "3px 10px",
+                              borderRadius: "6px",
+                              border: "1px solid #fca5a5",
+                              background: "#fff5f5",
+                              color: "#dc2626",
+                              fontSize: "0.78rem",
+                              fontWeight: 600,
+                              cursor: "pointer",
+                            }}
+                          >
+                            Batches
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={deletingBatchId === m.single_batch_id}
+                            onClick={() => m.single_batch_id != null && void handleDeleteBatch(m.single_batch_id, m.medicine_name)}
+                            style={{
+                              padding: "3px 10px",
+                              borderRadius: "6px",
+                              border: "1px solid #fca5a5",
+                              background: "#fff5f5",
+                              color: "#dc2626",
+                              fontSize: "0.78rem",
+                              fontWeight: 600,
+                              cursor: deletingBatchId === m.single_batch_id ? "not-allowed" : "pointer",
+                              opacity: deletingBatchId === m.single_batch_id ? 0.6 : 1,
+                            }}
+                          >
+                            Delete
+                          </button>
+                        )}
                       </td>
                     </tr>
                   );
@@ -682,12 +802,19 @@ export default function PharmacyInventoryStock({ setNotice, onNavigate }: Props)
             <h3 style={{ margin: 0, fontSize: "1.1rem", fontWeight: 700, color: "#0f172a" }}>
               Batch Inventory & Expiry Tracking
             </h3>
-            <div style={{ width: "300px" }}>
-              <Input
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search batches..."
-              />
+            <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+              <div style={{ width: "300px" }}>
+                <Input
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search batches..."
+                />
+              </div>
+              {searchQuery && (
+                <Button type="button" size="sm" variant="ghost" onClick={() => setSearchQuery("")}>
+                  Clear
+                </Button>
+              )}
             </div>
           </div>
 
@@ -706,6 +833,7 @@ export default function PharmacyInventoryStock({ setNotice, onNavigate }: Props)
                   <th style={{ padding: "0.5rem 0.75rem" }}>Contact Number</th>
                   <th style={{ padding: "0.5rem 0.75rem" }}>Classification</th>
                   <th style={{ padding: "0.5rem 0.75rem", textAlign: "center" }}>Expiry State</th>
+                  <th style={{ padding: "0.5rem 0.75rem", textAlign: "center" }}>Action</th>
                 </tr>
               </thead>
               <tbody>
@@ -716,8 +844,8 @@ export default function PharmacyInventoryStock({ setNotice, onNavigate }: Props)
                   return (
                     <tr key={b.id} style={{ borderBottom: "1px solid #f1f5f9" }}>
                       <td style={{ padding: "0.5rem 0.75rem", fontWeight: 600 }}>{b.medicine_name}</td>
-                      <td style={{ padding: "0.5rem 0.75rem", color: "#475569" }}>{b.unit_type || "-"}</td>
-                      <td style={{ padding: "0.5rem 0.75rem", fontWeight: 700, color: "#1B3B5A" }}>{b.batch_no}</td>
+                      <td style={{ padding: "0.5rem 0.75rem", color: "#475569" }}>{b.unit_type || b.effective_unit_type || "-"}</td>
+                      <td style={{ padding: "0.5rem 0.75rem", fontWeight: 700, color: "#1B3B5A" }}>{b.batch_no || "-"}</td>
                       <td style={{ padding: "0.5rem 0.75rem", color: "#64748b" }}>{b.mfg_date || "-"}</td>
                       <td style={{ padding: "0.5rem 0.75rem", fontWeight: isExpired ? 700 : 500, color: isExpired ? "#dc2626" : "#334155" }}>
                         {b.expiry_date || "-"}
@@ -750,6 +878,26 @@ export default function PharmacyInventoryStock({ setNotice, onNavigate }: Props)
                         >
                           {isExpired ? "EXPIRED" : (isNearExp ? "< 30 Days" : "Valid")}
                         </span>
+                      </td>
+                      <td style={{ padding: "0.5rem 0.75rem", textAlign: "center" }}>
+                        <button
+                          type="button"
+                          disabled={deletingBatchId === b.id}
+                          onClick={() => void handleDeleteBatch(b.id, `${b.medicine_name}${b.batch_no ? ` (${b.batch_no})` : ""}`)}
+                          style={{
+                            padding: "3px 10px",
+                            borderRadius: "6px",
+                            border: "1px solid #fca5a5",
+                            background: "#fff5f5",
+                            color: "#dc2626",
+                            fontSize: "0.78rem",
+                            fontWeight: 600,
+                            cursor: deletingBatchId === b.id ? "not-allowed" : "pointer",
+                            opacity: deletingBatchId === b.id ? 0.6 : 1,
+                          }}
+                        >
+                          Delete
+                        </button>
                       </td>
                     </tr>
                   );

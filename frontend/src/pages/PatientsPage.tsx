@@ -1,6 +1,7 @@
 import { normalizeSearchQuery, validateMobileByCountry, splitStoredPhone, toWhatsAppNumber } from "../lib/phone";
 import { brandSystemLabel, brandTitle, escapeBrandText } from "../lib/branding";
 import PhoneInput from "../components/PhoneInput";
+import PatientPortalAccess from "../components/PatientPortalAccess";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import type { Dispatch, SetStateAction } from "react";
 import MarkdownReport from "../components/MarkdownReport";
@@ -1443,6 +1444,7 @@ function PatientDetail({
         >
           {isEditing ? "Cancel Edit" : "Edit Patient"}
         </Button>
+        <PatientPortalAccess patientId={patient.patient_id} canWrite={canEdit} setNotice={setNotice} />
         {canEdit && isEditing && (
           <Button variant="primary" onClick={() => void handleSaveEdit()} disabled={saving}>
             {saving ? "Saving..." : "Save Changes"}

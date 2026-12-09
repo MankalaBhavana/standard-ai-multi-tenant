@@ -15,13 +15,13 @@ const BASE_STYLE = `
   * { box-sizing: border-box; }
   body { margin: 0; color: #12344c; font-family: Arial, Helvetica, sans-serif; background: #fff; }
   .content { padding: 4px 2px 2px; }
-  .meta-row { display: flex; flex-wrap: wrap; gap: 10px 28px; margin-bottom: 16px; padding: 12px 14px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; }
+  .meta-row { display: flex; flex-wrap: wrap; gap: 10px 28px; margin-bottom: 16px; padding: 12px 14px; background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; }
   .meta-item span { display: block; font-size: 10px; font-weight: 800; color: #64748b; text-transform: uppercase; letter-spacing: 0.04em; }
   .meta-item strong { display: block; font-size: 13px; color: #0f172a; margin-top: 2px; }
   table { width: 100%; border-collapse: collapse; margin-top: 4px; }
   th, td { border: 1px solid #e2e8f0; padding: 8px 10px; text-align: left; font-size: 12px; }
-  th { background: #eff6ff; color: #1d4ed8; font-weight: 800; text-transform: uppercase; font-size: 10.5px; letter-spacing: 0.03em; }
-  tbody tr:nth-child(even) { background: #fafbfc; }
+  th { background: #fff; color: #1d4ed8; font-weight: 800; text-transform: uppercase; font-size: 10.5px; letter-spacing: 0.03em; }
+  tbody tr:nth-child(even) { background: #fff; }
   .totals { margin-top: 14px; margin-left: auto; width: 280px; }
   .totals-row { display: flex; justify-content: space-between; padding: 6px 4px; font-size: 12.5px; color: #334155; }
   .totals-row.grand { border-top: 2px solid #1d4ed8; margin-top: 4px; padding-top: 10px; font-weight: 900; font-size: 15px; color: #0f172a; }
