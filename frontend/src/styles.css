@@ -18143,6 +18143,12 @@ label,
 
 /* Unified Clinical Slate & Navy hover effect for display cards across all modules */
 .stat-card,
+.diag-kpi-tile,
+.summary-tile,
+.hosp-kpi-card,
+.hosp-kpi-chip,
+.hosp-bed-kpi-box,
+.opq-details-vital-tile,
 .diag-stat-card,
 .dashboard-kpi-card,
 .kpi-cards-row .kpi-card,
@@ -18157,6 +18163,12 @@ label,
   transition: transform 120ms ease-out, box-shadow 120ms ease-out, border-color 120ms ease-out !important;
 }
 
+.diag-kpi-tile:hover,
+.summary-tile:hover,
+.hosp-kpi-card:hover,
+.hosp-kpi-chip:hover,
+.hosp-bed-kpi-box:hover,
+.opq-details-vital-tile:hover,
 .stat-card:hover,
 .diag-stat-card:hover,
 .dashboard-kpi-card:hover,
@@ -18604,3 +18616,9 @@ label,
 .pp-toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 10000; max-width: calc(100vw - 32px); padding: 11px 18px; border-radius: 10px; background: #0f2136; color: #fff; font-size: 14px; font-weight: 700; box-shadow: 0 8px 24px rgba(15,23,42,.3); animation: pp-toast-in .18s ease-out; }
 .pp-toast-bad { background: #a8263a; }
 @keyframes pp-toast-in { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
+
+/* A button given the navy brand background inline always reads white, whatever variant it was rendered with. */
+button[style*="background: rgb(27, 59, 90)"],
+button[style*="background:#1B3B5A"],
+button[style*="background: #1B3B5A"] { color: #ffffff; }
+button[style*="background: rgb(27, 59, 90)"]:disabled { color: rgba(255, 255, 255, 0.7); }

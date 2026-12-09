@@ -2795,7 +2795,7 @@ export default function PharmacyOpDispense({ setNotice, onNavigate }: Props) {
               <Button
                 type="button"
                 className="primary"
-                style={{ background: "#1B3B5A", borderColor: "#1B3B5A" }}
+                style={{ background: "#1B3B5A", borderColor: "#1B3B5A", color: "#fff" }}
                 onClick={handlePrintInvoice}
               >
                 Print Invoice
