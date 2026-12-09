@@ -91,6 +91,8 @@ export function normalizeSearchQuery(value: string, selectedCountryCode: string 
   // If value is purely digits (with optional spaces/dashes), normalize it
   const stripped = trimmed.replace(/[\s\-]/g, "");
   if (/^\d+$/.test(stripped)) {
+    // Leading zeros are kept as typed: "0029" is the end of a UHID (PAT-YYYYMMDD-0029), not a "00" dialling prefix.
+    if (stripped.startsWith("0")) return value;
     return normalizePhoneNumber(trimmed, selectedCountryCode);
   }
 

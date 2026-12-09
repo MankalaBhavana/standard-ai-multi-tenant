@@ -1286,20 +1286,25 @@ def add_patient_vitals(db, patient_id, data):
 
         insert_new = True
         if latest:
-            # Always prevent exact duplicates regardless of time, to avoid logging identical un-updated vitals
+            # Skip a reading that adds nothing: every value supplied here already matches the latest record. Fields left
+            # blank are ignored, so vitals taken at appointment booking (which may include height) are not stored a
+            # second time when the prescription screen re-submits the same values without some of them.
+            def _same(old, new):
+                if new is None:
+                    return True
+                try:
+                    return old is not None and abs(float(old) - float(new)) < 1e-6
+                except (TypeError, ValueError):
+                    return str(old).strip() == str(new).strip()
             if (
-                latest.get("bp") == bp and 
-                latest.get("pulse") == pulse and 
-                latest.get("temperature") == temperature and 
-                latest.get("weight") == weight and 
-                latest.get("height") == height and 
-                latest.get("spo2") == spo2
+                _same(latest.get("bp"), bp) and
+                _same(latest.get("pulse"), pulse) and
+                _same(latest.get("temperature"), temperature) and
+                _same(latest.get("weight"), weight) and
+                _same(latest.get("height"), height) and
+                _same(latest.get("spo2"), spo2)
             ):
                 insert_new = False
-            else:
-                # If they don't match exactly, we still might want to prevent duplicates if within 7 days 
-                # but wait, if they don't match, they ARE updated, so we DO want to insert!
-                pass
             
         if insert_new:
             cursor.execute(
