@@ -8387,7 +8387,13 @@ button.hosp-rev-due-row:hover .hosp-pay-pill {
   position: sticky;
   right: 0;
   z-index: 1;
-  background: #f8fafc;
+  /* Same gradient as .table-head, stretched over the row's padding so the sticky cell blends in with the header. */
+  background: linear-gradient(180deg, #effcfd 0%, #e9f6fb 100%);
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  margin: -0.48rem -0.6rem -0.48rem 0;
+  padding: 0.48rem 0.6rem 0.48rem 0;
 }
 .readmit-results-table .row-actions {
   display: flex;
@@ -18622,3 +18628,19 @@ button[style*="background: rgb(27, 59, 90)"],
 button[style*="background:#1B3B5A"],
 button[style*="background: #1B3B5A"] { color: #ffffff; }
 button[style*="background: rgb(27, 59, 90)"]:disabled { color: rgba(255, 255, 255, 0.7); }
+
+/* Doctor Prescription live preview: the card is narrow, so the medicines table shares the width in percentages
+   (instead of fixed pixel columns that pushed Instructions outside the card) and the patient details stack. */
+.doctor-rx-preview-column .doctor-rx-sheet { min-width: 0; padding: 18px 16px; }
+.doctor-rx-preview-column .rx-sheet-meds-box { overflow: hidden; }
+.doctor-rx-preview-column .rx-sheet-table { table-layout: fixed; width: 100%; font-size: 11.5px; }
+.doctor-rx-preview-column .rx-sheet-table th,
+.doctor-rx-preview-column .rx-sheet-table td { padding: 5px 5px; overflow-wrap: anywhere; word-break: normal; vertical-align: top; }
+.doctor-rx-preview-column .rx-sheet-table th:nth-child(1) { width: 7% !important; }
+.doctor-rx-preview-column .rx-sheet-table th:nth-child(2) { width: 25% !important; }
+.doctor-rx-preview-column .rx-sheet-table th:nth-child(3) { width: 14% !important; }
+.doctor-rx-preview-column .rx-sheet-table th:nth-child(4) { width: 16% !important; }
+.doctor-rx-preview-column .rx-sheet-table th:nth-child(5) { width: 15% !important; }
+.doctor-rx-preview-column .rx-sheet-table th:nth-child(6) { width: 23% !important; }
+.doctor-rx-preview-column .rx-sheet-meta-grid { grid-template-columns: minmax(0, 1fr); }
+.doctor-rx-preview-column .meta-val { word-break: normal; overflow-wrap: anywhere; }

@@ -2782,6 +2782,10 @@ def create_op_appointment_with_invoice(db, payload, consultation_fee, username):
         )
         token_no = int((cursor.fetchone() or {"value": 0})["value"] or 0) + 1
         resolved_fee, appointment_kind = _resolve_doctor_fee(conn, payload.get("doctor_name"), appointment_date, patient_id)
+        if payload.get("_fee_kind"):
+            # Record what the desk was actually charged (review / free follow-up vs a full consultation).
+            appointment_kind = "follow_up" if payload["_fee_kind"] in ("review", "free_followup") else "new"
+            resolved_fee = gross_fee
         cursor.execute(
             """
             INSERT INTO appointments (

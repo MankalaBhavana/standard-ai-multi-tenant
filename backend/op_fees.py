@@ -72,7 +72,8 @@ def consultation_validity(db, patient_id, doctor_name, on_date=None) -> dict:
     not cancelled or marked no-show. It is valid for the doctor's validity_days after its date, that day included
     ("valid until" = consultation date + validity days)."""
     result = {'applies': False, 'valid': False, 'validity_days': 0, 'doctor_name': str(doctor_name or '').strip(),
-              'last_consultation_date': None, 'valid_until': None, 'days_left': None}
+              'last_consultation_date': None, 'valid_until': None, 'days_left': None,
+              'review_used': False, 'review_used_date': None}
     days = doctor_validity_days(db, doctor_name)
     if not patient_id or not days:
         return result
@@ -97,6 +98,51 @@ def consultation_validity(db, patient_id, doctor_name, on_date=None) -> dict:
     until = last + timedelta(days=days)
     result.update({'last_consultation_date': last.isoformat(), 'valid_until': until.isoformat(),
                    'days_left': (until - target).days, 'valid': target <= until})
+    if result['valid']:
+        # The review (follow-up) visit that comes with a paid consultation can be used once per validity window.
+        with get_connection(db) as conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                """SELECT appointment_date FROM appointments
+                   WHERE patient_id = ? AND doctor_name = ?
+                     AND status NOT IN ('cancelled') AND COALESCE(no_show_marked, 0) = 0
+                     AND LOWER(COALESCE(appointment_kind, 'new')) IN ('follow_up', 'followup', 'review', 'revisit')
+                     AND DATE(appointment_date) >= ? AND DATE(appointment_date) <= ?
+                   ORDER BY appointment_date DESC LIMIT 1""",
+                (patient_id, str(doctor_name).strip(), last.isoformat(), target.isoformat()),
+            )
+            used = cursor.fetchone()
+        if used:
+            used_on = _to_date(used['appointment_date'] if isinstance(used, dict) else used[0])
+            result.update({'review_used': True, 'review_used_date': used_on.isoformat() if used_on else None})
+    return result
+
+
+def last_visit(db, patient_id, on_date=None) -> dict:
+    """The patient's most recent earlier appointment with ANY doctor (not cancelled / no-show), and how many days ago
+    it was relative to `on_date`. Used to tell the desk "this patient visited N days ago" when booking again."""
+    result = {'last_visit_date': None, 'days_since_last_visit': None, 'last_visit_doctor': None}
+    if not patient_id:
+        return result
+    target = _to_date(on_date, date.today())
+    with get_connection(db) as conn:
+        cursor = conn.cursor()
+        cursor.execute(
+            """SELECT appointment_date, doctor_name FROM appointments
+               WHERE patient_id = ? AND status NOT IN ('cancelled') AND COALESCE(no_show_marked, 0) = 0
+                 AND DATE(appointment_date) <= ?
+               ORDER BY appointment_date DESC, id DESC LIMIT 1""",
+            (patient_id, target.isoformat()),
+        )
+        row = cursor.fetchone()
+    if not row:
+        return result
+    row = dict(row) if hasattr(row, 'keys') else {'appointment_date': row[0], 'doctor_name': row[1]}
+    last = _to_date(row.get('appointment_date'))
+    if not last:
+        return result
+    result.update({'last_visit_date': last.isoformat(), 'days_since_last_visit': max(0, (target - last).days),
+                   'last_visit_doctor': row.get('doctor_name')})
     return result
 
 
@@ -169,6 +215,14 @@ def resolve_consultation_fee(db, payload) -> tuple[float, str]:
         raise ValueError(f'A free follow-up needs a completed visit within the last {FREE_FOLLOWUP_DAYS} days.')
 
     consultation_fee, review_fee = fees
+    if kind == 'review' and doctor_validity_days(db, doctor):
+        # The review that comes with a paid consultation was already used inside its validity: charge the full fee.
+        try:
+            on = date.fromisoformat(str(payload.get('appointment_date') or '')[:10])
+        except (ValueError, TypeError):
+            on = None
+        if consultation_validity(db, payload.get('patient_id'), doctor, on).get('review_used'):
+            kind = 'consultation'
     if kind == 'review':
         fee = review_fee if review_fee is not None else consultation_fee
     else:

@@ -1,6 +1,6 @@
 import { useConsultationValidity } from "../components/ConsultationValidityDialog";
 import { applyPercentDiscount, cleanPercent, formatRupees } from "../lib/discount";
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import { brandTitle, escapeBrandText } from "../lib/branding";
 import type { Dispatch, SetStateAction } from "react";
 import type { Notice, Patient, PatientForm } from "../types";
@@ -75,7 +75,7 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
     date: string;
   } | null>(null);
   const [bookingAppointment, setBookingAppointment] = useState(false);
-  const { confirmValidity, validityDialog } = useConsultationValidity();
+  const { validityDialog, announceReturning, noticeDialog } = useConsultationValidity();
   const [registering, setRegistering] = useState(false);
   const [duplicateInfo, setDuplicateInfo] = useState<any>(null);
   const [lastRegisteredPatient, setLastRegisteredPatient] = useState<{
@@ -764,6 +764,21 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
   // After patient is registered, this books the appointment & creates Live Queue Token.
   // Stays on this page without redirecting!
   // ==========================================
+  // Returning patient: once a department and doctor are chosen, tell the desk when the patient last visited.
+  const announcedRef = useRef("");
+  useEffect(() => {
+    if (!patientId || !selectedDepartment || !selectedDoctor || visitType === "IP") return;
+    const key = `${patientId}|${selectedDoctor}`;
+    if (announcedRef.current === key) return;
+    announcedRef.current = key;
+    void announceReturning(patientId, selectedDoctor, new Date().toLocaleDateString("en-CA")).then((info) => {
+      if (!info || announcedRef.current !== key) return;
+      // Still inside the doctor's validity days and the review not used yet: a follow-up / review visit (review fee).
+      // First visit, validity lapsed, or the review already used: a new consultation (full fee).
+      handleAppointmentTypeChange(info.valid && !info.review_used ? "Review" : "Consultation");
+    });
+  }, [patientId, selectedDepartment, selectedDoctor, visitType, announceReturning]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const handleBookAppointment = async () => {
     let currentId = patientId;
     let currentName = `${firstName.trim()} ${lastName.trim()}`.trim();
@@ -835,18 +850,16 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
 
     try {
       const bookingDate = new Date().toLocaleDateString("en-CA"); // local date; toISOString() is UTC (yesterday before 5:30 AM IST)
-      // A patient who still holds a valid paid consultation with this doctor: ask how to book this visit.
-      const validity = visitType === "IP" ? "none" : await confirmValidity(currentId, selectedDoctor, bookingDate);
-      if (validity === "cancel") return;
-      const freeFollowUp = validity === "free_followup";
+      // No validity popup here: a patient still inside the doctor's validity days already gets "Follow-up / Review"
+      // pre-selected with the doctor's review fee when the doctor is chosen, so the desk has made that choice.
       const apptPayload = {
-        ...(freeFollowUp ? { fee_kind: "free_followup" } : {}),
+        appointment_kind: appointmentType === "Review" ? "follow_up" : "new",
         patient_id: currentId,
         patient_name: currentName,
         phone: currentPhone,
         department: selectedDepartment,
         doctor_name: selectedDoctor,
-        consultation_fee: freeFollowUp ? 0 : Number(consultationFee) || 500,
+        consultation_fee: Number(consultationFee) || 500,
         discount_percent: feeCalc.pct || undefined,
         visit_type: visitType === "IP" ? "ip" : "op",
         appointment_date: bookingDate,
@@ -869,8 +882,8 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
         appointmentId: apptRes?.appointment_id,
         doctor: selectedDoctor,
         department: selectedDepartment,
-        fee: freeFollowUp ? 0 : feeCalc.net,
-        discountPercent: freeFollowUp ? 0 : feeCalc.pct,
+        fee: feeCalc.net,
+        discountPercent: feeCalc.pct,
         paymentMode,
         date: new Date().toLocaleDateString("en-GB"),
       });
@@ -1198,6 +1211,7 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
   return (
     <div className="patient-registration-page" style={{ padding: "20px 28px 48px", background: "#f8fafc", minHeight: "100vh" }}>
       {validityDialog}
+      {noticeDialog}
       {/* Top Breadcrumb */}
       <div style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "12.5px", color: "#64748b", fontWeight: 500, marginBottom: "8px" }}>
         <span style={{ color: "#3b82f6", cursor: "pointer" }} onClick={() => window.history.back()}>

@@ -177,6 +177,7 @@ def appointments_create(request: Request, payload: dict = Body(...), db: Session
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
     payload["consultation_fee"] = consultation_fee
+    payload["_fee_kind"] = fee_kind  # what was actually charged; stored as the appointment kind
 
     appointment_date_str = str(payload.get("appointment_date") or "")
     if appointment_date_str:
@@ -367,7 +368,8 @@ def op_consultation_validity(patient_id: str, doctor_name: str, date: str | None
     registered = _registered_patient(db, patient_id.strip(), hospital_id)
     if not registered:
         return {"applies": False, "valid": False}
-    return op_fees.consultation_validity(db, registered["patient_id"], doctor_name, date)
+    return {**op_fees.consultation_validity(db, registered["patient_id"], doctor_name, date),
+            **op_fees.last_visit(db, registered["patient_id"], date)}
 
 
 @router.put("/op/doctor-schedules/{schedule_id}")
@@ -572,6 +574,37 @@ def prescriptions_create(payload: dict = Body(...), db: Session = Depends(get_db
         except Exception as e:
             conn.rollback()
             raise HTTPException(status_code=500, detail=f"Failed to save prescription: {e}")
+
+
+@router.get("/prescriptions/medicine-search")
+def prescriptions_medicine_search(q: str = "", limit: int = 15, db: Session = Depends(get_db),
+                                  user: dict = Depends(require_permissions("patients.read"))):
+    """Medicines currently in pharmacy stock (an available, unexpired batch with quantity left) whose name or
+    generic name contains `q`, for the prescription's medicine-name suggestions. Read-only; a doctor can still
+    type a medicine that is not in stock."""
+    term = (q or "").strip()
+    if len(term) < 1:
+        return {"medicines": []}
+    like = "%" + term.lower().replace("\\", "\\\\").replace("%", "\%").replace("_", "\_") + "%"
+    with legacy_sql.get_connection(db) as conn:
+        cursor = conn.cursor()
+        cursor.execute(
+            """SELECT pi.medicine_name AS medicine_name,
+                      MAX(m.generic_name) AS generic_name, MAX(m.strength) AS strength, MAX(m.dosage_form) AS dosage_form,
+                      SUM(pi.qty_available) AS available_qty
+               FROM pharmacy_inventory pi
+               LEFT JOIN medicines m ON m.id = COALESCE(pi.medicine_id,
+                    (SELECT m2.id FROM medicines m2 WHERE LOWER(m2.name) = LOWER(pi.medicine_name) ORDER BY m2.id DESC LIMIT 1))
+               WHERE pi.batch_status = 'available' AND COALESCE(pi.qty_available, 0) > 0
+                 AND (pi.expiry_date IS NULL OR pi.expiry_date >= CURRENT_DATE)
+                 AND (LOWER(pi.medicine_name) LIKE ? OR LOWER(COALESCE(m.generic_name, '')) LIKE ?)
+               GROUP BY pi.medicine_name
+               ORDER BY (LOWER(pi.medicine_name) LIKE ?) DESC, pi.medicine_name
+               LIMIT ?""",
+            (like, like, like.lstrip("%"), max(1, min(int(limit or 15), 30))),
+        )
+        rows = [dict(r) for r in cursor.fetchall()]
+    return {"medicines": rows}
 
 
 @router.get("/prescriptions/suggestions")

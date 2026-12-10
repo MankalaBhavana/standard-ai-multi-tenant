@@ -809,6 +809,24 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
       .catch(() => {});
   }, []);
 
+  // Medicine-name suggestions: medicines in pharmacy stock that match what the doctor is typing. Anything not in
+  // stock can still be typed freely (the input is a plain text field with a suggestion list).
+  const [stockSuggest, setStockSuggest] = useState<{ rowId: number | string; items: { medicine_name: string; generic_name?: string | null; strength?: string | null; available_qty?: number | null }[] }>({ rowId: "", items: [] });
+  const stockSuggestTimer = useRef<number | undefined>(undefined);
+  const searchStockMedicines = (rowId: number | string, text: string) => {
+    window.clearTimeout(stockSuggestTimer.current);
+    const term = text.trim();
+    if (!term) {
+      setStockSuggest({ rowId, items: [] });
+      return;
+    }
+    stockSuggestTimer.current = window.setTimeout(() => {
+      apiFetch<{ medicines?: any[] }>(`/api/prescriptions/medicine-search?q=${encodeURIComponent(term)}`)
+        .then((res) => setStockSuggest({ rowId, items: Array.isArray(res?.medicines) ? res.medicines : [] }))
+        .catch(() => setStockSuggest({ rowId, items: [] }));
+    }, 200);
+  };
+
   // Medicines / tests usually prescribed for this diagnosis, from saved prescriptions (the doctor's own first).
   const [rxSuggestions, setRxSuggestions] = useState<RxSuggestions | null>(null);
   useEffect(() => {
@@ -3071,8 +3089,20 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
                           className="table-input"
                           placeholder="Medicine name..."
                           value={med.medicine_name}
-                          onChange={(e) => handleUpdateMedicine(med.id, "medicine_name", e.target.value)}
+                          list={`rx-med-list-${med.id}`}
+                          autoComplete="off"
+                          onChange={(e) => {
+                            handleUpdateMedicine(med.id, "medicine_name", e.target.value);
+                            searchStockMedicines(med.id, e.target.value);
+                          }}
                         />
+                        <datalist id={`rx-med-list-${med.id}`}>
+                          {(stockSuggest.rowId === med.id ? stockSuggest.items : []).map((m) => (
+                            <option key={m.medicine_name} value={m.medicine_name}>
+                              {`${[m.generic_name, m.strength].filter(Boolean).join(" · ") || "In stock"} — ${Math.round(Number(m.available_qty || 0))} available`}
+                            </option>
+                          ))}
+                        </datalist>
                       </td>
                       <td>
                         <input
