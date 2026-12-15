@@ -1,6 +1,5 @@
-import type { CSSProperties, RefObject } from "react";
-import BrandLogo from "./BrandLogo";
-import { fitMm } from "../lib/branding";
+import type { RefObject } from "react";
+import { brandHeaderRowHtml } from "../lib/printViaIframe";
 import type { BrandingConfig } from "../lib/branding";
 
 export type PrescriptionSheetMedicine = { id?: string; medicine_name: string; dosage?: string; frequency?: string; duration?: string; instructions?: string };
@@ -30,59 +29,13 @@ export default function PrescriptionSheet({ brand, ...opts }: PrescriptionSheetO
   const l = opts.labs || {};
   return (
     <div className={`doctor-rx-sheet ${opts.extraClass || ""}`} ref={opts.sheetRef}>
-      {/* Sheet Header */}
-      <div className="rx-sheet-header">
-        {(() => {
-          const titleText = (brand?.hospital_title || "").trim();
-          const tLen = titleText.length;
-          const rxFontSize = tLen > 45 ? "15px" : tLen > 32 ? "18px" : tLen > 22 ? "21px" : "24px";
-          const hasLogo = !!brand?.logo?.data_uri;
-          const align = brand?.logo_alignment || "left";
-          const titleCol = (
-            <div className="rx-sheet-title-col" style={{ flex: 1, minWidth: 0, textAlign: hasLogo && !titleText ? "left" : "center", alignItems: "center" }}>
-              <div className="rx-sheet-brand-name" style={{ fontSize: rxFontSize, wordBreak: "break-word", whiteSpace: "pre-line" }}>
-                {titleText ? titleText : <>Hosp<span className="brand-red">AI</span></>}
-              </div>
-              {!titleText && <div className="rx-sheet-brand-sub">MULTISPECIALITY HOSPITAL & RESEARCH CENTRE</div>}
-            </div>
-          );
-          if (!hasLogo) {
-            if (titleText) return <div className="rx-sheet-logo-group" style={{ width: "100%", justifyContent: "center" }}>{titleCol}</div>;
-            return (
-              <div className="rx-sheet-logo-group">
-                <BrandLogo className="brand-logo-img" />
-                {titleCol}
-              </div>
-            );
-          }
-          const [lw, lh] = fitMm(brand!.logo!.width_px, brand!.logo!.height_px, brand!.logo_box_mm[0], brand!.logo_box_mm[1], brand!.auto_fit_scaling);
-          const safeOffsetY = Math.max(brand!.logo_offset_y_mm ?? 0, -2.5);
-          const logoImg = (
-            <img
-              src={brand!.logo!.data_uri}
-              alt={brand!.hospital_title || "Hospital logo"}
-              style={{ display: "block", width: `${lw}mm`, height: `${lh}mm`, maxWidth: "100%", objectFit: "contain", position: "relative", left: `${brand!.logo_offset_x_mm ?? 0}mm`, top: `${safeOffsetY}mm` }}
-            />
-          );
-          const slot = (justify: string, visible: boolean) => (
-            <div style={{ flexShrink: 0, width: `${lw}mm`, display: "flex", alignItems: "center", justifyContent: justify, overflow: "visible", visibility: visible ? "visible" : "hidden" }}>
-              {visible ? logoImg : null}
-            </div>
-          );
-          const wrap: CSSProperties = { width: "100%", display: "flex", alignItems: "center", gap: "3mm", padding: "2.5mm 0", overflow: "visible" };
-          if (!titleText) {
-            const j = align === "center" ? "center" : align === "right" ? "flex-end" : "flex-start";
-            return <div style={{ ...wrap, justifyContent: j }}>{logoImg}</div>;
-          }
-          if (align === "center") {
-            return <div style={{ ...wrap, flexDirection: "column", justifyContent: "center" }}>{logoImg}{titleCol}</div>;
-          }
-          if (align === "right") {
-            return <div style={{ ...wrap, justifyContent: "space-between" }}>{slot("flex-start", false)}{titleCol}{slot("flex-end", true)}</div>;
-          }
-          return <div style={{ ...wrap, justifyContent: "space-between" }}>{slot("flex-start", true)}{titleCol}{slot("flex-end", false)}</div>;
-        })()}
-      </div>
+      {/* Sheet Header: the same letterhead row used by every other printout/PDF (logo, title, alignment, offsets). */}
+      <div
+        className="rx-sheet-header rx-sheet-header--shared"
+        style={{ display: "block" }}
+        data-brand-version={brand?.hospital_title || ""}
+        dangerouslySetInnerHTML={{ __html: brandHeaderRowHtml() }}
+      />
 
       <div className="rx-sheet-divider"></div>
 
@@ -264,7 +217,7 @@ export default function PrescriptionSheet({ brand, ...opts }: PrescriptionSheetO
       <div className="rx-sheet-signature-block">
         <div className="sig-name">{opts.doctorName}</div>
         <div className="sig-dept">{opts.department}</div>
-        <div className="sig-reg">Reg. No: TSMC-48291 • {brand?.hospital_title || "HospAI"} HMS</div>
+        <div className="sig-reg">{brand?.hospital_title || "HospAI"} HMS</div>
       </div>
 
       {/* Footer */}

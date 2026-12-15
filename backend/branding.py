@@ -209,7 +209,7 @@ def get_branding(hospital_id=None):
             result = dict(row)
             result["logo_file"] = abs_path(row.get("logo_path"))
             result["footer_file"] = abs_path(row.get("footer_path"))
-            for k in ("logo_offset_x_mm", "logo_offset_y_mm"):
+            for k in ("logo_offset_x_mm", "logo_offset_y_mm", "title_offset_x_mm", "title_offset_y_mm"):
                 result[k] = float(result.get(k) or 0)
             if result.get("title_font_size_pt") is not None:
                 try:

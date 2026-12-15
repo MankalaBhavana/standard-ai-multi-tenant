@@ -1,5 +1,5 @@
 import { PRINT_BRAND_HEADER_DATA_URI } from "./printBrand";
-import { brandSystemLabel, brandThanks, brandTitle, escapeBrandText, fitMm, getBranding } from "./branding";
+import { brandSystemLabel, brandThanks, brandTitle, escapeBrandText, fitMm, getBranding, titleLayout } from "./branding";
 
 /**
  * printViaIframe – shared print utility
@@ -105,7 +105,8 @@ function buildBrandRowHtml(): string {
   const titleContent = lines.length > 1
     ? lines.map((l, idx) => `<div style="font: ${idx === 0 ? 800 : 600} ${idx === 0 ? fontSizePt : Math.max(fontSizePt - 3, 9.5)}pt Arial, Helvetica, sans-serif; color: ${idx === 0 ? "#000" : "#334155"}; text-transform: uppercase; line-height: 1.25; letter-spacing: -0.2px;">${escapeBrandText(l)}</div>`).join("")
     : `<div style="font: 800 ${fontSizePt}pt Arial, Helvetica, sans-serif; color: #000; text-transform: uppercase; line-height: 1.25; letter-spacing: -0.2px;">${escapeBrandText(titleText)}</div>`;
-  const titleHtml = `<div style="flex: 1; text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1mm;">${titleContent}</div>`;
+  const tl = titleLayout(b);
+  const titleHtml = `<div style="flex: 1; text-align: ${tl.textAlign}; display: flex; flex-direction: column; align-items: ${tl.alignItems}; justify-content: center; gap: 1mm; position: relative; left: ${tl.offsetX}mm; top: ${tl.offsetY}mm;">${titleContent}</div>`;
 
   if (!b.logo?.data_uri) {
     return `<div class="hospai-shared-brand-row" style="align-items: center; justify-content: center; min-height: auto; padding: 2.5mm 0;">
@@ -134,7 +135,7 @@ function buildBrandRowHtml(): string {
 
   if (b.logo_alignment === "right") {
     return `<div class="hospai-shared-brand-row" style="align-items: center; justify-content: space-between; min-height: auto; gap: 3mm; padding: 2.5mm 0;">
-      <div style="flex-shrink: 0; width: ${w.toFixed(2)}mm; visibility: hidden;" aria-hidden="true"></div>
+      ${tl.textAlign === "center" ? `<div style="flex-shrink: 0; width: ${w.toFixed(2)}mm; visibility: hidden;" aria-hidden="true"></div>` : ""}
       ${titleHtml}
       <div style="flex-shrink: 0; width: ${w.toFixed(2)}mm; display: flex; align-items: center; justify-content: flex-end; overflow: visible;">${logoImg}</div>
     </div>`;
@@ -144,8 +145,14 @@ function buildBrandRowHtml(): string {
   return `<div class="hospai-shared-brand-row" style="align-items: center; justify-content: space-between; min-height: auto; gap: 3mm; padding: 2.5mm 0;">
     <div style="flex-shrink: 0; width: ${w.toFixed(2)}mm; display: flex; align-items: center; justify-content: flex-start; overflow: visible;">${logoImg}</div>
     ${titleHtml}
-    <div style="flex-shrink: 0; width: ${w.toFixed(2)}mm; visibility: hidden;" aria-hidden="true"></div>
+    ${tl.textAlign === "center" ? `<div style="flex-shrink: 0; width: ${w.toFixed(2)}mm; visibility: hidden;" aria-hidden="true"></div>` : ""}
   </div>`;
+}
+
+/** The letterhead row (logo + title) with the alignment, offsets and title position from Branding & Templates.
+ * For documents that carry their own header (data-hospai-shared-print-shell) so they match every other printout. */
+export function brandHeaderRowHtml(): string {
+  return `<style>.hospai-shared-brand-row{display:flex;justify-content:space-between;align-items:center;min-height:28mm;padding:2.5mm 0;overflow:visible;box-sizing:border-box}.hospai-shared-brand-logo{width:86mm;max-width:100%;height:27mm;object-fit:contain;object-position:left top;display:block}</style>${buildBrandRowHtml()}`;
 }
 
 function applySharedHospaiPrintFrame(html: string): string {

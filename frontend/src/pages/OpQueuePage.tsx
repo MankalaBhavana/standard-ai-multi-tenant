@@ -75,6 +75,7 @@ export default function OpQueuePage({ setNotice, onOpenPatient, scopedDoctor }: 
   const [infoMenuId, setInfoMenuId] = useState<string | null>(null);
   const [vitalsPatient, setVitalsPatient] = useState<QueueItem | null>(null);
   const [vitalsForm, setVitalsForm] = useState({ bp: "", pulse: "", temperature: "", weight: "", height: "", spo2: "" });
+  const [vitalsComplaint, setVitalsComplaint] = useState("");
   const [vitalsLoading, setVitalsLoading] = useState(false);
   const [vitalsSaving, setVitalsSaving] = useState(false);
   const [rxPatient, setRxPatient] = useState<QueueItem | null>(null);
@@ -93,6 +94,7 @@ export default function OpQueuePage({ setNotice, onOpenPatient, scopedDoctor }: 
     setInfoMenuId(null);
     setVitalsPatient(patient);
     setVitalsForm({ bp: "", pulse: "", temperature: "", weight: "", height: "", spo2: "" });
+    setVitalsComplaint(patient.symptoms || "");
     if (!patient.uhid) return;
     setVitalsLoading(true);
     try {
@@ -111,8 +113,9 @@ export default function OpQueuePage({ setNotice, onOpenPatient, scopedDoctor }: 
 
   const saveVitals = async () => {
     if (!vitalsPatient) return;
-    if (!Object.values(vitalsForm).some((v) => v.trim())) {
-      setNotice({ type: "warning", message: "Enter at least one vital to save." });
+    const complaintChanged = vitalsComplaint.trim() !== (vitalsPatient.symptoms || "").trim();
+    if (!Object.values(vitalsForm).some((v) => v.trim()) && !complaintChanged) {
+      setNotice({ type: "warning", message: "Enter at least one vital or the chief complaint to save." });
       return;
     }
     setVitalsSaving(true);
@@ -126,8 +129,10 @@ export default function OpQueuePage({ setNotice, onOpenPatient, scopedDoctor }: 
           weight: vitalsForm.weight.trim() || undefined,
           height: vitalsForm.height.trim() || undefined,
           spo2: vitalsForm.spo2.trim() || undefined,
+          chief_complaint: vitalsComplaint.trim(),
         }),
       });
+      setQueue((prev) => prev.map((q) => (q.id === vitalsPatient.id ? { ...q, symptoms: vitalsComplaint.trim() } : q)));
       setNotice({ type: "success", message: `Vitals saved for ${vitalsPatient.name}. They will show on the doctor prescription.` });
       setVitalsPatient(null);
     } catch (err) {
@@ -1083,6 +1088,17 @@ export default function OpQueuePage({ setNotice, onOpenPatient, scopedDoctor }: 
                 </label>
               ))}
             </div>
+            <label style={{ display: "block", marginTop: 14, fontSize: 12, fontWeight: 600, color: "#1B3B5A" }}>
+              Symptoms / Chief Complaint
+              <textarea
+                rows={3}
+                maxLength={1000}
+                value={vitalsComplaint}
+                onChange={(e) => setVitalsComplaint(e.target.value)}
+                placeholder="e.g. Fever for 3 days, body ache, dry cough"
+                style={{ display: "block", width: "100%", marginTop: 4, padding: "8px 10px", border: "1px solid #D5DEE7", borderRadius: 6, fontSize: 13, fontFamily: "inherit", boxSizing: "border-box", resize: "vertical" }}
+              />
+            </label>
             <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 16 }}>
               <button type="button" className="opq-btn-action" onClick={() => setVitalsPatient(null)}>Cancel</button>
               <button type="button" className="opq-btn-action opq-btn-call-patient" disabled={vitalsSaving} onClick={() => void saveVitals()}>

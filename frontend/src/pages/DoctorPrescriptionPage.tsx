@@ -460,7 +460,7 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
   const [patientUhid, setPatientUhid] = useState("");
   const [patientName, setPatientName] = useState("");
   const [patientAge, setPatientAge] = useState("");
-  const [patientGender, setPatientGender] = useState("Male");
+  const [patientGender, setPatientGender] = useState("");
   const [patientPhone, setPatientPhone] = useState("");
   const [patientPhoneCode, setPatientPhoneCode] = useState("+91");
   // Patient details filled from the queue / registered-patient list are locked: they come from the patient's record.
@@ -1196,7 +1196,7 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
     if (patient.ageGender) {
       const parts = patient.ageGender.split("/").map((p) => p.trim());
       if (parts[0]) setPatientAge(parts[0]);
-      if (parts[1]) setPatientGender(parts[1]);
+      setPatientGender(["Male", "Female", "Other"].includes(parts[1]) ? parts[1] : "");
     }
 
     // Symptoms
@@ -1294,7 +1294,7 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
     setPatientUhid("");
     setPatientName("");
     setPatientAge("");
-    setPatientGender("Male");
+    setPatientGender("");
     setPatientPhone("");
     setPatientPhoneCode("+91");
     setAppointmentId(null);
@@ -1681,7 +1681,7 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
     setPatientUhid(uhid);
     setPatientName(fullName);
     setPatientAge(p.age ? String(p.age) : "");
-    setPatientGender(p.gender || "Male");
+    setPatientGender(p.gender || "");
     setPatientPhone(p.phone || "");
     setPatientPhoneCode(cleanCountryCode(p.phone_country_code));
     setVisitType(p.latest_visit_type || "OP Consultation");
@@ -2012,7 +2012,7 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
                       }
                     }
                   }}
-                  className="doctor-rx-queue-filter-input"
+                  className="doctor-rx-queue-filter-input search-input-with-icon"
                   style={{ paddingLeft: "32px", paddingRight: queueSearch ? "28px" : "10px" }}
                 />
                 {queueSearch && (
@@ -2643,7 +2643,7 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
                       setPatientLocked(false);
                       setPatientName("");
                       setPatientAge("");
-                      setPatientGender("Male");
+                      setPatientGender("");
                       setPatientPhone("");
                       setActiveQueueItem(null);
                       setAppointmentId(null);
@@ -2745,6 +2745,7 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
                     onChange={(e) => setPatientGender(e.target.value)}
                     disabled={patientLocked}
                   >
+                    <option value="">Select gender</option>
                     <option value="Male">Male</option>
                     <option value="Female">Female</option>
                     <option value="Other">Other</option>
@@ -2802,7 +2803,7 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
               <h3 className="doctor-rx-card-title" style={{ margin: 0 }}>Clinical Assessment</h3>
             </div>
 
-            <div className="resp-grid-2" style={{ gap: "12px", marginBottom: "14px" }}>
+            <div>
               <div className="doctor-rx-field">
                 <label>
                   Provisional / Final Diagnosis <span className="req">*</span>
@@ -2816,7 +2817,6 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
                 />
               </div>
             </div>
-
           </div>
 
           {/* Prescription Medicines (Rx) Card */}
@@ -3148,7 +3148,7 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
             dateTimeText: `${selectedDate} • ${formatTimeIST(new Date().toISOString())}`,
             patientUhid,
             tokenText: appointmentToken ? `#Token ${appointmentToken}` : "OPD Walk-in",
-            ageGenderText: `${patientAge ? `${patientAge} Years` : "—"} / ${patientGender}`,
+            ageGenderText: `${patientAge ? `${patientAge} Years` : "—"} / ${patientGender || "—"}`,
             doctorName,
             department,
             diagnosis,
@@ -3395,7 +3395,7 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
               : `${selectedDate}`,
             patientUhid: printingOlderRx.patient_id || patientUhid,
             tokenText: printingOlderRx.token_no ? `#Token ${printingOlderRx.token_no}` : "OPD Visit",
-            ageGenderText: `${patientAge ? `${patientAge} Years` : "—"} / ${patientGender}`,
+            ageGenderText: `${patientAge ? `${patientAge} Years` : "—"} / ${patientGender || "—"}`,
             doctorName: printingOlderRx.doctor_name || doctorName,
             department: printingOlderRx.department || department,
             diagnosis: printingOlderRx.diagnosis || "Under Evaluation",
@@ -3476,7 +3476,7 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
                   : `${selectedDate}`,
                 patientUhid: previewOlderRx.patient_id || patientUhid,
                 tokenText: previewOlderRx.token_no ? `#Token ${previewOlderRx.token_no}` : "OPD Visit",
-                ageGenderText: `${patientAge ? `${patientAge} Years` : "—"} / ${patientGender}`,
+                ageGenderText: `${patientAge ? `${patientAge} Years` : "—"} / ${patientGender || "—"}`,
                 doctorName: previewOlderRx.doctor_name || doctorName,
                 department: previewOlderRx.department || department,
                 diagnosis: previewOlderRx.diagnosis || "Under Evaluation",
@@ -3599,6 +3599,7 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
                 <input
                   type="text"
                   placeholder="Search by UHID (e.g. 0001, PAT-2026...), Patient Name, or Mobile Number..."
+                  className="search-input-with-icon"
                   value={directorySearch}
                   onChange={(e) => setDirectorySearch(e.target.value)}
                   autoFocus

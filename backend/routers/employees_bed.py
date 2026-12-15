@@ -142,6 +142,20 @@ def patient_vitals_list(patient_id: str, admission_id: int | None = None, db: Se
 @router.post("/patients/{patient_id}/vitals")
 def patient_vitals_create(patient_id: str, request: Request, payload: dict = Body(...), db: Session = Depends(get_db),
                            user: dict = Depends(require_permissions("patients.write"))):
+    # Triage can also capture the patient's symptoms / chief complaint with the vitals; it is kept on the patient
+    # record, which is what the OP queue and the doctor's screen read.
+    complaint = payload.get("chief_complaint")
+    if complaint is not None:
+        complaint = str(complaint).strip()[:1000]
+        with legacy_sql.get_connection(db) as conn:
+            cur = conn.cursor()
+            cur.execute("UPDATE patients SET symptoms = ? WHERE patient_id = ?", (complaint or None, patient_id))
+            conn.commit()
+    vitals_keys = ("bp", "pulse", "temperature", "spo2", "weight", "height", "pain_score")
+    has_vitals = any(str(payload.get(k) if payload.get(k) is not None else "").strip() for k in vitals_keys)
+    if complaint is not None and not has_vitals:
+        log_audit_event(db, user, client_ip(request), "update", "patients", patient_id, {"chief_complaint": True})
+        return {"status": "ok", "vital_id": None}
     try:
         vital_id = lq.record_vitals(db, patient_id, payload, user.get("username"),
                                      encounter_id=payload.get("encounter_id"), admission_id=payload.get("admission_id"))

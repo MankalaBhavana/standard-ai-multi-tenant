@@ -10,7 +10,7 @@ import { Alert, Badge, Button, Checkbox, ConfirmDialog, Input, Select, Table, Ta
 import { API_BASE, SUPPORTED_DOCUMENT_ACCEPT, SUPPORTED_DOCUMENT_EXTENSIONS } from "../lib/constants";
 import { apiFetch, reportError } from "../lib/api";
 import { calculateAgeFromDob, formatDate, formatDateTimeIST, getISTDateTimeKey, getTimestamp, stripUploadTimestampPrefix } from "../lib/format";
-import { printViaIframe } from "../lib/printViaIframe";
+import { printViaIframe, brandHeaderRowHtml } from "../lib/printViaIframe";
 import { exportPDF, downloadPDF, patientFilename } from "../lib/exportService";
 import { PRINT_BRAND_HEADER_DATA_URI, PRINT_WATERMARK_DATA_URI } from "../lib/printBrand";
 import type { Admission, BedAllocation, Certificate, DocumentItem, Encounter, MedicationSchedule, Notice, ObservationNote, Patient, PatientMovement, PatientVital } from "../types";
@@ -197,8 +197,8 @@ export default function PatientsPage({
     <img class="hospai-shared-watermark" src="${PRINT_WATERMARK_DATA_URI}" alt="HospAI Watermark" />
     
     <header class="header-container">
-      <div>
-        <img class="brand-logo" src="${PRINT_BRAND_HEADER_DATA_URI}" alt="HospAI Logo" />
+      <div style="width: 100%;">
+        ${brandHeaderRowHtml()}
       </div>
     </header>
     

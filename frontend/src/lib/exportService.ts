@@ -4,7 +4,7 @@ import { filenameFromContentDisposition } from "./exportShare";
 import html2canvas from "html2canvas";
 import { jsPDF } from "jspdf";
 import { PRINT_BRAND_HEADER_DATA_URI } from "./printBrand";
-import { brandSystemLabel, brandThanks, brandTitle, escapeBrandText, fitMm, getBranding } from "./branding";
+import { brandSystemLabel, brandThanks, brandTitle, escapeBrandText, fitMm, getBranding, titleLayout } from "./branding";
 
 export type StandardPdfSection = {
   title: string;
@@ -346,7 +346,9 @@ export async function generateClientPdf(
             const titleContent = lines.length > 1
               ? lines.map((l, idx) => `<div style="font-size: ${idx === 0 ? fontPx : Math.max(fontPx - 4, 12)}px; font-weight: ${idx === 0 ? 800 : 600}; color: ${idx === 0 ? "#000" : "#334155"}; text-transform: uppercase; line-height: 1.25;">${escapeBrandText(l)}</div>`).join("")
               : `<div style="font-size: ${fontPx}px; font-weight: 800; color: #000; text-transform: uppercase; line-height: 1.25;">${escapeBrandText(titleText)}</div>`;
-            const titleContainer = `<div style="flex: 1; text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;">${titleContent}</div>`;
+            const tl = titleLayout(b);
+            const tpx = (mm: number) => Math.round(mm * 3.7795 * 1.6);
+            const titleContainer = `<div style="flex: 1; text-align: ${tl.textAlign}; display: flex; flex-direction: column; align-items: ${tl.alignItems}; justify-content: center; gap: 4px; position: relative; left: ${tpx(tl.offsetX)}px; top: ${tpx(tl.offsetY)}px;">${titleContent}</div>`;
 
             if (!b.logo?.data_uri) {
               return `<div style="text-align: center; width: 100%; padding: 6px 0;">${titleContent}</div>`;
@@ -371,7 +373,7 @@ export async function generateClientPdf(
 
             if (b.logo_alignment === "right") {
               return `<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 0;">
-                <div style="width: ${px(w)}px; flex-shrink: 0; visibility: hidden;"></div>
+                ${tl.textAlign === "center" ? `<div style="width: ${px(w)}px; flex-shrink: 0; visibility: hidden;"></div>` : ""}
                 ${titleContainer}
                 <div style="width: ${px(w)}px; flex-shrink: 0; display: flex; justify-content: flex-end;">${logoImg}</div>
               </div>`;
@@ -380,7 +382,7 @@ export async function generateClientPdf(
             return `<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 0;">
               <div style="width: ${px(w)}px; flex-shrink: 0; display: flex; justify-content: flex-start;">${logoImg}</div>
               ${titleContainer}
-              <div style="width: ${px(w)}px; flex-shrink: 0; visibility: hidden;"></div>
+              ${tl.textAlign === "center" ? `<div style="width: ${px(w)}px; flex-shrink: 0; visibility: hidden;"></div>` : ""}
             </div>`;
           })()}
         </div>

@@ -9,7 +9,7 @@ import { Button, Checkbox, Input, Label, Select, Table, TableCell, TableHead, Ta
 import { API_BASE, DOC_TYPES, SUPPORTED_DOCUMENT_ACCEPT, SUPPORTED_DOCUMENT_EXTENSIONS, isSupportedDocumentFile } from "../lib/constants";
 import { apiFetch, reportError } from "../lib/api";
 import { formatDateTimeIST, getISTDateTimeKey, getTimestamp, stripUploadTimestampPrefix, filterInteger, filterDecimal } from "../lib/format";
-import { printViaIframe } from "../lib/printViaIframe";
+import { printViaIframe, brandHeaderRowHtml } from "../lib/printViaIframe";
 import { PRINT_BRAND_HEADER_DATA_URI, PRINT_WATERMARK_DATA_URI } from "../lib/printBrand";
 import type { DocumentItem, Notice, Patient } from "../types";
 import { applyPercentDiscount, cleanPercent, formatRupees } from "../lib/discount";
@@ -614,8 +614,8 @@ export default function ReadmitPage({ onSelect, setNotice, onReadmitComplete, oc
             
             <header>
               <div class="header-container">
-                <div class="brand-wrap">
-                  <img class="brand-logo" src="${PRINT_BRAND_HEADER_DATA_URI}" alt="HospAI Logo" />
+                <div class="brand-wrap" style="grid-column: 1 / -1;">
+                  ${brandHeaderRowHtml()}
                 </div>
               </div>
               <div class="thick-line"></div>

@@ -21,11 +21,96 @@ const fmt = (n: number) =>
     maximumFractionDigits: 0,
   });
 
+/** Month calendar that marks days that have bills: green = fully paid bills, amber = bills still due. */
+function BillCalendar({ value, onChange, paidDates, dueDates }: {
+  value: string;
+  onChange: (d: string) => void;
+  paidDates: Set<string>;
+  dueDates: Set<string>;
+}) {
+  const [open, setOpen] = useState(false);
+  const [month, setMonth] = useState(() => {
+    const base = value ? new Date(`${value}T00:00:00`) : new Date();
+    return new Date(base.getFullYear(), base.getMonth(), 1);
+  });
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const iso = (y: number, m: number, d: number) => `${y}-${pad(m + 1)}-${pad(d)}`;
+  const y = month.getFullYear();
+  const m = month.getMonth();
+  const startOffset = new Date(y, m, 1).getDay();
+  const daysInMonth = new Date(y, m + 1, 0).getDate();
+  const cells: (number | null)[] = [...Array(startOffset).fill(null), ...Array.from({ length: daysInMonth }, (_, i) => i + 1)];
+  const today = new Date().toLocaleDateString("en-CA");
+
+  return (
+    <div style={{ position: "relative" }}>
+      <button
+        type="button"
+        onClick={() => {
+          if (!open && value) setMonth(new Date(new Date(`${value}T00:00:00`).getFullYear(), new Date(`${value}T00:00:00`).getMonth(), 1));
+          setOpen((o) => !o);
+        }}
+        style={{ height: "32px", padding: "0 10px", border: "1px solid #cbd5e1", borderRadius: "8px", background: "#fff", fontSize: "0.8125rem", cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "6px" }}
+      >
+        <span>📅</span>
+        <span>{value ? value.split("-").reverse().join("-") : "Select date"}</span>
+      </button>
+      {open && (
+        <>
+          <div style={{ position: "fixed", inset: 0, zIndex: 40 }} onClick={() => setOpen(false)} />
+          <div style={{ position: "absolute", top: "36px", left: 0, zIndex: 41, width: "264px", background: "#fff", border: "1px solid #D5DEE7", borderRadius: "12px", boxShadow: "0 10px 25px rgba(15,23,42,0.18)", padding: "10px" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
+              <button type="button" onClick={() => setMonth(new Date(y, m - 1, 1))} style={{ border: 0, background: "transparent", cursor: "pointer", fontSize: "1rem" }} aria-label="Previous month">‹</button>
+              <strong style={{ fontSize: "0.875rem" }}>{month.toLocaleString("en-IN", { month: "long", year: "numeric" })}</strong>
+              <button type="button" onClick={() => setMonth(new Date(y, m + 1, 1))} style={{ border: 0, background: "transparent", cursor: "pointer", fontSize: "1rem" }} aria-label="Next month">›</button>
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", gap: "3px", textAlign: "center", fontSize: "0.75rem" }}>
+              {["S", "M", "T", "W", "T", "F", "S"].map((d, i) => (
+                <div key={i} style={{ color: "#94a3b8", fontWeight: 600, padding: "2px 0" }}>{d}</div>
+              ))}
+              {cells.map((d, i) => {
+                if (d === null) return <div key={i} />;
+                const key = iso(y, m, d);
+                const paid = paidDates.has(key);
+                const due = dueDates.has(key);
+                const selected = key === value;
+                const bg = selected ? "#1B3B5A" : paid && !due ? "#bbf7d0" : due ? "#fde68a" : "transparent";
+                return (
+                  <button
+                    key={i}
+                    type="button"
+                    title={paid && due ? "Paid and unpaid bills" : paid ? "Bills paid" : due ? "Bills due" : undefined}
+                    disabled={key > today}
+                    onClick={() => { onChange(key); setOpen(false); }}
+                    style={{
+                      height: "30px", border: key === today && !selected ? "1px solid #1B3B5A" : "1px solid transparent", borderRadius: "8px",
+                      background: bg, color: selected ? "#fff" : key > today ? "#cbd5e1" : "#0f172a",
+                      fontWeight: paid || due ? 700 : 400, cursor: key > today ? "not-allowed" : "pointer", fontSize: "0.8rem",
+                    }}
+                  >
+                    {d}
+                  </button>
+                );
+              })}
+            </div>
+            <div style={{ display: "flex", gap: "12px", marginTop: "8px", fontSize: "0.7rem", color: "#64748b" }}>
+              <span><span style={{ display: "inline-block", width: 10, height: 10, background: "#bbf7d0", borderRadius: 3, marginRight: 4 }} />Paid</span>
+              <span><span style={{ display: "inline-block", width: 10, height: 10, background: "#fde68a", borderRadius: 3, marginRight: 4 }} />Due</span>
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
 export default function PatientBillsPaymentsPage({ setNotice, onNavigate, selectedPatient, onSelectPatient }: Props) {
   const [patientSearch, setPatientSearch] = useState("");
   const [targetDate, setTargetDate] = useState(() => new Date().toISOString().split("T")[0]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Bills shown are those of one visit date; defaults to the patient's most recent bill date.
+  const [billDate, setBillDate] = useState("");
   const [activeTab, setActiveTab] = useState<"all" | "paid" | "unpaid">("all");
 
   const [patientData, setPatientData] = useState<any>(null);
@@ -98,8 +183,12 @@ export default function PatientBillsPaymentsPage({ setNotice, onNavigate, select
         setPatientData(res);
         localStorage.removeItem("selected_billing_patient");
 
-        // Automatically select unpaid bills
-        const unpaid = (res.bills || []).filter((b: any) => Number(b.due_amount ?? b.balance ?? 0) > 0);
+        // Show only the most recent visit's bills first; the calendar switches to another date.
+        const recentDate: string = (res.bills || []).map((b: any) => String(b.date || "")).sort().pop() || "";
+        setBillDate(recentDate);
+
+        // Automatically select unpaid bills of that date
+        const unpaid = (res.bills || []).filter((b: any) => (!recentDate || b.date === recentDate) && Number(b.due_amount ?? b.balance ?? 0) > 0);
         const sel: Record<number, boolean> = {};
         unpaid.forEach((b: any) => {
           const bId = Number(b.id ?? b.invoice_id);
@@ -146,7 +235,22 @@ export default function PatientBillsPaymentsPage({ setNotice, onNavigate, select
     fetchPatientBills(patientSearch);
   };
 
-  const allBills = patientData?.bills || [];
+  const allBills = (patientData?.bills || []).filter((b: any) => !billDate || String(b.date || "") === billDate);
+  const billDates: string[] = Array.from(new Set((patientData?.bills || []).map((b: any) => String(b.date || "")).filter(Boolean))) as string[];
+
+  const paidDates = new Set<string>((patientData?.bills || []).filter((b: any) => Number(b.due_amount ?? b.balance ?? 0) <= 0).map((b: any) => String(b.date || "")));
+  const dueDates = new Set<string>((patientData?.bills || []).filter((b: any) => Number(b.due_amount ?? b.balance ?? 0) > 0).map((b: any) => String(b.date || "")));
+
+  // Switching the date re-selects that date's unpaid bills so payment totals match what is on screen.
+  const changeBillDate = (d: string) => {
+    setBillDate(d);
+    const unpaidOnDate = (patientData?.bills || []).filter((b: any) => (!d || String(b.date || "") === d) && Number(b.due_amount ?? b.balance ?? 0) > 0);
+    const sel: Record<number, boolean> = {};
+    unpaidOnDate.forEach((b: any) => { sel[Number(b.id ?? b.invoice_id)] = true; });
+    setSelectedBills(sel);
+    setAmountReceived(String(unpaidOnDate.reduce((sum: number, b: any) => sum + Number(b.due_amount ?? b.balance ?? 0), 0)));
+    setExpandedBillId(unpaidOnDate.length ? Number(unpaidOnDate[0].id ?? unpaidOnDate[0].invoice_id) : null);
+  };
   const unpaidBills = allBills.filter((b: any) => Number(b.due_amount ?? b.balance ?? 0) > 0);
   const paidBills = allBills.filter((b: any) => Number(b.due_amount ?? b.balance ?? 0) <= 0);
 
@@ -449,6 +553,89 @@ export default function PatientBillsPaymentsPage({ setNotice, onNavigate, select
         </div>
       </div>
 
+      {!patientData && !loading ? (
+        <>
+          {/* Landing: shown until a patient is opened */}
+          <section style={{ background: "linear-gradient(135deg, #1B3B5A 0%, #24527d 100%)", borderRadius: "16px", padding: "34px 28px 30px", marginBottom: "1.25rem", boxShadow: "0 8px 24px rgba(27, 59, 90, 0.18)" }}>
+            <form onSubmit={handleSearchSubmit} style={{ maxWidth: "720px", margin: "0 auto", textAlign: "center" }}>
+              <div style={{ width: 52, height: 52, borderRadius: "50%", background: "rgba(255,255,255,0.14)", display: "inline-flex", alignItems: "center", justifyContent: "center", marginBottom: 14 }}>
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <rect x="2" y="5" width="20" height="14" rx="2" />
+                  <line x1="2" y1="10" x2="22" y2="10" />
+                </svg>
+              </div>
+              <h2 style={{ margin: 0, fontSize: "1.5rem", fontWeight: 800, letterSpacing: "-0.02em", color: "#ffffff" }}>Find a patient to start billing</h2>
+              <p style={{ margin: "6px 0 22px", fontSize: "14px", color: "rgba(255,255,255,0.8)" }}>
+                Search by name, UHID or bill number to review bills and record a payment.
+              </p>
+              <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", justifyContent: "center" }}>
+                <div style={{ position: "relative", flex: "1 1 280px", minWidth: 0, maxWidth: "520px" }}>
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#64748b" strokeWidth="2" strokeLinecap="round" aria-hidden="true" style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", pointerEvents: "none" }}>
+                    <circle cx="11" cy="11" r="7" /><line x1="21" y1="21" x2="16.65" y2="16.65" />
+                  </svg>
+                  <input
+                    type="text"
+                    aria-label="Search patient"
+                    className="search-input-with-icon"
+                    autoFocus
+                    placeholder="Name, UHID or bill number"
+                    value={patientSearch}
+                    onChange={(e) => setPatientSearch(e.target.value)}
+                    style={{ width: "100%", height: "48px", padding: "0 16px 0 44px", borderRadius: "12px", border: "none", outline: "none", fontSize: "14.5px", fontWeight: 500, boxSizing: "border-box", background: "#ffffff", color: "#0f172a" }}
+                  />
+                </div>
+                <button type="submit" style={{ height: "48px", padding: "0 28px", borderRadius: "12px", border: "none", background: "#ffffff", color: "#1B3B5A", fontWeight: 800, fontSize: "14.5px", cursor: "pointer" }}>
+                  Search
+                </button>
+              </div>
+              {error && <p role="alert" style={{ margin: "14px 0 0", color: "#fecaca", fontSize: "13px", fontWeight: 600 }}>{error}</p>}
+            </form>
+          </section>
+
+          {recentPatients.length > 0 && (
+            <section className="billing-card" style={{ padding: "18px 20px", marginBottom: "1.25rem" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", flexWrap: "wrap", gap: 8, marginBottom: 12 }}>
+                <h3 style={{ margin: 0, fontSize: "0.95rem", fontWeight: 700, color: "#0f172a" }}>Pending payments</h3>
+                <span style={{ fontSize: "0.8rem", color: "#64748b" }}>Pick a patient to open their bills</span>
+              </div>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(250px, 1fr))", gap: 10 }}>
+                {recentPatients.map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => { setPatientSearch(p.patient_id); fetchPatientBills(p.patient_id); }}
+                    style={{ display: "flex", alignItems: "center", gap: 12, textAlign: "left", padding: "12px 14px", background: "#F8FAFC", border: "1px solid #E2E8F0", borderRadius: 12, cursor: "pointer" }}
+                  >
+                    <span style={{ width: 38, height: 38, borderRadius: "50%", background: "#E0ECF7", color: "#1B3B5A", display: "inline-flex", alignItems: "center", justifyContent: "center", fontWeight: 800, flexShrink: 0 }}>
+                      {String(p.patient_name || "?").trim().charAt(0).toUpperCase()}
+                    </span>
+                    <span style={{ minWidth: 0, flex: 1 }}>
+                      <span style={{ display: "block", fontWeight: 700, color: "#0f172a", fontSize: "0.875rem", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.patient_name}</span>
+                      <span style={{ display: "block", fontSize: "0.75rem", color: "#64748b" }}>{p.patient_id}</span>
+                    </span>
+                    <span style={{ fontWeight: 800, color: "#b45309", fontSize: "0.85rem", whiteSpace: "nowrap" }}>₹{fmt(p.balance)}</span>
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: "16px" }}>
+            {[
+              { icon: "🧾", title: "Review bills", text: "OP, pharmacy, lab and discharge bills for any visit date." },
+              { icon: "💳", title: "Record payments", text: "Collect against one or many bills in cash, card or UPI." },
+              { icon: "📄", title: "Receipts and history", text: "Print receipts and see every earlier payment for the patient." },
+            ].map((t) => (
+              <div key={t.title} style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: "14px", padding: "20px 22px", boxShadow: "0 1px 3px rgba(15,23,42,0.04)" }}>
+                <div style={{ width: 40, height: 40, borderRadius: 10, background: "#EFF3F7", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 20, marginBottom: 12 }}>{t.icon}</div>
+                <div style={{ fontWeight: 700, color: "#0f172a", fontSize: "14.5px", marginBottom: 4 }}>{t.title}</div>
+                <div style={{ fontSize: "13px", color: "#64748b", lineHeight: 1.5 }}>{t.text}</div>
+              </div>
+            ))}
+          </div>
+        </>
+      ) : (
+        <>
       {/* 3. Search Bar */}
       <form onSubmit={handleSearchSubmit} className="billing-search-row">
         <div className="billing-search-input-box">
@@ -566,6 +753,16 @@ export default function PatientBillsPaymentsPage({ setNotice, onNavigate, select
           <div className="billing-card">
             <div className="billing-card-header" style={{ paddingBottom: 0 }}>
               <h2 className="billing-card-title">Bills for this visit</h2>
+              {patientData && (
+                <div style={{ display: "inline-flex", alignItems: "center", gap: "6px", flexWrap: "wrap" }}>
+                  <BillCalendar value={billDate} onChange={changeBillDate} paidDates={paidDates} dueDates={dueDates} />
+                  {billDates.length > 0 && billDate !== [...billDates].sort().pop() && (
+                    <button type="button" className="billing-btn-outline" style={{ fontSize: "0.8125rem" }} onClick={() => changeBillDate([...billDates].sort().pop() as string)}>
+                      Latest
+                    </button>
+                  )}
+                </div>
+              )}
               {patientData && allBills.length > 0 && (
                 <button type="button" className="billing-btn-outline" style={{ fontSize: "0.8125rem" }} onClick={handlePrintAllBills}>
                   Print all bills
@@ -618,7 +815,7 @@ export default function PatientBillsPaymentsPage({ setNotice, onNavigate, select
               ) : displayedBills.length === 0 ? (
                 <div className="billing-state-box">
                   <p style={{ margin: 0 }}>
-                    {activeTab === "all" ? "No bills for this patient visit." : `No ${activeTab} bills for this patient visit.`}
+                    {activeTab === "all" ? "No bills for this patient on the selected date." : `No ${activeTab} bills for this patient on the selected date.`}
                   </p>
                 </div>
               ) : (
@@ -670,7 +867,7 @@ export default function PatientBillsPaymentsPage({ setNotice, onNavigate, select
                           <td>
                             <div style={{ fontWeight: 600, color: "#0f172a" }}>{b.invoice_no}</div>
                             <div style={{ fontSize: "0.75rem", color: "#64748b" }}>
-                              {b.module || "General"} · {b.payment_status?.toUpperCase() || "OP"}
+                              {b.module || "General"} · {b.payment_status?.toUpperCase() || "OP"}{b.date ? ` · ${b.date}` : ""}
                             </div>
                           </td>
                           <td style={{ fontWeight: 600 }}>₹{fmt(bTotal)}</td>
@@ -945,6 +1142,8 @@ export default function PatientBillsPaymentsPage({ setNotice, onNavigate, select
           )}
         </div>
       </div>
+        </>
+      )}
 
       {/* Modal 1: Patient Journey (In-place inspection without redirect) */}
       {journeyModalOpen && (

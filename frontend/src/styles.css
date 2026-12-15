@@ -11403,6 +11403,8 @@ body {
 }
 
 .doctor-rx-field label {
+  /* The global `label` rule is a grid, which dropped the required star onto its own line under the name. */
+  display: block;
   font-size: 12px;
   font-weight: 600;
   color: #434C56;
@@ -11410,6 +11412,7 @@ body {
 
 .doctor-rx-field .req {
   color: #BA1A1A;
+  margin-left: 2px;
 }
 
 .doctor-rx-input,
@@ -11883,8 +11886,8 @@ body {
 .doctor-rx-table-wrap {
   border: 1px solid #e2e8f0;
   border-radius: 8px;
-  overflow-x: auto;
-  min-height: 240px;
+  /* No fixed min-height (it left a blank block under the rows); visible so the frequency dropdown can overlay the card. Small screens scroll horizontally via the mobile rule below. */
+  overflow: visible;
 }
 
 .doctor-rx-table {
@@ -18707,13 +18710,16 @@ button[style*="background: rgb(27, 59, 90)"]:disabled { color: rgba(255, 255, 25
 .doctor-rx-preview-column .rx-sheet-meta-grid { grid-template-columns: minmax(0, 1fr); }
 .doctor-rx-preview-column .meta-val { word-break: normal; overflow-wrap: anywhere; }
 
-/* Preview header: the logo is sized in mm for A4 and a hidden twin balances it, which left the hospital name a
-   sliver of width in this narrow card. Stack logo above name, centred (print/PDF layout is untouched). */
-.doctor-rx-preview-column .rx-sheet-header > div { flex-direction: column !important; justify-content: center !important; gap: 6px !important; padding: 0 !important; }
-.doctor-rx-preview-column .rx-sheet-header > div > div[style*="visibility: hidden"] { display: none !important; }
-.doctor-rx-preview-column .rx-sheet-header > div > div[style*="flex-shrink: 0"] { width: 100% !important; justify-content: center !important; }
-.doctor-rx-preview-column .rx-sheet-header img { max-width: 100% !important; height: auto !important; left: 0 !important; }
-.doctor-rx-preview-column .rx-sheet-title-col { flex: none !important; width: 100%; }
+/* Preview header now uses the shared letterhead row (same as every other PDF); just keep it inside the narrow card. */
+/* The live preview card is far narrower than A4, and the letterhead is sized in mm, so on screen the logo and title stack
+   (logo keeps its Left/Center/Right slot, title keeps its own alignment). Printing/PDF keep the real side-by-side row. */
+@media screen {
+  .doctor-rx-preview-column .rx-sheet-header--shared .hospai-shared-brand-row { flex-direction: column !important; align-items: stretch !important; justify-content: center !important; gap: 6px !important; min-height: 0 !important; padding: 0 !important; }
+  .doctor-rx-preview-column .rx-sheet-header--shared .hospai-shared-brand-row > div[aria-hidden="true"] { display: none !important; }
+  .doctor-rx-preview-column .rx-sheet-header--shared .hospai-shared-brand-row > div[style*="flex-shrink"] { width: 100% !important; }
+  .doctor-rx-preview-column .rx-sheet-header--shared .hospai-shared-brand-row > div[style*="flex: 1"] { flex: none !important; width: 100% !important; left: 0 !important; }
+  .doctor-rx-preview-column .rx-sheet-header--shared img { max-width: 100% !important; height: auto !important; left: 0 !important; }
+}
 
 /* Text on a dark button is always white. Two things were leaving it dark: the global `label { color: ... !important }`
    rule (a <label> styled as a button, e.g. "Upload Invoice") and a <Button> with no variant, whose secondary style

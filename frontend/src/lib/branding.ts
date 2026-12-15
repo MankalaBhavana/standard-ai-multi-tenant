@@ -11,6 +11,9 @@ export type BrandingConfig = {
   logo_alignment: "left" | "center" | "right";
   logo_offset_x_mm: number;
   logo_offset_y_mm: number;
+  title_alignment?: "left" | "center" | "right";
+  title_offset_x_mm?: number;
+  title_offset_y_mm?: number;
   auto_fit_scaling: boolean;
   footer_text: string;
   logo: BrandingAsset | null;
@@ -18,6 +21,17 @@ export type BrandingConfig = {
   logo_box_mm: [number, number];
   footer_box_mm: [number, number];
 };
+
+/** Position of the hospital title: text alignment inside its slot plus a fine X/Y shift in mm. */
+export function titleLayout(b: Pick<BrandingConfig, "title_alignment" | "title_offset_x_mm" | "title_offset_y_mm"> | null | undefined) {
+  const a = b?.title_alignment || "center";
+  return {
+    textAlign: a as "left" | "center" | "right",
+    alignItems: a === "left" ? "flex-start" : a === "right" ? "flex-end" : "center",
+    offsetX: b?.title_offset_x_mm ?? 0,
+    offsetY: b?.title_offset_y_mm ?? 0,
+  };
+}
 
 let current: BrandingConfig | null = null;
 const listeners = new Set<() => void>();

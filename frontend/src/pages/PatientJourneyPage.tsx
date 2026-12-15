@@ -706,6 +706,8 @@ export default function PatientJourneyPage({ setNotice, onNavigate, selectedPati
               </button>
             </>
           )}
+          {journey && (
+            <>
           <button type="button" onClick={() => void handleDownloadPdf()} disabled={!journey || exporting !== ""}
                   className="pharmacy-btn-outline" style={{ height: "38px", padding: "0 16px", opacity: journey ? 1 : 0.5 }}>
             {exporting === "pdf" ? "Preparing…" : "Download PDF"}
@@ -718,10 +720,60 @@ export default function PatientJourneyPage({ setNotice, onNavigate, selectedPati
                   className="pharmacy-btn-teal" style={{ height: "38px", padding: "0 16px", opacity: journey ? 1 : 0.5 }}>
             {exporting === "print" ? "Preparing…" : "🖨️ Print journey"}
           </button>
+            </>
+          )}
         </div>
       </div>
 
-      <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", marginBottom: "1.25rem" }}>
+      {!journey ? (
+        <section
+          style={{
+            background: "linear-gradient(135deg, #1B3B5A 0%, #24527d 100%)",
+            borderRadius: "16px",
+            padding: "36px 32px 32px",
+            marginBottom: "1.25rem",
+            color: "#ffffff",
+            boxShadow: "0 8px 24px rgba(27, 59, 90, 0.18)",
+          }}
+        >
+          <div style={{ maxWidth: "720px", margin: "0 auto", textAlign: "center" }}>
+            <div style={{ width: 52, height: 52, borderRadius: "50%", background: "rgba(255,255,255,0.14)", display: "inline-flex", alignItems: "center", justifyContent: "center", marginBottom: 14 }}>
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
+              </svg>
+            </div>
+            <h2 style={{ margin: 0, fontSize: "1.5rem", fontWeight: 800, letterSpacing: "-0.02em", color: "#ffffff" }}>Find a patient</h2>
+            <p style={{ margin: "6px 0 22px", fontSize: "14px", color: "rgba(255,255,255,0.8)" }}>
+              Search by name, UHID or phone to open the full registration-to-discharge journey.
+            </p>
+            <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", justifyContent: "center" }}>
+              <div style={{ position: "relative", flex: "1 1 280px", minWidth: 0, maxWidth: "520px" }}>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#64748b" strokeWidth="2" strokeLinecap="round" aria-hidden="true" style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", pointerEvents: "none" }}>
+                  <circle cx="11" cy="11" r="7" /><line x1="21" y1="21" x2="16.65" y2="16.65" />
+                </svg>
+                <input
+                  type="text" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && void handleSearch()}
+                  placeholder="Patient name or UHID, e.g. PAT-20260920-0024"
+                  aria-label="Search patient"
+                  className="search-input-with-icon"
+                  autoFocus
+                  style={{ width: "100%", height: "48px", padding: "0 16px 0 44px", fontWeight: 500, borderRadius: "12px", border: "none", outline: "none", fontSize: "14.5px", boxSizing: "border-box", background: "#ffffff", color: "#0f172a" }}
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => void handleSearch()}
+                disabled={searching}
+                style={{ height: "48px", padding: "0 28px", borderRadius: "12px", border: "none", background: "#ffffff", color: "#1B3B5A", fontWeight: 800, fontSize: "14.5px", cursor: searching ? "not-allowed" : "pointer" }}
+              >
+                {searching ? "Searching…" : "Search"}
+              </button>
+            </div>
+          </div>
+        </section>
+      ) : (
+        <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", marginBottom: "1.25rem" }}>
         <input
           type="text" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && void handleSearch()}
@@ -732,6 +784,7 @@ export default function PatientJourneyPage({ setNotice, onNavigate, selectedPati
           {searching ? "Searching…" : "Search"}
         </button>
       </div>
+      )}
 
       {candidates.length > 0 && (
         <div style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: "14px", marginBottom: "1.25rem", overflow: "hidden" }}>
@@ -756,8 +809,18 @@ export default function PatientJourneyPage({ setNotice, onNavigate, selectedPati
       )}
 
       {!journey && (
-        <div style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: "14px", padding: "40px", textAlign: "center", color: "#64748b" }}>
-          Search a real patient by name or UHID to see their full registration-to-discharge journey, itemized charges and payments.
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: "16px" }}>
+          {[
+            { icon: "🧭", title: "Visits in time order", text: "Registration, OP, IPD and emergency encounters on one timeline." },
+            { icon: "🧾", title: "Services and charges", text: "Consultations, pharmacy, diagnostics and every itemized charge." },
+            { icon: "💳", title: "Payments and discharge", text: "Receipts, outstanding balance and the discharge summary." },
+          ].map((t) => (
+            <div key={t.title} style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: "14px", padding: "20px 22px", boxShadow: "0 1px 3px rgba(15,23,42,0.04)" }}>
+              <div style={{ width: 40, height: 40, borderRadius: 10, background: "#EFF3F7", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 20, marginBottom: 12 }}>{t.icon}</div>
+              <div style={{ fontWeight: 700, color: "#0f172a", fontSize: "14.5px", marginBottom: 4 }}>{t.title}</div>
+              <div style={{ fontSize: "13px", color: "#64748b", lineHeight: 1.5 }}>{t.text}</div>
+            </div>
+          ))}
         </div>
       )}
 

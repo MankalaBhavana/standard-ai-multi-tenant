@@ -19,6 +19,9 @@ export default function BrandingPage({ setNotice }: Props) {
   const [titleFontSize, setTitleFontSize] = useState("");
   const [footerText, setFooterText] = useState("");
   const [alignment, setAlignment] = useState<Alignment>("left");
+  const [titleAlign, setTitleAlign] = useState<Alignment>("center");
+  const [titleOffX, setTitleOffX] = useState("0");
+  const [titleOffY, setTitleOffY] = useState("0");
   const [offsetX, setOffsetX] = useState("0");
   const [offsetY, setOffsetY] = useState("0");
   const [autoFit, setAutoFit] = useState(true);
@@ -57,6 +60,9 @@ export default function BrandingPage({ setNotice }: Props) {
     setTitleFontSize(data.title_font_size_pt != null ? String(data.title_font_size_pt) : "");
     setFooterText(data.footer_text || "");
     setAlignment(data.logo_alignment || "left");
+    setTitleAlign(data.title_alignment || "center");
+    setTitleOffX(String(data.title_offset_x_mm ?? 0));
+    setTitleOffY(String(data.title_offset_y_mm ?? 0));
     setOffsetX(String(data.logo_offset_x_mm ?? 0));
     setOffsetY(String(data.logo_offset_y_mm ?? 0));
     setAutoFit(data.auto_fit_scaling !== false);
@@ -116,6 +122,9 @@ export default function BrandingPage({ setNotice }: Props) {
           title_font_size_pt: customPt != null && !isNaN(customPt) ? customPt : null,
           footer_text: footerText,
           logo_alignment: alignment,
+          title_alignment: titleAlign,
+          title_offset_x_mm: Number(titleOffX) || 0,
+          title_offset_y_mm: Number(titleOffY) || 0,
           logo_offset_x_mm: Number(offsetX) || 0,
           logo_offset_y_mm: Number(offsetY) || 0,
           auto_fit_scaling: autoFit,
@@ -140,7 +149,7 @@ export default function BrandingPage({ setNotice }: Props) {
       await apiFetch("/api/branding/footer", { method: "DELETE" });
       const data = await apiFetch<BrandingConfig>("/api/branding", {
         method: "PUT",
-        body: JSON.stringify({ hospital_title: "", title_font_size_pt: null, footer_text: "", logo_alignment: "left", logo_offset_x_mm: 0, logo_offset_y_mm: 0, auto_fit_scaling: true }),
+        body: JSON.stringify({ hospital_title: "", title_font_size_pt: null, footer_text: "", logo_alignment: "left", title_alignment: "center", title_offset_x_mm: 0, title_offset_y_mm: 0, logo_offset_x_mm: 0, logo_offset_y_mm: 0, auto_fit_scaling: true }),
       });
       hydrate(data);
       applyBranding(null);
@@ -176,7 +185,7 @@ export default function BrandingPage({ setNotice }: Props) {
     ? customPt
     : (maxLineLen <= 20 ? 18 : maxLineLen <= 32 ? 15.5 : maxLineLen <= 48 ? 13.5 : maxLineLen <= 65 ? 11.5 : 10);
   const titleEl = titleLines.length ? (
-    <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 2, textAlign: "center" }}>
+    <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", alignItems: titleAlign === "left" ? "flex-start" : titleAlign === "right" ? "flex-end" : "center", justifyContent: "center", gap: 2, textAlign: titleAlign, position: "relative", left: (Number(titleOffX) || 0) * PX_PER_MM, top: (Number(titleOffY) || 0) * PX_PER_MM }}>
       {titleLines.map((line, idx) => (
         <div
           key={idx}
@@ -272,6 +281,31 @@ export default function BrandingPage({ setNotice }: Props) {
                     {pt} pt
                   </Button>
                 ))}
+              </div>
+            </div>
+          </div>
+
+          <div style={{ marginTop: 14 }}>
+            <div className="muted" style={{ fontSize: 12, fontWeight: 600, marginBottom: 6 }}>Title position</div>
+            <div className="branding-seg" role="group" aria-label="Title alignment">
+              {(["left", "center", "right"] as Alignment[]).map((a) => (
+                <Button key={a} variant={titleAlign === a ? "primary" : "secondary"} size="sm" aria-pressed={titleAlign === a} onClick={() => setTitleAlign(a)}>
+                  {a[0].toUpperCase() + a.slice(1)}
+                </Button>
+              ))}
+            </div>
+            <div style={{ display: "flex", gap: 16, alignItems: "center", flexWrap: "wrap", marginTop: 10 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <label htmlFor="branding-title-offset-x" className="muted" style={{ fontSize: 12, fontWeight: 500, whiteSpace: "nowrap" }}>X offset (mm)</label>
+                <div style={{ width: 90 }}>
+                  <Input id="branding-title-offset-x" type="number" min={-30} max={30} step={0.5} data-allow-wheel="true" value={titleOffX} onChange={(e) => setTitleOffX(e.target.value)} />
+                </div>
+              </div>
+              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <label htmlFor="branding-title-offset-y" className="muted" style={{ fontSize: 12, fontWeight: 500, whiteSpace: "nowrap" }}>Y offset (mm)</label>
+                <div style={{ width: 90 }}>
+                  <Input id="branding-title-offset-y" type="number" min={-30} max={30} step={0.5} data-allow-wheel="true" value={titleOffY} onChange={(e) => setTitleOffY(e.target.value)} />
+                </div>
               </div>
             </div>
           </div>
@@ -410,9 +444,11 @@ export default function BrandingPage({ setNotice }: Props) {
                     <div style={{ width: "100%", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 6 }}>
                       <div>{logoEl}</div>
                       {titleEl}
+                      {titleAlign === "center" && <div style={{ width: lw * PX_PER_MM, flexShrink: 0 }} aria-hidden="true" />}
                     </div>
                   ) : alignment === "right" ? (
                     <div style={{ width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
+                      {titleAlign === "center" && <div style={{ width: lw * PX_PER_MM, flexShrink: 0 }} aria-hidden="true" />}
                       {titleEl}
                       <div style={{ width: lw * PX_PER_MM, flexShrink: 0, display: "flex", justifyContent: "flex-end" }}>{logoEl}</div>
                     </div>
