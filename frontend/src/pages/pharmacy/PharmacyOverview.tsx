@@ -1062,7 +1062,7 @@ export default function PharmacyOverview({ setNotice, onNavigate }: Props) {
       {/* ========================================================================= */}
       {/* 5. SALES & ACTIVITY ANALYTICS + STOCK HEALTH (2-COLUMN GRID) */}
       {/* ========================================================================= */}
-      <div style={{ display: "grid", gridTemplateColumns: "1.3fr 1fr", gap: "14px", marginBottom: "1.25rem" }}>
+      <div className="resp-grid-main-aside" style={{ gap: "14px", marginBottom: "1.25rem" }}>
         {/* Sales / Activity Analytics Chart */}
         <div
           style={{
@@ -1071,9 +1071,10 @@ export default function PharmacyOverview({ setNotice, onNavigate }: Props) {
             borderRadius: "10px",
             padding: "16px 20px",
             boxShadow: "0 1px 3px rgba(0,0,0,0.03)",
+            minWidth: 0,
           }}
         >
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "14px" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px", marginBottom: "14px" }}>
             <div>
               <h2 style={{ fontSize: "14px", fontWeight: 700, margin: 0, color: "#0f172a" }}>
                 Sales & Consumption Trends
@@ -1109,7 +1110,7 @@ export default function PharmacyOverview({ setNotice, onNavigate }: Props) {
           </div>
 
           {/* Bar Chart representation */}
-          <div style={{ height: "180px", display: "flex", alignItems: "flex-end", gap: "18px", paddingBottom: "10px", borderBottom: "1px solid #f1f5f9" }}>
+          <div style={{ height: "180px", display: "flex", alignItems: "flex-end", gap: "clamp(4px, 1.5vw, 18px)", paddingBottom: "10px", borderBottom: "1px solid #f1f5f9" }}>
             {chartBars.map((b, idx) => {
               const total = b.op + b.ip + b.er;
               const heightPct = Math.min(100, Math.max(12, (total / maxChartVal) * 100));
@@ -1147,7 +1148,7 @@ export default function PharmacyOverview({ setNotice, onNavigate }: Props) {
           </div>
 
           {/* Legend */}
-          <div style={{ display: "flex", gap: "16px", marginTop: "10px", fontSize: "11.5px", fontWeight: 600 }}>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "8px 16px", marginTop: "10px", fontSize: "11.5px", fontWeight: 600 }}>
             <span style={{ display: "flex", alignItems: "center", gap: "6px" }}>
               <span style={{ width: "10px", height: "10px", borderRadius: "2px", background: "#1B3B5A" }} />
               <span>OP Dispense</span>
@@ -1271,7 +1272,7 @@ export default function PharmacyOverview({ setNotice, onNavigate }: Props) {
       {/* ========================================================================= */}
       {/* 6. EXPIRY MONITORING + LOW STOCK ALERTS (2-COLUMN GRID) */}
       {/* ========================================================================= */}
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "14px", marginBottom: "1.25rem" }}>
+      <div className="resp-grid-2" style={{ gap: "14px", marginBottom: "1.25rem" }}>
         {/* Expiry Control Panel */}
         <div
           style={{
@@ -1467,7 +1468,7 @@ export default function PharmacyOverview({ setNotice, onNavigate }: Props) {
             </p>
           </div>
 
-          <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "10px", alignItems: "center" }}>
             {/* Top 5 / Top 10 Toggle */}
             <div style={{ display: "flex", gap: "4px", background: "#f1f5f9", padding: "3px", borderRadius: "8px" }}>
               <button
@@ -1694,7 +1695,7 @@ export default function PharmacyOverview({ setNotice, onNavigate }: Props) {
               Unified audit log across OP Dispensations, Inpatient Issues, and Emergency Orders
             </p>
           </div>
-          <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "10px" }}>
             <button
               type="button"
               onClick={() => handlePrintRecentOperations()}
@@ -2099,7 +2100,7 @@ export default function PharmacyOverview({ setNotice, onNavigate }: Props) {
             <div style={{ fontSize: "12px", fontWeight: 700, color: "#991b1b", marginBottom: "6px" }}>
               1. Search Emergency Patient (by UHID, Emergency No., Name, Mobile)
             </div>
-            <div style={{ display: "flex", gap: "8px" }}>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
               <Input
                 placeholder="Enter UHID, Name, or Mobile..."
                 value={erPatientQuery}
@@ -2194,7 +2195,7 @@ export default function PharmacyOverview({ setNotice, onNavigate }: Props) {
             </div>
 
             {erSelectedBatch && (
-              <div style={{ marginTop: "8px", display: "flex", gap: "14px", alignItems: "center", fontSize: "12px" }}>
+              <div style={{ marginTop: "8px", display: "flex", flexWrap: "wrap", gap: "14px", alignItems: "center", fontSize: "12px" }}>
                 <div>
                   <strong>Selected:</strong> {erSelectedBatch.medicine_name} (Batch {erSelectedBatch.batch_no})
                 </div>
@@ -2222,13 +2223,14 @@ export default function PharmacyOverview({ setNotice, onNavigate }: Props) {
             <div style={{ fontSize: "12px", fontWeight: 700, color: "#0f172a", marginBottom: "8px" }}>
               3. Emergency Billing & Charging Policy
             </div>
-            <div style={{ display: "flex", gap: "16px", marginBottom: "10px" }}>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: "16px", marginBottom: "10px" }}>
               <label style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "12px", cursor: "pointer" }}>
                 <input
                   type="radio"
                   name="erBillingMode"
                   checked={erBillingMode === "IMMEDIATE_PAYMENT"}
                   onChange={() => setErBillingMode("IMMEDIATE_PAYMENT")}
+                  style={{ width: "auto", flexShrink: 0 }}
                 />
                 <span>Immediate Payment (Emergency Invoice)</span>
               </label>
@@ -2238,13 +2240,14 @@ export default function PharmacyOverview({ setNotice, onNavigate }: Props) {
                   name="erBillingMode"
                   checked={erBillingMode === "EMERGENCY_ACCOUNT"}
                   onChange={() => setErBillingMode("EMERGENCY_ACCOUNT")}
+                  style={{ width: "auto", flexShrink: 0 }}
                 />
                 <span>Post to Emergency Encounter Running Account</span>
               </label>
             </div>
 
             {erBillingMode === "IMMEDIATE_PAYMENT" && (
-              <div style={{ display: "flex", alignItems: "center", gap: "12px", fontSize: "12px" }}>
+              <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "12px", fontSize: "12px" }}>
                 <span>Payment Mode:</span>
                 <select
                   value={erPaymentMode}

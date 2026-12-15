@@ -691,6 +691,10 @@ DEFAULT_STORE_LOCATIONS = [
 
 
 def _ensure_pharmacy_settings_table(db: Session) -> None:
+    # The application login may not create tables; once the table is there there is nothing to do (and
+    # CREATE TABLE IF NOT EXISTS would still fail on the schema privilege check).
+    if db.execute(text("SELECT to_regclass('pharmacy_settings') IS NOT NULL")).scalar():
+        return
     db.execute(text("""
         CREATE TABLE IF NOT EXISTS pharmacy_settings (
             hospital_id INTEGER NOT NULL DEFAULT 1,

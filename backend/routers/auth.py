@@ -21,11 +21,15 @@ import legacy_queries as lq
 router = APIRouter(prefix="/api", tags=["auth"])
 
 
+def shared_accounts_enabled() -> bool:
+    return (os.getenv("SHARED_ACCOUNTS") or "").strip().lower() in ("1", "true", "on", "yes")
+
+
 def require_shared_accounts():
     """One login across several hospitals needs accounts that span hospitals. With a database per hospital
     each hospital's users are fully separate, so these routes are off unless SHARED_ACCOUNTS=true (only
     meaningful while hospitals still share one database)."""
-    if (os.getenv("SHARED_ACCOUNTS") or "").strip().lower() not in ("1", "true", "on", "yes"):
+    if not shared_accounts_enabled():
         raise HTTPException(status_code=404, detail="Not found")
 
 
@@ -134,8 +138,12 @@ def select_hospital(request: Request, response: Response, payload: dict = Body(.
     return {"user": _open_session(request, response, db, user_row, profile), "memberships": accounts.list_memberships(db, account_id)}
 
 
-@router.get("/auth/memberships", dependencies=_SHARED)
+@router.get("/auth/memberships")
 def auth_memberships(request: Request, user: dict = Depends(get_current_user), db: Session = Depends(get_db)):
+    # The app asks on every page load. With shared accounts off there is simply nothing to switch to; answering
+    # 404 only put an error in the browser console.
+    if not shared_accounts_enabled():
+        return {"memberships": [], "current_hospital_id": user.get("hospital_id")}
     if user.get("org_session"):  # a group admin's session never exposes the borrowed account
         return {"memberships": [], "current_hospital_id": user.get("hospital_id")}
     current = accounts.session_membership(db, _request_session_token(request))

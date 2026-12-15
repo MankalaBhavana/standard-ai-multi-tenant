@@ -29,8 +29,8 @@ export default function HospitalSelectView({ memberships, onSelect, onCancel }: 
   };
 
   return (
-    <div className="login-shell" style={{ display: "flex", minHeight: "100vh", alignItems: "center", justifyContent: "center" }}>
-      <div className="login-panel-inner" style={{ maxWidth: 440, width: "100%", padding: "2rem" }}>
+    <div className="login-shell" style={{ display: "flex", minHeight: "100vh", alignItems: "center", justifyContent: "center", padding: "16px" }}>
+      <div className="login-panel-inner hospital-select-inner" style={{ maxWidth: 440, width: "100%", padding: "1.25rem" }}>
         <div className="login-brand"><BrandLogo /></div>
         <h2 className="login-title">Choose a hospital</h2>
         <p className="login-subtitle">Your account has access to more than one hospital.</p>

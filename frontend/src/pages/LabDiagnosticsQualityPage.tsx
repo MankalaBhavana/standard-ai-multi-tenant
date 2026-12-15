@@ -157,45 +157,51 @@ export default function LabDiagnosticsQualityPage({ setNotice }: Props) {
         <div className="diag-split diag-split-even">
           <div className="diag-card">
             <div className="diag-card-header"><h3>Quality control runs</h3></div>
-            <table className="diag-data-table">
-              <thead><tr><th>Equipment</th><th>Outcome</th><th>Run at</th></tr></thead>
-              <tbody>
-                {qcRuns.slice(0, 8).map((r) => (
-                  <tr key={r.id}>
-                    <td>{r.equipment_name}</td>
-                    <td><span className={`diag-badge ${qcOutcomeBadgeClass(r.outcome)}`}>{r.outcome}</span></td>
-                    <td>{new Date(r.run_at).toLocaleString()}</td>
-                  </tr>
-                ))}
-                {qcRuns.length === 0 && <tr><td colSpan={3} className="diag-empty">No QC runs recorded.</td></tr>}
-              </tbody>
-            </table>
+            <div className="table-wrap">
+              <table className="diag-data-table">
+                <thead><tr><th>Equipment</th><th>Outcome</th><th>Run at</th></tr></thead>
+                <tbody>
+                  {qcRuns.slice(0, 8).map((r) => (
+                    <tr key={r.id}>
+                      <td>{r.equipment_name}</td>
+                      <td><span className={`diag-badge ${qcOutcomeBadgeClass(r.outcome)}`}>{r.outcome}</span></td>
+                      <td>{new Date(r.run_at).toLocaleString()}</td>
+                    </tr>
+                  ))}
+                  {qcRuns.length === 0 && <tr><td colSpan={3} className="diag-empty">No QC runs recorded.</td></tr>}
+                </tbody>
+              </table>
+            </div>
           </div>
           <div className="diag-card">
             <div className="diag-card-header"><h3>Equipment readiness</h3></div>
-            <table className="diag-data-table">
-              <thead><tr><th>Equipment</th><th>Status</th><th>Maintenance due</th></tr></thead>
-              <tbody>
-                {equipment.map((e) => (
-                  <tr key={e.id}>
-                    <td>{e.name}</td>
-                    <td><span className={`diag-badge ${equipmentStatusBadgeClass(e.operational_status)}`}>{e.operational_status.replace("_", " ")}</span></td>
-                    <td>{e.next_maintenance_date || "-"}</td>
-                  </tr>
-                ))}
-                {equipment.length === 0 && <tr><td colSpan={3} className="diag-empty">No equipment registered.</td></tr>}
-              </tbody>
-            </table>
+            <div className="table-wrap">
+              <table className="diag-data-table">
+                <thead><tr><th>Equipment</th><th>Status</th><th>Maintenance due</th></tr></thead>
+                <tbody>
+                  {equipment.map((e) => (
+                    <tr key={e.id}>
+                      <td>{e.name}</td>
+                      <td><span className={`diag-badge ${equipmentStatusBadgeClass(e.operational_status)}`}>{e.operational_status.replace("_", " ")}</span></td>
+                      <td>{e.next_maintenance_date || "-"}</td>
+                    </tr>
+                  ))}
+                  {equipment.length === 0 && <tr><td colSpan={3} className="diag-empty">No equipment registered.</td></tr>}
+                </tbody>
+              </table>
+            </div>
           </div>
           <div className="diag-card diag-form-full" style={{ gridColumn: "1 / -1" }}>
             <div className="diag-card-header"><h3>Lots expiring within 14 days</h3></div>
-            <table className="diag-data-table">
-              <thead><tr><th>Item</th><th>Lot</th><th>Expiry</th></tr></thead>
-              <tbody>
-                {expiringLots.map((l) => <tr key={l.id}><td>{l.item_name}</td><td>{l.lot_no}</td><td>{l.expiry_date}</td></tr>)}
-                {expiringLots.length === 0 && <tr><td colSpan={3} className="diag-empty">Nothing expiring soon.</td></tr>}
-              </tbody>
-            </table>
+            <div className="table-wrap">
+              <table className="diag-data-table">
+                <thead><tr><th>Item</th><th>Lot</th><th>Expiry</th></tr></thead>
+                <tbody>
+                  {expiringLots.map((l) => <tr key={l.id}><td>{l.item_name}</td><td>{l.lot_no}</td><td>{l.expiry_date}</td></tr>)}
+                  {expiringLots.length === 0 && <tr><td colSpan={3} className="diag-empty">Nothing expiring soon.</td></tr>}
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
       )}
@@ -204,23 +210,25 @@ export default function LabDiagnosticsQualityPage({ setNotice }: Props) {
         <div className="diag-split diag-split-even">
           <div className="diag-card">
             <div className="diag-card-header"><h3>Open holds</h3><Button size="sm" variant="primary" onClick={() => setQcModalOpen(true)}>Record QC</Button></div>
-            <table className="diag-data-table">
-              <thead><tr><th>Equipment</th><th>Scope</th><th>Status</th><th></th></tr></thead>
-              <tbody>
-                {qcHolds.map((h) => (
-                  <tr key={h.id} className={selectedHold?.id === h.id ? "diag-row-active" : ""}>
-                    <td>{h.equipment_name}</td>
-                    <td>{h.scope}{h.service_name ? ` (${h.service_name})` : ""}</td>
-                    <td>
-                      <span className="diag-badge diag-badge-critical">{h.status.replace(/_/g, " ")}</span>
-                      {!!h.affected_items?.length && <span className="diag-badge diag-badge-critical" style={{ marginLeft: 4 }}>{h.affected_items.length} test(s) to review</span>}
-                    </td>
-                    <td><Button size="sm" variant="secondary" onClick={() => setSelectedHold(h)}>Review</Button></td>
-                  </tr>
-                ))}
-                {qcHolds.length === 0 && <tr><td colSpan={4} className="diag-empty">No open holds. All equipment clear.</td></tr>}
-              </tbody>
-            </table>
+            <div className="table-wrap">
+              <table className="diag-data-table">
+                <thead><tr><th>Equipment</th><th>Scope</th><th>Status</th><th></th></tr></thead>
+                <tbody>
+                  {qcHolds.map((h) => (
+                    <tr key={h.id} className={selectedHold?.id === h.id ? "diag-row-active" : ""}>
+                      <td>{h.equipment_name}</td>
+                      <td>{h.scope}{h.service_name ? ` (${h.service_name})` : ""}</td>
+                      <td>
+                        <span className="diag-badge diag-badge-critical">{h.status.replace(/_/g, " ")}</span>
+                        {!!h.affected_items?.length && <span className="diag-badge diag-badge-critical" style={{ marginLeft: 4 }}>{h.affected_items.length} test(s) to review</span>}
+                      </td>
+                      <td><Button size="sm" variant="secondary" onClick={() => setSelectedHold(h)}>Review</Button></td>
+                    </tr>
+                  ))}
+                  {qcHolds.length === 0 && <tr><td colSpan={4} className="diag-empty">No open holds. All equipment clear.</td></tr>}
+                </tbody>
+              </table>
+            </div>
           </div>
           <div className="diag-card">
             {!selectedHold && <p className="muted">Select a hold to record corrective action, repeat QC, or release.</p>}
@@ -241,7 +249,8 @@ export default function LabDiagnosticsQualityPage({ setNotice }: Props) {
       {tab === "equipment" && (
         <div className="diag-card">
           <div className="diag-card-header"><h3>Equipment</h3><Button size="sm" variant="primary" onClick={() => setEquipModalOpen(true)}>+ Add equipment</Button></div>
-          <table className="diag-data-table">
+          <div className="table-wrap">
+            <table className="diag-data-table">
             <thead><tr><th>Asset ID</th><th>Name</th><th>Type</th><th>Status</th><th>Calibration due</th><th>Responsible</th><th></th></tr></thead>
             <tbody>
               {equipment.map((e) => (
@@ -265,14 +274,16 @@ export default function LabDiagnosticsQualityPage({ setNotice }: Props) {
               ))}
               {equipment.length === 0 && <tr><td colSpan={7} className="diag-empty">No equipment registered yet.</td></tr>}
             </tbody>
-          </table>
+            </table>
+          </div>
         </div>
       )}
 
       {tab === "reagents" && (
         <div className="diag-card">
           <div className="diag-card-header"><h3>Reagents & lots</h3><Button size="sm" variant="primary" onClick={() => setLotModalOpen(true)}>+ Receive lot</Button></div>
-          <table className="diag-data-table">
+          <div className="table-wrap">
+            <table className="diag-data-table">
             <thead><tr><th>Item</th><th>Lot</th><th>Quantity</th><th>Expiry</th><th>Status</th><th></th></tr></thead>
             <tbody>
               {lots.map((l) => (
@@ -294,7 +305,8 @@ export default function LabDiagnosticsQualityPage({ setNotice }: Props) {
               ))}
               {lots.length === 0 && <tr><td colSpan={6} className="diag-empty">No reagent lots recorded.</td></tr>}
             </tbody>
-          </table>
+            </table>
+          </div>
         </div>
       )}
 
@@ -540,10 +552,12 @@ function MaintenanceForm({ equipmentId, logs, setNotice, onSaved }: { equipmentI
   return (
     <div>
       {logs.length > 0 && (
-        <table className="diag-data-table" style={{ marginBottom: "1rem" }}>
-          <thead><tr><th>Date</th><th>Type</th><th>Status</th></tr></thead>
-          <tbody>{logs.slice(0, 5).map((l) => <tr key={l.id}><td>{l.service_date || "-"}</td><td>{l.service_type || "-"}</td><td>{l.completion_status}</td></tr>)}</tbody>
-        </table>
+        <div className="table-wrap" style={{ marginBottom: "1rem" }}>
+          <table className="diag-data-table">
+            <thead><tr><th>Date</th><th>Type</th><th>Status</th></tr></thead>
+            <tbody>{logs.slice(0, 5).map((l) => <tr key={l.id}><td>{l.service_date || "-"}</td><td>{l.service_type || "-"}</td><td>{l.completion_status}</td></tr>)}</tbody>
+          </table>
+        </div>
       )}
       <div className="diag-form-grid">
         <div><Label>Service type</Label><Input value={serviceType} onChange={(e) => setServiceType(e.target.value)} placeholder="Preventive / Repair / Calibration" /></div>

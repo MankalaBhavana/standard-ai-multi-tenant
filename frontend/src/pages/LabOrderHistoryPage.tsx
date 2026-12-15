@@ -152,7 +152,7 @@ const LabOrderHistoryPage = forwardRef<HTMLDivElement, Props>(function LabOrderH
             aria-label="Filter by payment mode"
             value={paymentMode}
             onChange={(e) => setPaymentMode(e.target.value)}
-            style={{ width: "auto", minWidth: 160 }}
+            style={{ width: "auto", minWidth: 0, flex: "1 1 160px" }}
           >
             <option value="ALL">All Payment Modes</option>
             <option value="cash">Cash</option>
@@ -225,32 +225,34 @@ const LabOrderHistoryPage = forwardRef<HTMLDivElement, Props>(function LabOrderH
               })()}
             </div>
             {order.visit_address && <p className="muted" style={{ margin: "0 0 0.5rem" }}>Home visit: {order.visit_address}{order.visit_scheduled_at ? `, ${new Date(order.visit_scheduled_at).toLocaleString()}` : ""}{order.visit_status ? ` (${order.visit_status})` : ""}</p>}
-            <table className="diag-data-table">
-              <thead><tr><th>Test</th><th>Amount</th><th>Status</th><th>Processed</th><th></th></tr></thead>
-              <tbody>
-                {order.items.map((i) => (
-                  <tr key={i.id}>
-                    <td>{i.service_name}</td><td>{money(i.amount)}</td>
-                    <td><span className={`diag-badge ${i.cancelled_at ? "diag-badge-muted" : "diag-badge-info"}`}>{i.cancelled_at ? "cancelled" : i.progress_status}</span></td>
-                    <td title={i.routing_reason || ""}>{i.routing ? ROUTING_LABELS[i.routing] || i.routing : "In-house"}</td>
-                    <td style={{ whiteSpace: "nowrap" }}>
-                      {onNavigate && !i.cancelled_at && ["results_entered", "exam_completed", "authorized", "released"].includes(i.progress_status) && (
-                        <Button size="sm" variant="ghost" onClick={() => { setDetail(null); void openReportForItem(i.id, i.department_type === "IMAGING" ? "IMAGING" : "LAB", onNavigate); }}>Report</Button>
-                      )}
-                      {order.status === "confirmed" && !i.cancelled_at && CANCELLABLE.has(i.progress_status) && (
-                        <Button size="sm" variant="ghost" onClick={() => { setCancelItem(i); setCancelReason(""); }}>Cancel</Button>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-                {Number(order.home_visit_fee || 0) > 0 && <tr><td>Home visit fee</td><td>{money(order.home_visit_fee)}</td><td /><td /><td /></tr>}
-              </tbody>
-            </table>
+            <div className="table-wrap">
+              <table className="diag-data-table">
+                <thead><tr><th>Test</th><th>Amount</th><th>Status</th><th>Processed</th><th></th></tr></thead>
+                <tbody>
+                  {order.items.map((i) => (
+                    <tr key={i.id}>
+                      <td>{i.service_name}</td><td>{money(i.amount)}</td>
+                      <td><span className={`diag-badge ${i.cancelled_at ? "diag-badge-muted" : "diag-badge-info"}`}>{i.cancelled_at ? "cancelled" : i.progress_status}</span></td>
+                      <td title={i.routing_reason || ""}>{i.routing ? ROUTING_LABELS[i.routing] || i.routing : "In-house"}</td>
+                      <td style={{ whiteSpace: "nowrap" }}>
+                        {onNavigate && !i.cancelled_at && ["results_entered", "exam_completed", "authorized", "released"].includes(i.progress_status) && (
+                          <Button size="sm" variant="ghost" onClick={() => { setDetail(null); void openReportForItem(i.id, i.department_type === "IMAGING" ? "IMAGING" : "LAB", onNavigate); }}>Report</Button>
+                        )}
+                        {order.status === "confirmed" && !i.cancelled_at && CANCELLABLE.has(i.progress_status) && (
+                          <Button size="sm" variant="ghost" onClick={() => { setCancelItem(i); setCancelReason(""); }}>Cancel</Button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                  {Number(order.home_visit_fee || 0) > 0 && <tr><td>Home visit fee</td><td>{money(order.home_visit_fee)}</td><td /><td /><td /></tr>}
+                </tbody>
+              </table>
+            </div>
 
             {cancelItem && (
               <div className="diag-note-box" style={{ marginTop: "0.6rem" }}>
                 <strong>Cancel {cancelItem.service_name}?</strong> Anything already paid for it is refunded.
-                <div style={{ display: "flex", gap: 8, marginTop: 6 }}>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 6 }}>
                   <Input placeholder="Reason *" value={cancelReason} onChange={(e) => setCancelReason(e.target.value)} />
                   <Button size="sm" variant="destructive" disabled={busy || !cancelReason.trim()} onClick={() => void cancelTest()}>Cancel test</Button>
                   <Button size="sm" variant="ghost" onClick={() => setCancelItem(null)}>Keep</Button>

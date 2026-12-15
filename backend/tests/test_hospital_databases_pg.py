@@ -209,7 +209,9 @@ class HospitalDatabaseTests(unittest.TestCase):
         with mock.patch.dict(os.environ, {"SHARED_ACCOUNTS": ""}):
             for path in ("/api/auth/account-login", "/api/auth/select-hospital", "/api/auth/switch-hospital"):
                 self.assertEqual(call("POST", path, body={})[0], 404, path)
-            self.assertEqual(call("GET", "/api/auth/memberships")[0], 404)
+            # A plain read the app makes on every page load: no longer a 404 when the feature is off (it needs a
+            # session like any other call, and answers with an empty list once signed in).
+            self.assertEqual(call("GET", "/api/auth/memberships")[0], 401)
 
     def test_organization_report_reads_each_hospital_from_its_own_database(self):
         a, _ = self.new_hospital(admin_user="oa")

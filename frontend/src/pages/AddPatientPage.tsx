@@ -61,6 +61,16 @@ const clampPainScore = (v: string): string => {
   return String(Math.min(10, parseInt(digits, 10)));
 };
 
+const TITLE_OPTIONS = ["Mr", "Mrs", "Ms"] as const;
+
+/** Split a stored name like "Ms. Asha" into its title and the plain name. */
+function splitTitle(name: string): { title: string; rest: string } {
+  const m = String(name || "").trim().match(/^(Mr|Mrs|Ms)\.?\s+(.*)$/i);
+  if (!m) return { title: "", rest: String(name || "").trim() };
+  const t = m[1].toLowerCase();
+  return { title: t === "mr" ? "Mr" : t === "mrs" ? "Mrs" : "Ms", rest: m[2] };
+}
+
 export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Props) {
   const [patientId, setPatientId] = useState<string | null>(null);
   const [nextUhid, setNextUhid] = useState<string>("");
@@ -131,7 +141,9 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
   const handleSelectExistingPatient = (patient: Patient) => {
     setExistingPatient(patient);
     setPatientId(patient.patient_id);
-    setFirstName(patient.name || "");
+    const splitName = splitTitle(patient.name || "");
+    setTitle(splitName.title);
+    setFirstName(splitName.rest);
     setLastName(patient.last_name || "");
     setDob(patient.dob || "");
     if (patient.dob) {
@@ -183,6 +195,7 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
   };
 
   // Personal information state
+  const [title, setTitle] = useState("");
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [dob, setDob] = useState("");
@@ -269,12 +282,17 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
           if (item.id) setPrebookingRefId(item.id);
           const rawName = String(item.patient_name || "").trim();
           if (rawName) {
-            const parts = rawName.split(/\s+/);
+            const splitRaw = splitTitle(rawName);
+            setTitle(splitRaw.title);
+            if (splitRaw.title === "Mr") setGender("Male");
+            else if (splitRaw.title) setGender("Female");
+            if (item.gender) setGender(item.gender);
+            const parts = splitRaw.rest.split(/\s+/);
             if (parts.length > 1) {
               setFirstName(parts[0]);
               setLastName(parts.slice(1).join(" "));
             } else {
-              setFirstName(rawName);
+              setFirstName(splitRaw.rest);
             }
           }
           if (item.phone) {
@@ -447,6 +465,7 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
   };
 
   const resetPatientDetailsForm = () => {
+    setTitle("");
     setFirstName("");
     setLastName("");
     setDob("");
@@ -541,6 +560,7 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
       fName = parts[0];
       lName = parts.slice(1).join(" ");
     }
+    if (title) fName = `${title}. ${fName}`;
     const fullName = `${fName} ${lName}`.trim() || fName;
     const ageGender = `${age || "-"} / ${gender || "Not specified"}`;
     setRegistering(true);
@@ -961,7 +981,7 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
   const handlePrintSlip = () => {
     const target = lastRegisteredPatient || (patientId ? {
       patientId,
-      name: `${firstName.trim()} ${lastName.trim()}`.trim(),
+      name: `${title ? `${title}. ` : ""}${firstName.trim()} ${lastName.trim()}`.trim(),
       age,
       gender,
       phone: primaryPhone,
@@ -1031,7 +1051,7 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
   const handlePrintPrescription = () => {
     const target = lastRegisteredPatient || (patientId ? {
       patientId,
-      name: `${firstName.trim()} ${lastName.trim()}`.trim(),
+      name: `${title ? `${title}. ` : ""}${firstName.trim()} ${lastName.trim()}`.trim(),
       age,
       gender,
       visitType,
@@ -1148,7 +1168,7 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
   const handleShareWhatsAppSlip = () => {
     const target = lastRegisteredPatient || (patientId ? {
       patientId,
-      name: `${firstName.trim()} ${lastName.trim()}`.trim(),
+      name: `${title ? `${title}. ` : ""}${firstName.trim()} ${lastName.trim()}`.trim(),
       age,
       gender,
       phone: primaryPhone,
@@ -1318,7 +1338,7 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
               </div>
             </div>
 
-            <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
+            <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
               {visitType === "IP" && onNavigate && (
                 <button
                   type="button"
@@ -1375,8 +1395,8 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
               </span>
             </div>
 
-            <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
-              <div style={{ flex: 1, position: "relative" }}>
+            <div style={{ display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap" }}>
+              <div style={{ flex: "1 1 220px", minWidth: 0, position: "relative" }}>
                 <input
                   type="text"
                   value={existingSearchQuery}
@@ -1639,7 +1659,7 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
           1. Select Visit Type
         </div>
 
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: "16px" }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 260px), 1fr))", gap: "16px" }}>
           {/* Outpatient (OP) */}
           <div
             onClick={() => setVisitType("OP")}
@@ -1813,7 +1833,7 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
           boxShadow: "0 1px 3px rgba(0,0,0,0.03)",
         }}
       >
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "22px" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "8px", marginBottom: "22px" }}>
           <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
             <span style={{ color: "#2563eb", display: "flex", alignItems: "center" }}>
               <svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor">
@@ -1844,6 +1864,8 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
               display: "flex",
               justifyContent: "space-between",
               alignItems: "center",
+              flexWrap: "wrap",
+              gap: "8px",
               fontSize: "13px",
               color: "#166534",
             }}
@@ -1888,10 +1910,11 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
               display: "flex",
               alignItems: "center",
               justifyContent: "space-between",
+              flexWrap: "wrap",
               gap: "12px",
             }}
           >
-            <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "10px", minWidth: 0 }}>
               <div
                 style={{
                   width: "28px",
@@ -1909,7 +1932,7 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
               >
                 ✓
               </div>
-              <div>
+              <div style={{ minWidth: 0 }}>
                 <div style={{ fontSize: "13.5px", fontWeight: 700, color: "#065f46" }}>
                   Patient Registered Successfully! UHID: <span style={{ fontFamily: "monospace", fontSize: "14px" }}>{lastRegisteredPatient.patientId || (lastRegisteredPatient as any).uhid}</span>
                 </div>
@@ -1918,7 +1941,7 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
                 </div>
               </div>
             </div>
-            <div style={{ display: "flex", gap: "8px" }}>
+            <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
               <button
                 type="button"
                 onClick={handlePrintSlip}
@@ -1995,14 +2018,31 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
             <label style={{ fontSize: "12.5px", fontWeight: 600, color: "#334155", display: "block", marginBottom: "6px" }}>
               Patient Name <span style={{ color: "#ef4444" }}>*</span>
             </label>
-            <input
-              type="text"
-              value={firstName}
-              onChange={(e) => setFirstName(e.target.value.replace(/[^a-zA-Z\s]/g, ""))}
-              placeholder="Enter patient name"
-              className="pharmacy-rx-search-input"
-              style={{ height: "42px", padding: "0 14px", borderRadius: "8px", border: "1px solid #cbd5e1", width: "100%", boxSizing: "border-box" }}
-            />
+            <div style={{ display: "flex", gap: "8px" }}>
+              <select
+                aria-label="Title"
+                value={title}
+                onChange={(e) => {
+                  const t = e.target.value;
+                  setTitle(t);
+                  if (t === "Mr") setGender("Male");
+                  else if (t === "Mrs" || t === "Ms") setGender("Female");
+                }}
+                className="pharmacy-rx-search-input"
+                style={{ height: "42px", padding: "0 8px", borderRadius: "8px", border: "1px solid #cbd5e1", width: "84px", flexShrink: 0, boxSizing: "border-box", background: "#fff" }}
+              >
+                <option value="">Title</option>
+                {TITLE_OPTIONS.map((t) => <option key={t} value={t}>{t}</option>)}
+              </select>
+              <input
+                type="text"
+                value={firstName}
+                onChange={(e) => setFirstName(e.target.value.replace(/[^a-zA-Z\s]/g, ""))}
+                placeholder="Enter patient name"
+                className="pharmacy-rx-search-input"
+                style={{ height: "42px", padding: "0 14px", borderRadius: "8px", border: "1px solid #cbd5e1", flex: 1, minWidth: 0, boxSizing: "border-box" }}
+              />
+            </div>
           </div>
 
           <div>
@@ -2093,7 +2133,7 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
             <label style={{ fontSize: "12.5px", fontWeight: 600, color: "#334155", display: "block", marginBottom: "6px" }}>
               Phone Number <span style={{ color: "#ef4444" }}>*</span>
             </label>
-            <div style={{ display: "flex", gap: "8px" }}>
+            <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
               <select
                 value={primaryCountryCode}
                 onChange={(e) => {
@@ -2101,7 +2141,7 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
                   // A number that is too long for the newly chosen country is trimmed to its length.
                   setPrimaryPhone((p) => p.slice(0, primaryDigitLimit(e.target.value)));
                 }}
-                style={{ width: "135px", height: "42px", borderRadius: "8px", border: "1px solid #cbd5e1", background: "#f8fafc", padding: "0 8px", fontSize: "12.5px", fontWeight: 500, color: "#334155" }}
+                style={{ width: "min(135px, 100%)", flex: "0 1 135px", minWidth: 0, height: "42px", borderRadius: "8px", border: "1px solid #cbd5e1", background: "#f8fafc", padding: "0 8px", fontSize: "12.5px", fontWeight: 500, color: "#334155" }}
               >
                 {COUNTRY_OPTIONS.map((label) => <option key={label} value={label}>{label}</option>)}
               </select>
@@ -2117,7 +2157,7 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
                 inputMode="numeric"
                 pattern="[0-9]*"
                 className="pharmacy-rx-search-input"
-                style={{ flex: 1, height: "42px", padding: "0 14px", borderRadius: "8px", border: "1px solid #cbd5e1", boxSizing: "border-box" }}
+                style={{ flex: "1 1 140px", minWidth: 0, height: "42px", padding: "0 14px", borderRadius: "8px", border: "1px solid #cbd5e1", boxSizing: "border-box" }}
               />
             </div>
           </div>
@@ -2126,14 +2166,14 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
             <label style={{ fontSize: "12.5px", fontWeight: 600, color: "#334155", display: "block", marginBottom: "6px" }}>
               Alternate Mobile (optional)
             </label>
-            <div style={{ display: "flex", gap: "8px" }}>
+            <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
               <select
                 value={altCountryCode}
                 onChange={(e) => {
                   setAltCountryCode(e.target.value);
                   setAltPhone((p) => p.slice(0, primaryDigitLimit(e.target.value)));
                 }}
-                style={{ width: "135px", height: "42px", borderRadius: "8px", border: "1px solid #cbd5e1", background: "#f8fafc", padding: "0 8px", fontSize: "12.5px", fontWeight: 500, color: "#334155" }}
+                style={{ width: "min(135px, 100%)", flex: "0 1 135px", minWidth: 0, height: "42px", borderRadius: "8px", border: "1px solid #cbd5e1", background: "#f8fafc", padding: "0 8px", fontSize: "12.5px", fontWeight: 500, color: "#334155" }}
               >
                 {COUNTRY_OPTIONS.map((label) => <option key={label} value={label}>{label}</option>)}
               </select>
@@ -2149,7 +2189,7 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
                 inputMode="numeric"
                 pattern="[0-9]*"
                 className="pharmacy-rx-search-input"
-                style={{ flex: 1, height: "42px", padding: "0 14px", borderRadius: "8px", border: "1px solid #cbd5e1", boxSizing: "border-box" }}
+                style={{ flex: "1 1 140px", minWidth: 0, height: "42px", padding: "0 14px", borderRadius: "8px", border: "1px solid #cbd5e1", boxSizing: "border-box" }}
               />
             </div>
           </div>
@@ -2193,12 +2233,12 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
             <label style={{ fontSize: "12.5px", fontWeight: 600, color: "#334155", display: "block", marginBottom: "6px" }}>
               Insurance Provider (optional)
             </label>
-            <div style={{ display: "flex", gap: "8px" }}>
+            <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
               <select
                 value={insuranceProvider}
                 onChange={(e) => setInsuranceProvider(e.target.value)}
                 className="pharmacy-rx-search-input"
-                style={{ height: "42px", padding: "0 12px", borderRadius: "8px", border: "1px solid #cbd5e1", width: "100%", boxSizing: "border-box" }}
+                style={{ flex: "1 1 180px", minWidth: 0, height: "42px", padding: "0 12px", borderRadius: "8px", border: "1px solid #cbd5e1", width: "100%", boxSizing: "border-box" }}
               >
                 <option value="">Select insurance provider</option>
                 {insuranceProviders.map((p) => (
@@ -2243,58 +2283,11 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
         </div>
         )}
 
-      </div>
 
-      {/* ======================================================== */}
-      {/* SECTION 3: Visit Specific Section (OP / IP / Emergency) */}
-      {/* ======================================================== */}
-
-      {(visitType === "OP" || visitType === "IP") && (
-        <div style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: "12px", padding: "20px 28px", marginBottom: "24px" }}>
-          <label style={{ fontSize: "12.5px", fontWeight: 600, color: "#334155", display: "block", marginBottom: "6px" }}>
-            Symptoms / Chief Complaint
-          </label>
-          <textarea
-            value={symptoms}
-            onChange={(e) => setSymptoms(e.target.value)}
-            placeholder="Describe the patient's presenting symptoms / reason for visit"
-            rows={3}
-            className="pharmacy-rx-search-input"
-            style={{ padding: "10px 14px", borderRadius: "8px", border: "1px solid #cbd5e1", width: "100%", boxSizing: "border-box", resize: "vertical", fontFamily: "inherit", marginBottom: "18px" }}
-          />
-
-          <label style={{ fontSize: "12.5px", fontWeight: 600, color: "#334155", display: "block", marginBottom: "8px" }}>
-            Vitals (optional)
-          </label>
-          <div className="resp-grid-4">
-            {[
-              { label: "BP", value: vitalsBp, set: (v: string) => setVitalsBp(v.replace(/[^0-9/]/g, "").slice(0, 7)), placeholder: "120/80" },
-              { label: "Pulse (bpm)", value: vitalsPulse, set: (v: string) => setVitalsPulse(v.replace(/\D/g, "").slice(0, 3)), placeholder: "72" },
-              { label: "Temp (°F)", value: vitalsTemp, set: (v: string) => setVitalsTemp(v.replace(/[^0-9.]/g, "").slice(0, 5)), placeholder: "98.6" },
-              { label: "SpO2 (%)", value: vitalsSpo2, set: (v: string) => setVitalsSpo2(v.replace(/\D/g, "").slice(0, 3)), placeholder: "98" },
-              { label: "Resp. Rate", value: vitalsRespRate, set: (v: string) => setVitalsRespRate(v.replace(/\D/g, "").slice(0, 3)), placeholder: "/min" },
-              { label: "Height (cm)", value: vitalsHeight, set: (v: string) => setVitalsHeight(v.replace(/[^0-9.]/g, "").slice(0, 5)), placeholder: "170" },
-              { label: "Weight (kg)", value: vitalsWeight, set: (v: string) => setVitalsWeight(v.replace(/[^0-9.]/g, "").slice(0, 5)), placeholder: "65" },
-              { label: "Pain (0-10)", value: vitalsPainScore, set: (v: string) => setVitalsPainScore(clampPainScore(v)), placeholder: "0-10" },
-              { label: "Blood Glucose", value: vitalsBloodSugar, set: (v: string) => setVitalsBloodSugar(v.replace(/\D/g, "").slice(0, 4)), placeholder: "mg/dL" },
-            ].map((f) => (
-              <div key={f.label}>
-                <label style={{ fontSize: "11px", color: "#64748b", display: "block", marginBottom: "4px" }}>{f.label}</label>
-                <input
-                  type="text"
-                  value={f.value}
-                  onChange={(e) => f.set(e.target.value)}
-                  placeholder={f.placeholder}
-                  className="pharmacy-rx-search-input"
-                  style={{ height: "38px", padding: "0 10px", borderRadius: "8px", border: "1px solid #cbd5e1", width: "100%", boxSizing: "border-box", fontSize: "13px" }}
-                />
-              </div>
-            ))}
-          </div>
-
-          {/* Bottom Actions -- placed after Symptoms/Vitals so the submit
-              buttons come after the clinical fields, not before them. */}
-          <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: "12px", borderTop: "1px solid #f1f5f9", paddingTop: "18px", marginTop: "18px" }}>
+        {(visitType === "OP" || visitType === "IP") && (
+          <>
+          {/* Register / Clear actions, kept inside the Patient Details card. */}
+          <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", flexWrap: "wrap", gap: "12px", borderTop: "1px solid #f1f5f9", paddingTop: "18px", marginTop: "18px" }}>
             {patientId && (
               <span style={{ fontSize: "13px", color: "#0f766e", fontWeight: 700, marginRight: "auto" }}>
                 ✓ Patient registered with UHID: <strong>{patientId}</strong>. Proceed below to Step 3 to book appointment.
@@ -2363,8 +2356,13 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
               Clear
             </button>
           </div>
-        </div>
-      )}
+          </>
+        )}
+      </div>
+
+      {/* ======================================================== */}
+      {/* SECTION 3: Visit Specific Section (OP / IP / Emergency) */}
+      {/* ======================================================== */}
 
       {/* FLOW A: Outpatient (OP) -> Doctor Consultation & Queue Appointment */}
       {visitType === "OP" && (
@@ -2811,7 +2809,7 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
               </div>
 
               {/* Bottom Action Buttons for OP */}
-              <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: "12px" }}>
+              <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", flexWrap: "wrap", gap: "12px" }}>
                 <button
                   type="button"
                   className="pharmacy-btn-teal"
@@ -3070,7 +3068,7 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
             </span>
           </div>
 
-          <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: "12px" }}>
+          <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", flexWrap: "wrap", gap: "12px" }}>
             <button
               type="button"
               style={{
@@ -3173,7 +3171,7 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
             No recent registrations in this session yet. Newly registered patients will appear here.
           </div>
         ) : (
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: "12px", marginTop: "14px" }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 260px), 1fr))", gap: "12px", marginTop: "14px" }}>
             {recentRegistrations.slice(0, 3).map((r) => (
               <div
                 key={r.id}

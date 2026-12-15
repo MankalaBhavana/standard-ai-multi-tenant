@@ -495,7 +495,7 @@ export default function BillingOverviewPage({ setNotice, onNavigate }: Props) {
               <h2 className="billing-card-title">Billing worklist</h2>
 
               {/* Filters */}
-              <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
+              <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap", width: "100%", maxWidth: "100%" }}>
                 <select
                   value={department}
                   onChange={(e) => setDepartment(e.target.value)}
@@ -842,6 +842,8 @@ export default function BillingOverviewPage({ setNotice, onNavigate }: Props) {
                       display: "flex",
                       justifyContent: "space-between",
                       alignItems: "center",
+                      flexWrap: "wrap",
+                      gap: "8px",
                       padding: "10px 0",
                       borderBottom: i < Math.min(worklist.discharge_review.length, 4) - 1 ? "1px solid #f1f5f9" : "none",
                     }}
@@ -881,7 +883,7 @@ export default function BillingOverviewPage({ setNotice, onNavigate }: Props) {
             <p style={{ margin: "0 0 0.6rem", color: "#475569" }}>
               {cardDetail.entries.length} record{cardDetail.entries.length === 1 ? "" : "s"} &middot; total <strong>₹{fmt(cardDetail.total)}</strong>
             </p>
-            <div style={{ maxHeight: 440, overflowY: "auto" }}>
+            <div style={{ maxHeight: 440, overflowY: "auto", overflowX: "auto" }}>
               <table className="billing-detail-table">
                 <thead>
                   <tr>
@@ -966,7 +968,7 @@ export default function BillingOverviewPage({ setNotice, onNavigate }: Props) {
               />
             </div>
 
-            <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px", marginTop: "1rem" }}>
+            <div className="hosp-revenue-pop-actions" style={{ display: "flex", flexWrap: "wrap", justifyContent: "flex-end", gap: "8px", marginTop: "1rem" }}>
               <Button variant="secondary" onClick={() => setOpenSessionModal(false)}>
                 Cancel
               </Button>
@@ -1037,7 +1039,7 @@ export default function BillingOverviewPage({ setNotice, onNavigate }: Props) {
               />
             </div>
 
-            <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px", marginTop: "1rem" }}>
+            <div className="hosp-revenue-pop-actions" style={{ display: "flex", flexWrap: "wrap", justifyContent: "flex-end", gap: "8px", marginTop: "1rem" }}>
               <Button variant="secondary" onClick={() => setCloseSessionModal(false)}>
                 Cancel
               </Button>

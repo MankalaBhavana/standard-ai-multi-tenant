@@ -76,6 +76,7 @@ type AnalysisReportData = {
   ipRevenue: number;
   pharmacyRevenue: number;
   labRevenue: number;
+  newVisits: number;
   bedOccupied: number;
   bedCapacity: number;
   bedOccupancyRate: number;
@@ -84,7 +85,7 @@ type AnalysisReportData = {
 
 /** Builds the printable HTML for the "Export PDF Report" action (rendered via printViaIframe). */
 function buildAnalysisReportHtml(data: AnalysisReportData): string {
-  const { totalRevenue, opRevenue, ipRevenue, pharmacyRevenue, labRevenue, bedOccupied, bedCapacity, bedOccupancyRate, periodLabel } = data;
+  const { totalRevenue, opRevenue, ipRevenue, pharmacyRevenue, labRevenue, newVisits, bedOccupied, bedCapacity, bedOccupancyRate, periodLabel } = data;
   // No own letterhead: the shared print frame adds the hospital logo, name, title block and page footer
   // (a document carrying data-hospai-shared-print-shell skips it, which is what left this report without one).
   return `<!doctype html><html><head><meta charset="utf-8"><title>Comprehensive Performance Analysis</title>
@@ -92,7 +93,7 @@ function buildAnalysisReportHtml(data: AnalysisReportData): string {
       * { box-sizing: border-box; }
       body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #1e293b; line-height: 1.35; }
       .period { font-size: 12px; color: #334155; margin: 0 0 10px; }
-      .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
+      .kpi-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-bottom: 12px; }
       .kpi-box { border: 1px solid #cbd5e1; padding: 7px 10px; border-radius: 6px; background: #f8fafc; }
       .kpi-box span { font-size: 10px; color: #64748b; display: block; font-weight: 600; text-transform: uppercase; }
       .kpi-box strong { font-size: 15px; color: #0f172a; display: block; margin-top: 2px; }
@@ -105,6 +106,7 @@ function buildAnalysisReportHtml(data: AnalysisReportData): string {
 
       <div class="kpi-grid">
         <div class="kpi-box"><span>Total Revenue</span><strong>${formatINR(totalRevenue)}</strong></div>
+        <div class="kpi-box"><span>New Visits</span><strong>${newVisits.toLocaleString("en-IN")}</strong></div>
         <div class="kpi-box"><span>Bed Occupancy (now)</span><strong>${bedOccupied}/${bedCapacity} (${bedOccupancyRate}%)</strong></div>
         <div class="kpi-box"><span>Pharmacy Sales</span><strong>${formatINR(pharmacyRevenue)}</strong></div>
         <div class="kpi-box"><span>Diagnostics</span><strong>${formatINR(labRevenue)}</strong></div>
@@ -219,6 +221,7 @@ type Summary = {
   from: string; to: string; days: number;
   revenue: { total: number; modules: Record<string, number>; outstanding: number; payment_modes: { label: string; amount: number }[] };
   registrations: { total: number; trend: { label: string; from: string; to: string; count: number }[] };
+  new_visits?: number;
   visits: { op: number; ip: number; er: number };
   operations: { queue: { count: number; completed: number }; billing: { count: number; completed: number }; payments: { count: number; completed: number } };
   gender: { label: string; count: number }[];
@@ -273,6 +276,7 @@ export default function AnalysisPage({ setNotice, onNavigate, hospitalSummary, d
   const ipRevenue = mod.ip ?? 0;
   const pharmacyRevenue = mod.pharmacy ?? 0;
   const labRevenue = mod.lab ?? 0;
+  const newVisitsCount = summary?.new_visits ?? summary?.registrations.total ?? 0;
   // Beds are a live snapshot (past occupancy is not stored).
   const bedCapacity = hospitalSummary?.bed_stats?.capacity ?? 0;
   const bedOccupied = hospitalSummary?.bed_stats?.occupied ?? 0;
@@ -375,7 +379,7 @@ export default function AnalysisPage({ setNotice, onNavigate, hospitalSummary, d
 
   const printAnalysisReport = () => {
     const html = buildAnalysisReportHtml({
-      totalRevenue, opRevenue, ipRevenue, pharmacyRevenue, labRevenue,
+      totalRevenue, opRevenue, ipRevenue, pharmacyRevenue, labRevenue, newVisits: newVisitsCount,
       bedOccupied, bedCapacity, bedOccupancyRate, periodLabel: range.label,
     });
     printViaIframe(html, `Analysis_Report_${range.from}_${range.to}`);
@@ -384,7 +388,7 @@ export default function AnalysisPage({ setNotice, onNavigate, hospitalSummary, d
   const bedBadge = `${bedOccupancyRate}%`;
 
   return (
-    <div style={{ padding: "20px 32px 48px", background: "#f8fafc", minHeight: "100vh" }}>
+    <div className="analysis-page-root" style={{ padding: "20px 32px 48px", background: "#f8fafc", minHeight: "100vh" }}>
       {/* Top Header */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px", flexWrap: "wrap", gap: "12px" }}>
         <div>
@@ -405,14 +409,14 @@ export default function AnalysisPage({ setNotice, onNavigate, hospitalSummary, d
 
       {/* Period selector */}
       <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", marginBottom: 18, background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: 12, padding: "10px 14px" }}>
-        <div style={{ display: "flex", gap: 2, background: "#f1f5f9", padding: 3, borderRadius: 9 }}>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 2, background: "#f1f5f9", padding: 3, borderRadius: 9, maxWidth: "100%" }}>
           {PERIODS.map((p) => (
             <button key={p.id} type="button" style={periodButtonStyle(period === p.id)} onClick={() => setPeriod(p.id)}>{p.label}</button>
           ))}
         </div>
 
         {period !== "custom" ? (
-          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
             <Button type="button" variant="ghost" onClick={() => setAnchor(shiftAnchor(period, anchor, -1))} aria-label="Previous period">‹</Button>
             {period === "day" && <input type="date" value={anchor} max={todayIso} onChange={(e) => e.target.value && setAnchor(e.target.value)} style={dateInputStyle} />}
             {period === "week" && <input type="date" value={anchor} max={todayIso} onChange={(e) => e.target.value && setAnchor(e.target.value)} style={dateInputStyle} title="Any day in the week" />}
@@ -439,7 +443,7 @@ export default function AnalysisPage({ setNotice, onNavigate, hospitalSummary, d
       {loading && <p style={{ fontSize: "12.5px", color: "#94a3b8", marginBottom: "10px" }}>Refreshing analysis…</p>}
 
       {/* KPI Highlight Strip */}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "16px", marginBottom: "24px" }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 190px), 1fr))", gap: "16px", marginBottom: "24px" }}>
         <KpiTile
           label={`Gross Revenue (${range.short})`}
           badgeText={range.short}
@@ -448,6 +452,15 @@ export default function AnalysisPage({ setNotice, onNavigate, hospitalSummary, d
           value={formatINR(totalRevenue)}
           footnote={summary && summary.revenue.outstanding > 0 ? `${formatINR(summary.revenue.outstanding)} still due on bills raised` : "Collected: OPD, IPD, Pharmacy & Diagnostics"}
           onClick={() => void showRevenueBreakdown()}
+        />
+        <KpiTile
+          label="New Visits"
+          badgeText={range.short}
+          badgeBg="#e0f2fe"
+          badgeColor="#0369a1"
+          value={newVisitsCount.toLocaleString("en-IN")}
+          footnote={`New client IDs created (${range.label})`}
+          onClick={() => void showRecords("new_visits", `${range.from}|${range.to}`)}
         />
         <KpiTile
           label="Bed Occupancy (now)"
@@ -480,16 +493,16 @@ export default function AnalysisPage({ setNotice, onNavigate, hospitalSummary, d
       </div>
 
       {/* Tabs */}
-      <div style={{ display: "flex", gap: "8px", borderBottom: "2px solid #e2e8f0", marginBottom: "20px" }}>
+      <div className="analysis-tabs-bar" style={{ display: "flex", gap: "8px", borderBottom: "2px solid #e2e8f0", marginBottom: "20px", overflowX: "auto", maxWidth: "100%" }}>
         {ANALYSIS_TABS.map((t) => (
           <button
             key={t.id}
             type="button"
             onClick={() => setActiveTab(t.id)}
             style={{
-              padding: "10px 20px", fontSize: "13.5px", fontWeight: 700, background: "transparent", border: "none",
+              padding: "10px 16px", fontSize: "13.5px", fontWeight: 700, background: "transparent", border: "none",
               borderBottom: activeTab === t.id ? "3px solid #1B3B5A" : "3px solid transparent",
-              color: activeTab === t.id ? "#1B3B5A" : "#64748b", cursor: "pointer", display: "flex", alignItems: "center", gap: "8px", marginBottom: "-2px",
+              color: activeTab === t.id ? "#1B3B5A" : "#64748b", cursor: "pointer", display: "flex", alignItems: "center", gap: "8px", marginBottom: "-2px", whiteSpace: "nowrap", flexShrink: 0,
             }}
           >
             <span>{t.icon}</span>
@@ -558,7 +571,7 @@ export default function AnalysisPage({ setNotice, onNavigate, hospitalSummary, d
             <Card className="panel" style={{ gridColumn: "1 / -1" }}>
               <CardHeader><CardTitle>Operations Still Open — {range.label}</CardTitle></CardHeader>
               <CardContent>
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: "16px 28px" }}>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 260px), 1fr))", gap: "16px 28px" }}>
                   {operationsRows.map((r) => (
                     <HorizontalBar
                       key={r.key}
@@ -600,7 +613,7 @@ export default function AnalysisPage({ setNotice, onNavigate, hospitalSummary, d
                 <EmptyNote>No payments collected in this period.</EmptyNote>
               )}
 
-              <div style={{ marginTop: "16px", padding: "12px", background: "#f8fafc", borderRadius: "8px", border: "1px solid #e2e8f0", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <div style={{ marginTop: "16px", padding: "12px", background: "#f8fafc", borderRadius: "8px", border: "1px solid #e2e8f0", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px" }}>
                 <div>
                   <span style={{ fontSize: "12px", color: "#64748b" }}>Doctor Payout Ready (this month):</span>
                   <strong style={{ display: "block", fontSize: "14px", color: "#0f172a" }}>{formatINR(doctorPayoutReady)}</strong>
@@ -698,7 +711,7 @@ export default function AnalysisPage({ setNotice, onNavigate, hospitalSummary, d
                 </table>
               </div>
             )}
-            <div style={{ display: "flex", justifyContent: "space-between", marginTop: 10, fontSize: 12.5, color: "#475569" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "8px", marginTop: 10, fontSize: 12.5, color: "#475569" }}>
               <span>{!drill.loading ? `${drill.rows.length} record${drill.rows.length === 1 ? "" : "s"}` : ""}{drill.note ? ` · ${drill.note}` : ""}</span>
               {drill.total && <strong style={{ color: "#0f172a" }}>Total: {drill.total}</strong>}
             </div>

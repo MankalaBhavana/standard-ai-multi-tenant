@@ -204,7 +204,7 @@ export default function BrandingPage({ setNotice }: Props) {
 
   return (
     <div className="branding-layout">
-      <div>
+      <div style={{ minWidth: 0 }}>
         {error && <div role="alert" className="branding-card branding-error">{error}</div>}
 
         <section className="branding-card">
@@ -231,7 +231,7 @@ export default function BrandingPage({ setNotice }: Props) {
           />
 
           <div style={{ marginTop: 14 }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "6px", marginBottom: 6 }}>
               <label htmlFor="branding-font-size" className="muted" style={{ fontSize: 12, fontWeight: 600 }}>
                 Font size (pt)
               </label>

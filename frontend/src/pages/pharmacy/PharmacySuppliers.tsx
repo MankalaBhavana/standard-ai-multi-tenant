@@ -312,14 +312,14 @@ export default function PharmacySuppliers({ setNotice, onNavigate }: Props) {
       {/* Main Table Card */}
       <div style={{ background: "#ffffff", borderRadius: "10px", padding: "1.25rem", border: "1px solid #e2e8f0", boxShadow: "0 1px 3px rgba(0,0,0,0.05)" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1rem", flexWrap: "wrap", gap: "0.75rem" }}>
-          <div style={{ width: "320px" }}>
+          <div style={{ width: "100%", maxWidth: "320px", flex: "1 1 220px", minWidth: 0 }}>
             <Input
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search suppliers by name, phone, or GST..."
             />
           </div>
-          <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "12px" }}>
             <span style={{ fontSize: "0.85rem", color: "#64748b" }}>
               Showing {filteredSuppliers.length} suppliers
             </span>
@@ -422,8 +422,8 @@ export default function PharmacySuppliers({ setNotice, onNavigate }: Props) {
               Compliant GST and drug license details for procurement invoices and GRN inwarding.
             </p>
 
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1rem", marginBottom: "1rem" }}>
-              <div style={{ gridColumn: "span 2" }}>
+            <div className="resp-grid-2" style={{ gap: "1rem", marginBottom: "1rem" }}>
+              <div style={{ gridColumn: "1 / -1" }}>
                 <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#475569", marginBottom: "4px" }}>
                   Supplier / Agency Name *:
                 </label>
@@ -478,7 +478,7 @@ export default function PharmacySuppliers({ setNotice, onNavigate }: Props) {
                 />
               </div>
 
-              <div style={{ gridColumn: "span 2" }}>
+              <div style={{ gridColumn: "1 / -1" }}>
                 <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#475569", marginBottom: "4px" }}>
                   Address:
                 </label>
@@ -490,7 +490,7 @@ export default function PharmacySuppliers({ setNotice, onNavigate }: Props) {
               </div>
             </div>
 
-            <div style={{ display: "flex", gap: "0.75rem", justifyContent: "flex-end" }}>
+            <div className="hosp-revenue-pop-actions" style={{ display: "flex", flexWrap: "wrap", gap: "0.75rem", justifyContent: "flex-end" }}>
               <Button type="button" variant="secondary" onClick={() => setModalOpen(false)}>
                 Cancel
               </Button>
@@ -512,7 +512,7 @@ export default function PharmacySuppliers({ setNotice, onNavigate }: Props) {
       {ledgerModalOpen && (
         <Modal open={ledgerModalOpen} onClose={() => setLedgerModalOpen(false)}>
           <div style={{ padding: "1.5rem", maxWidth: "750px" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "1rem" }}>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: "10px", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "1rem" }}>
               <div>
                 <h3 style={{ margin: "0 0 2px 0", color: "#0f172a" }}>
                   Supplier Financial Ledger: {selectedLedger?.supplier?.supplier_name || "Supplier"}
@@ -538,7 +538,7 @@ export default function PharmacySuppliers({ setNotice, onNavigate }: Props) {
             </div>
 
             {/* Financial Balance Summary */}
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "1rem", marginBottom: "1.5rem" }}>
+            <div className="resp-grid-3" style={{ gap: "1rem", marginBottom: "1.5rem" }}>
               <div style={{ background: "#f8fafc", padding: "0.85rem", borderRadius: "8px", border: "1px solid #e2e8f0" }}>
                 <div style={{ fontSize: "0.75rem", color: "#64748b", fontWeight: 600 }}>Total Inward Purchases</div>
                 <div style={{ fontSize: "1.3rem", fontWeight: 800, color: "#0f172a" }}>
@@ -566,7 +566,7 @@ export default function PharmacySuppliers({ setNotice, onNavigate }: Props) {
 
             {/* Payments made to this supplier */}
             <h4 style={{ margin: "0 0 0.5rem 0", fontSize: "0.95rem", color: "#0f172a" }}>Payments Made</h4>
-            <div style={{ maxHeight: "180px", overflowY: "auto", marginBottom: "1.25rem" }}>
+            <div style={{ maxHeight: "180px", overflowY: "auto", overflowX: "auto", marginBottom: "1.25rem" }}>
               <table className="pharmacy-data-table" style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.8rem" }}>
                 <thead>
                   <tr style={{ borderBottom: "1.5px solid #e2e8f0", textAlign: "left", color: "#64748b" }}>
@@ -603,7 +603,7 @@ export default function PharmacySuppliers({ setNotice, onNavigate }: Props) {
             <h4 style={{ margin: "0 0 0.5rem 0", fontSize: "0.95rem", color: "#0f172a" }}>
               Recent Purchase Orders & Deliveries
             </h4>
-            <div style={{ maxHeight: "250px", overflowY: "auto" }}>
+            <div style={{ maxHeight: "250px", overflowY: "auto", overflowX: "auto" }}>
               <table className="pharmacy-data-table" style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.8rem" }}>
                 <thead>
                   <tr style={{ borderBottom: "1.5px solid #e2e8f0", textAlign: "left", color: "#64748b" }}>
@@ -733,7 +733,7 @@ export default function PharmacySuppliers({ setNotice, onNavigate }: Props) {
               <Input value={payRemarks} onChange={(e) => setPayRemarks(e.target.value)} placeholder="e.g. Against invoice INV-1042" />
             </div>
 
-            <div style={{ display: "flex", gap: "0.75rem", justifyContent: "flex-end" }}>
+            <div className="hosp-revenue-pop-actions" style={{ display: "flex", flexWrap: "wrap", gap: "0.75rem", justifyContent: "flex-end" }}>
               <Button type="button" variant="secondary" onClick={() => setPaymentModalOpen(false)} disabled={savingPayment}>
                 Cancel
               </Button>

@@ -157,7 +157,7 @@ export default function PlatformHospitalsPanel({ isRoot, onUnauthorized }: Props
                 style={{ width: "100%", marginTop: 6, padding: 8, borderRadius: 8, border: "1px solid #cbd5e1", font: "inherit" }} />
             </label>
             {deleteError && <div className="login-error" role="alert" style={{ margin: "0.5rem 0" }}>{deleteError}</div>}
-            <div style={{ display: "flex", gap: "0.5rem", justifyContent: "flex-end", marginTop: "0.9rem" }}>
+            <div style={{ display: "flex", gap: "0.5rem", justifyContent: "flex-end", marginTop: "0.9rem", flexWrap: "wrap" }}>
               <Button type="button" variant="ghost" onClick={() => setDeleting(null)} disabled={deleteBusy}>Cancel</Button>
               <Button type="submit" variant="primary" disabled={deleteBusy || confirmCode.trim().toLowerCase() !== deleting.code}
                 style={{ background: "#a8263a", borderColor: "#a8263a" }}>{deleteBusy ? "Deleting..." : "Delete permanently"}</Button>
@@ -173,7 +173,7 @@ export default function PlatformHospitalsPanel({ isRoot, onUnauthorized }: Props
             <h3 style={{ marginTop: 0 }}>Modules for {modTarget.name}</h3>
             <p className="muted" style={{ marginTop: 0 }}>Choose what this hospital can use. Changes apply on its users' next page load.</p>
             <ModulePicker catalog={catalog} selected={modSelected} onChange={setModSelected} />
-            <div style={{ display: "flex", gap: "0.5rem", justifyContent: "flex-end", marginTop: "1rem" }}>
+            <div style={{ display: "flex", gap: "0.5rem", justifyContent: "flex-end", marginTop: "1rem", flexWrap: "wrap" }}>
               <Button type="button" variant="ghost" onClick={() => setModTarget(null)} disabled={modBusy}>Cancel</Button>
               <Button type="button" variant="primary" onClick={() => void saveModules()} disabled={modBusy}>{modBusy ? "Saving..." : "Save modules"}</Button>
             </div>
@@ -237,12 +237,12 @@ export default function PlatformHospitalsPanel({ isRoot, onUnauthorized }: Props
       <form id="add-hospital" onSubmit={createHospital} className="pc-section">
         <h3 style={{ marginTop: 0 }}>Add hospital</h3>
         <p className="muted" style={{ marginTop: 0 }}>Provision a new hospital database and optionally assign its first Super Administrator.</p>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: "0.75rem 1rem" }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 240px), 1fr))", gap: "0.75rem 1rem" }}>
           <Label>Hospital code<Input name="hospital_code" placeholder="city-general" required /></Label>
           <Label>Hospital name<Input name="hospital_name" placeholder="City General Hospital" /></Label>
         </div>
         <p className="muted" style={{ margin: "1rem 0 0.5rem" }}>First Super Admin (optional — can be added later)</p>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: "0.75rem 1rem" }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 240px), 1fr))", gap: "0.75rem 1rem" }}>
           <Label>Username<Input name="admin_username" autoComplete="off" /></Label>
           <Label>Password<Input name="admin_password" type="password" autoComplete="new-password" /></Label>
           <Label>Full name<Input name="admin_full_name" /></Label>

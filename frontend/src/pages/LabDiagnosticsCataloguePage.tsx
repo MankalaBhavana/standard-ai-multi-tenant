@@ -398,7 +398,8 @@ export default function LabDiagnosticsCataloguePage({ setNotice }: Props) {
 
               {editTab === "parameters" && selected && (
                 <div>
-                  <table className="diag-data-table">
+                  <div className="table-wrap">
+                    <table className="diag-data-table">
                     <thead><tr><th>Name</th><th>Type</th><th>Unit</th><th>Ref low</th><th>Ref high</th><th>Reference (text)</th><th>Critical low</th><th>Critical high</th><th></th></tr></thead>
                     <tbody>
                       {params.map((p, idx) => (
@@ -428,7 +429,8 @@ export default function LabDiagnosticsCataloguePage({ setNotice }: Props) {
                         </tr>
                       ))}
                     </tbody>
-                  </table>
+                    </table>
+                  </div>
                   <div className="diag-form-actions">
                     <Button variant="secondary" size="sm" onClick={addParamRow}>+ Add parameter</Button>
                     <Button variant="primary" disabled={saving} onClick={() => void saveParameters()}>{saving ? "Saving..." : "Save parameters"}</Button>
@@ -444,15 +446,17 @@ export default function LabDiagnosticsCataloguePage({ setNotice }: Props) {
               )}
 
               {editTab === "pricing" && selected && (
-                <table className="diag-data-table">
-                  <thead><tr><th>Rate</th><th>Previous rate</th><th>Payer type</th><th>Changed by</th><th>Changed at</th></tr></thead>
-                  <tbody>
-                    {(selected.pricing_history || []).map((h, i, rows) => (
-                      // Rows arrive newest first, so the next row is the rate this one replaced.
-                      <tr key={h.id}><td>Rs. {h.rate}</td><td>{rows[i + 1] ? `Rs. ${rows[i + 1].rate}` : "Initial rate"}</td><td>{h.payer_type}</td><td>{h.changed_by || "-"}</td><td>{new Date(h.changed_at).toLocaleString()}</td></tr>
-                    ))}
-                  </tbody>
-                </table>
+                <div className="table-wrap">
+                  <table className="diag-data-table">
+                    <thead><tr><th>Rate</th><th>Previous rate</th><th>Payer type</th><th>Changed by</th><th>Changed at</th></tr></thead>
+                    <tbody>
+                      {(selected.pricing_history || []).map((h, i, rows) => (
+                        // Rows arrive newest first, so the next row is the rate this one replaced.
+                        <tr key={h.id}><td>Rs. {h.rate}</td><td>{rows[i + 1] ? `Rs. ${rows[i + 1].rate}` : "Initial rate"}</td><td>{h.payer_type}</td><td>{h.changed_by || "-"}</td><td>{new Date(h.changed_at).toLocaleString()}</td></tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               )}
 
               {editTab === "history" && selected && (
@@ -513,15 +517,17 @@ function PackagesEditor({ services, packages, setNotice, onChanged }: PackagesEd
 
   return (
     <div>
-      <table className="diag-data-table">
-        <thead><tr><th>Code</th><th>Name</th><th>Rate</th><th>Included services</th></tr></thead>
-        <tbody>
-          {packages.map((p) => (
-            <tr key={p.id}><td>{p.code}</td><td>{p.name}</td><td>Rs. {p.rate}</td><td>{p.items.map((i) => i.name).join(", ") || "-"}</td></tr>
-          ))}
-          {packages.length === 0 && <tr><td colSpan={4} className="diag-empty">No packages yet.</td></tr>}
-        </tbody>
-      </table>
+      <div className="table-wrap">
+        <table className="diag-data-table">
+          <thead><tr><th>Code</th><th>Name</th><th>Rate</th><th>Included services</th></tr></thead>
+          <tbody>
+            {packages.map((p) => (
+              <tr key={p.id}><td>{p.code}</td><td>{p.name}</td><td>Rs. {p.rate}</td><td>{p.items.map((i) => i.name).join(", ") || "-"}</td></tr>
+            ))}
+            {packages.length === 0 && <tr><td colSpan={4} className="diag-empty">No packages yet.</td></tr>}
+          </tbody>
+        </table>
+      </div>
       <div className="diag-form-grid" style={{ marginTop: "1rem" }}>
         <div><Label>Code</Label><Input value={code} onChange={(e) => setCode(e.target.value)} /></div>
         <div><Label>Name</Label><Input value={name} onChange={(e) => setName(e.target.value)} /></div>
@@ -572,15 +578,17 @@ function TemplatesEditor({ templates, setNotice, onChanged }: TemplatesEditorPro
 
   return (
     <div>
-      <table className="diag-data-table">
-        <thead><tr><th>Code</th><th>Name</th><th>Type</th><th>Layout</th></tr></thead>
-        <tbody>
-          {templates.map((t) => (
-            <tr key={t.id}><td>{t.code}</td><td>{t.name}</td><td>{t.report_type}</td><td>{t.layout}</td></tr>
-          ))}
-          {templates.length === 0 && <tr><td colSpan={4} className="diag-empty">No templates yet.</td></tr>}
-        </tbody>
-      </table>
+      <div className="table-wrap">
+        <table className="diag-data-table">
+          <thead><tr><th>Code</th><th>Name</th><th>Type</th><th>Layout</th></tr></thead>
+          <tbody>
+            {templates.map((t) => (
+              <tr key={t.id}><td>{t.code}</td><td>{t.name}</td><td>{t.report_type}</td><td>{t.layout}</td></tr>
+            ))}
+            {templates.length === 0 && <tr><td colSpan={4} className="diag-empty">No templates yet.</td></tr>}
+          </tbody>
+        </table>
+      </div>
       <div className="diag-form-grid" style={{ marginTop: "1rem" }}>
         <div><Label>Code</Label><Input value={code} onChange={(e) => setCode(e.target.value)} /></div>
         <div><Label>Name</Label><Input value={name} onChange={(e) => setName(e.target.value)} /></div>

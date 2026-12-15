@@ -1,0 +1,1 @@
+ALTER TABLE pre_bookings ADD COLUMN IF NOT EXISTS gender TEXT;

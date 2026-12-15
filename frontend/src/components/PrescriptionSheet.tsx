@@ -150,7 +150,8 @@ export default function PrescriptionSheet({ brand, ...opts }: PrescriptionSheetO
             padding: "4px 8px",
             borderRadius: "4px",
             display: "flex",
-            gap: "16px",
+            flexWrap: "wrap",
+            gap: "6px 16px",
             marginBottom: "8px",
           }}
         >

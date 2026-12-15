@@ -729,7 +729,7 @@ export default function BedManagementPage({ setNotice, onNavigate }: Props) {
           })}
         </div>
 
-        <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: "12px", flexWrap: "wrap", width: "100%", maxWidth: "100%" }}>
           <select
             value={selectedStatusFilter}
             onChange={(e) => setSelectedStatusFilter(e.target.value)}
@@ -749,7 +749,7 @@ export default function BedManagementPage({ setNotice, onNavigate }: Props) {
             <option value="maintenance">Maintenance</option>
           </select>
 
-          <div style={{ width: "240px" }}>
+          <div style={{ width: "100%", maxWidth: "240px", flex: "1 1 180px" }}>
             <Input
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
@@ -831,7 +831,7 @@ export default function BedManagementPage({ setNotice, onNavigate }: Props) {
                   </div>
                 </div>
 
-                <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+                <div style={{ display: "flex", alignItems: "center", gap: "12px", flexWrap: "wrap" }}>
                   <div style={{ fontSize: "12.5px", color: "#64748b" }}>
                     <span style={{ color: "#16a34a", fontWeight: 700 }}>{wardAvailable} Available</span> ·{" "}
                     <span style={{ color: "#dc2626", fontWeight: 700 }}>{wardOccupied} Occupied</span> ·{" "}
@@ -859,7 +859,7 @@ export default function BedManagementPage({ setNotice, onNavigate }: Props) {
               <div
                 style={{
                   display: "grid",
-                  gridTemplateColumns: "repeat(auto-fill, minmax(240px, 1fr))",
+                  gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 240px), 1fr))",
                   gap: "16px",
                 }}
               >
@@ -1146,7 +1146,7 @@ export default function BedManagementPage({ setNotice, onNavigate }: Props) {
           )}
         </div>
 
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "14px", marginBottom: "14px" }}>
+        <div className="resp-grid-2" style={{ gap: "14px", marginBottom: "14px" }}>
           <div>
             <Label>
               Choose Bed <span style={{ color: "#ef4444" }}>*</span>
@@ -1225,7 +1225,7 @@ export default function BedManagementPage({ setNotice, onNavigate }: Props) {
           </div>
         </div>
 
-        <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px" }}>
+        <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px", flexWrap: "wrap" }}>
           <Button variant="ghost" onClick={() => setAllocateOpen(false)}>
             Cancel
           </Button>
@@ -1250,7 +1250,7 @@ export default function BedManagementPage({ setNotice, onNavigate }: Props) {
         description="Configure additional beds dynamically for ICU, General Ward, Single Room, or new specialty units."
         className="hosp-revenue-pop-modal"
       >
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "14px", marginBottom: "14px" }}>
+        <div className="resp-grid-2" style={{ gap: "14px", marginBottom: "14px" }}>
           <div>
             <Label>
               Ward / Specialty Unit <span style={{ color: "#ef4444" }}>*</span>
@@ -1341,7 +1341,7 @@ export default function BedManagementPage({ setNotice, onNavigate }: Props) {
           />
         </div>
 
-        <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px" }}>
+        <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px", flexWrap: "wrap" }}>
           <Button variant="ghost" onClick={() => setAddBedOpen(false)}>
             Cancel
           </Button>
@@ -1486,7 +1486,7 @@ export default function BedManagementPage({ setNotice, onNavigate }: Props) {
       {/* ========================================================================= */}
       {dischargeBed && (
         <Modal open={!!dischargeBed} onClose={() => { setDischargeBed(null); setDischargePreview(null); }}>
-          <div style={{ padding: "4px 2px", minWidth: "420px", maxWidth: "560px" }}>
+          <div style={{ padding: "4px 2px", width: "100%", maxWidth: "560px" }}>
             <h2 style={{ fontSize: "18px", fontWeight: 800, color: "#0f172a", margin: "0 0 4px 0" }}>
               Discharge & Settle Bill
             </h2>
@@ -1519,7 +1519,7 @@ export default function BedManagementPage({ setNotice, onNavigate }: Props) {
                   </div>
                 </div>
 
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px", marginBottom: "12px" }}>
+                <div className="resp-grid-2" style={{ gap: "12px", marginBottom: "12px" }}>
                   <div>
                     <Label>Discount (₹)</Label>
                     <Input
@@ -1599,7 +1599,7 @@ export default function BedManagementPage({ setNotice, onNavigate }: Props) {
                   Confirming will generate the final invoice, mark this admission discharged, and free the bed.
                 </div>
 
-                <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px" }}>
+                <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px", flexWrap: "wrap" }}>
                   <Button variant="ghost" onClick={() => { setDischargeBed(null); setDischargePreview(null); }}>
                     Cancel
                   </Button>

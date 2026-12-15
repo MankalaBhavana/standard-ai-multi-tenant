@@ -547,7 +547,7 @@ export default function DischargeSummaryPage({ setNotice, selectedPatient, canEd
   ];
 
   return (
-    <div style={{ padding: "20px 28px 48px", background: "#f8fafc", minHeight: "100vh" }}>
+    <div className="ds-page-root" style={{ padding: "20px 28px 48px", background: "#f8fafc", minHeight: "100vh" }}>
       <div style={{ marginBottom: "18px" }}>
         <h1 style={{ fontSize: "27px", fontWeight: 800, color: "#0f172a", margin: "0 0 4px 0", letterSpacing: "-0.02em" }}>Discharge Summary</h1>
         <p style={{ fontSize: "13.5px", color: "#64748b", margin: 0 }}>
@@ -566,7 +566,7 @@ export default function DischargeSummaryPage({ setNotice, selectedPatient, canEd
               if (e.key === "Enter") void handleSearch();
             }}
             placeholder="Search by Patient Name, UHID or Mobile Number..."
-            style={{ flex: "1 1 320px", height: "40px", padding: "0 14px", borderRadius: "8px", border: "1.5px solid #cbd5e1", fontSize: "13px" }}
+            style={{ flex: "1 1 220px", minWidth: 0, height: "40px", padding: "0 14px", borderRadius: "8px", border: "1.5px solid #cbd5e1", fontSize: "13px" }}
           />
           <button
             type="button"
@@ -596,7 +596,7 @@ export default function DischargeSummaryPage({ setNotice, selectedPatient, canEd
                   const enc = encounters.find((x) => x.key === e.target.value);
                   if (enc) void loadRecords(patientId, enc);
                 }}
-                style={{ height: "36px", borderRadius: "8px", border: "1.5px solid #cbd5e1", padding: "0 10px", fontSize: "13px" }}
+                style={{ height: "36px", borderRadius: "8px", border: "1.5px solid #cbd5e1", padding: "0 10px", fontSize: "13px", maxWidth: "100%", minWidth: 0 }}
               >
                 {encounters.map((e) => {
                   const s = summaries.find((x) => `${x.encounter_type === "EMERGENCY" ? "ER" : x.encounter_type}:${x.encounter_id}` === e.key);
@@ -721,7 +721,7 @@ export default function DischargeSummaryPage({ setNotice, selectedPatient, canEd
           </div>
 
           {viewing && (
-            <div style={{ background: "#eff6ff", border: "1px solid #bfdbfe", borderRadius: "8px", padding: "8px 12px", fontSize: "12.5px", marginBottom: "12px", display: "flex", justifyContent: "space-between", gap: "8px" }}>
+            <div style={{ background: "#eff6ff", border: "1px solid #bfdbfe", borderRadius: "8px", padding: "8px 12px", fontSize: "12.5px", marginBottom: "12px", display: "flex", justifyContent: "space-between", flexWrap: "wrap", alignItems: "center", gap: "8px" }}>
               <span>Viewing version {viewing.version} ({STATUS_META[viewing.status].label}) — read only.</span>
               <button type="button" style={{ ...btnOutline, height: "28px" }} onClick={() => setViewing(null)}>Back to current version</button>
             </div>
@@ -775,7 +775,7 @@ export default function DischargeSummaryPage({ setNotice, selectedPatient, canEd
             style={{ width: "100%", boxSizing: "border-box", marginTop: "4px", marginBottom: "14px", padding: "10px 12px", borderRadius: "8px", border: "1.5px solid #99f6e4", background: readOnly ? "#f8fafc" : "#f0fdfa", fontSize: "13.5px", lineHeight: 1.55, resize: "vertical" }}
           />
 
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: "12px 18px" }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 280px), 1fr))", gap: "12px 18px" }}>
             {REPORT_SECTIONS.map((s) => {
               const required = s.key === "diagnosis" || s.key === "condition_at_discharge" || s.key === "follow_up";
               return (
@@ -802,39 +802,41 @@ export default function DischargeSummaryPage({ setNotice, selectedPatient, canEd
               </span>
             </div>
             {!readOnly && (
-              <div style={{ display: "flex", gap: "6px" }}>
+              <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
                 <button type="button" style={{ ...btnOutline, height: "30px" }} onClick={addMed}>+ Add medicine</button>
                 <button type="button" style={{ ...btnOutline, height: "30px" }} onClick={resetMedsFromPrescription} disabled={!prescribedMeds.length}>Reset from prescription</button>
               </div>
             )}
           </div>
           {shown.discharge_medications.length ? (
-            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "12.5px" }}>
-              <thead>
-                <tr style={{ background: "#f1f5f9" }}>
-                  {["Medicine", "Dosage", "Frequency", "Duration", "Instructions", "Source", ...(readOnly ? [] : [""])].map((h) => (
-                    <th key={h} style={{ textAlign: "left", padding: "6px 8px", border: "1px solid #e2e8f0" }}>{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {shown.discharge_medications.map((m, i) => (
-                  <tr key={i}>
-                    {(["medicine", "dosage", "frequency", "duration", "instructions"] as const).map((k) => (
-                      <td key={k} style={{ padding: "4px 6px", border: "1px solid #e2e8f0", fontWeight: k === "medicine" ? 600 : 400 }}>
-                        {readOnly ? m[k] : <input value={m[k]} onChange={(e) => updateMed(i, k, e.target.value)} maxLength={300} style={cellInput} />}
-                      </td>
+            <div className="table-wrap">
+              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "12.5px", minWidth: "560px" }}>
+                <thead>
+                  <tr style={{ background: "#f1f5f9" }}>
+                    {["Medicine", "Dosage", "Frequency", "Duration", "Instructions", "Source", ...(readOnly ? [] : [""])].map((h) => (
+                      <th key={h} style={{ textAlign: "left", padding: "6px 8px", border: "1px solid #e2e8f0" }}>{h}</th>
                     ))}
-                    <td style={{ padding: "4px 6px", border: "1px solid #e2e8f0", fontSize: "11px", color: "#64748b" }}>{m.source || "—"}</td>
-                    {!readOnly && (
-                      <td style={{ padding: "4px 6px", border: "1px solid #e2e8f0" }}>
-                        <button type="button" onClick={() => removeMed(i)} style={{ ...btnOutline, height: "26px", padding: "0 8px", color: "#b91c1c" }} title="Remove">✕</button>
-                      </td>
-                    )}
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {shown.discharge_medications.map((m, i) => (
+                    <tr key={i}>
+                      {(["medicine", "dosage", "frequency", "duration", "instructions"] as const).map((k) => (
+                        <td key={k} style={{ padding: "4px 6px", border: "1px solid #e2e8f0", fontWeight: k === "medicine" ? 600 : 400 }}>
+                          {readOnly ? m[k] : <input value={m[k]} onChange={(e) => updateMed(i, k, e.target.value)} maxLength={300} style={cellInput} />}
+                        </td>
+                      ))}
+                      <td style={{ padding: "4px 6px", border: "1px solid #e2e8f0", fontSize: "11px", color: "#64748b" }}>{m.source || "—"}</td>
+                      {!readOnly && (
+                        <td style={{ padding: "4px 6px", border: "1px solid #e2e8f0" }}>
+                          <button type="button" onClick={() => removeMed(i)} style={{ ...btnOutline, height: "26px", padding: "0 8px", color: "#b91c1c" }} title="Remove">✕</button>
+                        </td>
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           ) : (
             <div style={{ fontSize: "12.5px", color: "#94a3b8" }}>No discharge medications.</div>
           )}
@@ -842,32 +844,34 @@ export default function DischargeSummaryPage({ setNotice, selectedPatient, canEd
           {saved?.versions && saved.versions.length > 0 && (
             <details style={{ marginTop: "16px" }}>
               <summary style={{ cursor: "pointer", fontSize: "12.5px", fontWeight: 700, color: "#334155" }}>Version history ({saved.versions.length})</summary>
-              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "12px", marginTop: "6px" }}>
-                <thead>
-                  <tr style={{ background: "#f8fafc" }}>
-                    {["Version", "Change", "Status", "By", "When", "Note", ""].map((h) => (
-                      <th key={h} style={{ textAlign: "left", padding: "5px 8px", borderBottom: "1px solid #e2e8f0" }}>{h}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {saved.versions.map((v) => (
-                    <tr key={v.version} style={{ background: viewing?.version === v.version ? "#eff6ff" : undefined }}>
-                      <td style={{ padding: "5px 8px" }}>v{v.version}</td>
-                      <td style={{ padding: "5px 8px" }}>{v.change_type.replace(/_/g, " ")}</td>
-                      <td style={{ padding: "5px 8px" }}>{STATUS_META[v.status]?.label || v.status}</td>
-                      <td style={{ padding: "5px 8px" }}>{v.changed_by || "—"}</td>
-                      <td style={{ padding: "5px 8px", whiteSpace: "nowrap" }}>{fmtDateTime(v.changed_at)}</td>
-                      <td style={{ padding: "5px 8px", color: "#64748b" }}>{v.change_note || ""}</td>
-                      <td style={{ padding: "5px 8px" }}>
-                        <button type="button" style={{ ...btnOutline, height: "26px", padding: "0 8px" }} onClick={() => void viewVersion(v.version)}>
-                          {v.version === saved.current_version ? "Current" : "View"}
-                        </button>
-                      </td>
+              <div className="table-wrap" style={{ marginTop: "6px" }}>
+                <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "12px", minWidth: "540px" }}>
+                  <thead>
+                    <tr style={{ background: "#f8fafc" }}>
+                      {["Version", "Change", "Status", "By", "When", "Note", ""].map((h) => (
+                        <th key={h} style={{ textAlign: "left", padding: "5px 8px", borderBottom: "1px solid #e2e8f0" }}>{h}</th>
+                      ))}
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {saved.versions.map((v) => (
+                      <tr key={v.version} style={{ background: viewing?.version === v.version ? "#eff6ff" : undefined }}>
+                        <td style={{ padding: "5px 8px" }}>v{v.version}</td>
+                        <td style={{ padding: "5px 8px" }}>{v.change_type.replace(/_/g, " ")}</td>
+                        <td style={{ padding: "5px 8px" }}>{STATUS_META[v.status]?.label || v.status}</td>
+                        <td style={{ padding: "5px 8px" }}>{v.changed_by || "—"}</td>
+                        <td style={{ padding: "5px 8px", whiteSpace: "nowrap" }}>{fmtDateTime(v.changed_at)}</td>
+                        <td style={{ padding: "5px 8px", color: "#64748b" }}>{v.change_note || ""}</td>
+                        <td style={{ padding: "5px 8px" }}>
+                          <button type="button" style={{ ...btnOutline, height: "26px", padding: "0 8px" }} onClick={() => void viewVersion(v.version)}>
+                            {v.version === saved.current_version ? "Current" : "View"}
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </details>
           )}
         </div>

@@ -482,7 +482,7 @@ export function SurveyManagementPanel({
       <FilterBar draft={draft} setDraft={setDraft} onApply={() => setApplied({ ...draft })} onClear={() => { setDraft(EMPTY_FILTERS); setApplied(EMPTY_FILTERS); }} templates={templates} showRating={false} />
 
       {canWrite && selected.length > 0 && (
-        <div style={{ display: "flex", alignItems: "center", gap: "10px", padding: "8px 12px", background: "#E2EBF3", border: "1px solid #D5DEE7", borderRadius: "10px", marginBottom: "10px", fontSize: "12.5px" }}>
+        <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "10px", padding: "8px 12px", background: "#E2EBF3", border: "1px solid #D5DEE7", borderRadius: "10px", marginBottom: "10px", fontSize: "12.5px" }}>
           <strong style={{ color: "#0F1D2E" }}>{selected.length} selected</strong>
           <button type="button" style={S.btnWhatsApp} onClick={() => actions.setSendQueue(selected)}>Send one by one on WhatsApp</button>
           <button type="button" style={S.btn} onClick={() => setSelected([])}>Clear</button>
@@ -658,7 +658,7 @@ function TemplateEditor({ template, onClose, onSaved, setNotice }: {
         <div style={{ padding: "24px", color: "#94a3b8", fontSize: "13px" }}>Loading…</div>
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
-          <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr 1fr", gap: "12px" }}>
+          <div className="resp-grid-3" style={{ gap: "12px" }}>
             <Field label="Survey name *"><input value={name} onChange={(e) => setName(e.target.value)} maxLength={200} style={S.input} placeholder="e.g. IPD Discharge Feedback" /></Field>
             <Field label="Survey type">
               <select value={surveyType} onChange={(e) => setSurveyType(e.target.value as SurveyType)} style={S.input}>
@@ -682,11 +682,11 @@ function TemplateEditor({ template, onClose, onSaved, setNotice }: {
           <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
             {questions.map((q, i) => (
               <div key={q.key} style={{ border: "1px solid #e2e8f0", borderRadius: "10px", padding: "12px 14px", background: "#fcfdfe" }}>
-                <div style={{ display: "flex", gap: "8px", alignItems: "flex-start" }}>
+                <div style={{ display: "flex", gap: "8px", alignItems: "flex-start", flexWrap: "wrap" }}>
                   <span style={{ fontWeight: 800, color: "#0f766e", paddingTop: "8px", minWidth: "22px" }}>{i + 1}.</span>
-                  <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: "8px" }}>
+                  <div style={{ flex: "1 1 220px", minWidth: 0, display: "flex", flexDirection: "column", gap: "8px" }}>
                     <input value={q.question_text} onChange={(e) => update(q.key, { question_text: e.target.value })} maxLength={500} style={S.input} placeholder="Question text" />
-                    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr auto", gap: "8px", alignItems: "center" }}>
+                    <div className="resp-grid-2" style={{ gap: "8px", alignItems: "center" }}>
                       <select value={q.question_type} onChange={(e) => changeType(q, e.target.value as QuestionType)} style={S.input}>
                         {(Object.keys(QUESTION_TYPE_LABELS) as QuestionType[]).map((t) => <option key={t} value={t}>{QUESTION_TYPE_LABELS[t]}</option>)}
                       </select>
@@ -746,7 +746,7 @@ function TemplatePreview({ templateId, onClose, setNotice }: { templateId: numbe
   return (
     <Modal open onClose={onClose} title={tpl ? tpl.name : "Survey Preview"} description={tpl?.description || "Questions as they appear in the WhatsApp message."} className="ui-modal-wide">
       {!tpl ? <div style={{ padding: "24px", color: "#94a3b8" }}>Loading…</div> : (
-        <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)", gap: "16px" }}>
+        <div className="resp-grid-2" style={{ gap: "16px" }}>
           <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
             {(tpl.questions || []).map((q, i) => (
               <div key={q.id} style={{ border: "1px solid #e2e8f0", borderRadius: "8px", padding: "8px 12px", fontSize: "12.5px" }}>
@@ -914,7 +914,7 @@ function WhatsAppTemplateEditor({ template, hospitalName, onClose, onSaved, setN
   return (
     <Modal open onClose={onClose} title={isNew ? "Create WhatsApp Template" : "Edit WhatsApp Template"} description="Placeholders are filled with the patient's details when the message is opened in WhatsApp." className="ui-modal-wide">
       <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-        <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr auto", gap: "12px", alignItems: "end" }}>
+        <div className="resp-grid-3" style={{ gap: "12px", alignItems: "end" }}>
           <Field label="Template name *"><input value={name} onChange={(e) => setName(e.target.value)} maxLength={200} style={S.input} /></Field>
           <Field label="Category">
             <select value={category} onChange={(e) => setCategory(e.target.value as WhatsAppCategory)} style={S.input}>
@@ -936,7 +936,7 @@ function WhatsAppTemplateEditor({ template, hospitalName, onClose, onSaved, setN
             <div style={{ fontSize: "11.5px", color: "#64748b", marginTop: "4px" }}>Survey messages should include <code>{"{survey_questions}"}</code> so the patient can reply with answers.</div>
           ) : null}
         </div>
-        <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)", gap: "12px" }}>
+        <div className="resp-grid-2" style={{ gap: "12px" }}>
           <Field label={`Message (${body.length}/4000)`}>
             <textarea ref={ref} value={body} onChange={(e) => setBody(e.target.value)} rows={16} maxLength={4000} style={{ ...S.textarea, fontFamily: "monospace", fontSize: "12.5px", minHeight: "300px" }} />
           </Field>
@@ -988,7 +988,7 @@ export function WhatsAppTemplatesPanel({ setNotice, canWrite }: { setNotice: Set
       </div>
       {loading && <div style={{ padding: "16px", textAlign: "center", color: "#94a3b8", fontSize: "13px" }}>Loading…</div>}
       {!loading && shown.length === 0 && <EmptyState icon="💬" title="No WhatsApp templates">{canWrite ? "Create a template to reuse messages." : ""}</EmptyState>}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(320px, 1fr))", gap: "14px" }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 300px), 1fr))", gap: "14px" }}>
         {shown.map((t) => (
           <div key={t.id} style={{ ...S.subCard, display: "flex", flexDirection: "column", gap: "8px", opacity: t.is_active ? 1 : 0.7 }}>
             <div style={{ display: "flex", justifyContent: "space-between", gap: "8px", alignItems: "flex-start" }}>
@@ -1003,7 +1003,7 @@ export function WhatsAppTemplatesPanel({ setNotice, canWrite }: { setNotice: Set
             </div>
             <pre style={{ margin: 0, whiteSpace: "pre-wrap", background: "#f8fafc", border: "1px solid #f1f5f9", borderRadius: "8px", padding: "10px", fontSize: "12px", fontFamily: "inherit", color: "#475569", maxHeight: "160px", overflow: "hidden" }}>{t.body}</pre>
             {canWrite && (
-              <div style={{ display: "flex", gap: "6px", marginTop: "auto" }}>
+              <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", marginTop: "auto" }}>
                 <button type="button" style={S.btnSmall} onClick={() => setEditing(t)}>Edit</button>
                 <button type="button" style={S.btnSmall} onClick={() => void act(
                   () => apiFetch(`/api/reach/whatsapp-templates/${t.id}`, { method: "PUT", body: JSON.stringify({ ...t, is_active: !t.is_active }) }),
@@ -1066,19 +1066,21 @@ function GroupTable({ title, rows }: { title: string; rows: GroupRow[] }) {
     <div style={S.subCard}>
       <div style={{ fontSize: "13px", fontWeight: 700, color: "#334155", marginBottom: "8px" }}>{title}</div>
       {rows.length === 0 ? <div style={{ fontSize: "12.5px", color: "#94a3b8" }}>No data.</div> : (
-        <table style={{ width: "100%", borderCollapse: "collapse" }}>
-          <thead><tr>{["Name", "Responses", "Avg", "Low (≤2)"].map((h) => <th key={h} style={S.th}>{h}</th>)}</tr></thead>
-          <tbody>
-            {rows.map((r) => (
-              <tr key={r.label}>
-                <td style={S.td}>{r.label}</td>
-                <td style={S.td}>{r.responses}</td>
-                <td style={{ ...S.td, whiteSpace: "nowrap" }}><span style={{ color: "#f59e0b" }}>★</span> {fmtRating(r.avg_rating)}</td>
-                <td style={{ ...S.td, color: r.low_count ? "#b91c1c" : "#334155", fontWeight: r.low_count ? 700 : 400 }}>{r.low_count}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <div className="table-wrap">
+          <table style={{ width: "100%", borderCollapse: "collapse" }}>
+            <thead><tr>{["Name", "Responses", "Avg", "Low (≤2)"].map((h) => <th key={h} style={S.th}>{h}</th>)}</tr></thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.label}>
+                  <td style={S.td}>{r.label}</td>
+                  <td style={S.td}>{r.responses}</td>
+                  <td style={{ ...S.td, whiteSpace: "nowrap" }}><span style={{ color: "#f59e0b" }}>★</span> {fmtRating(r.avg_rating)}</td>
+                  <td style={{ ...S.td, color: r.low_count ? "#b91c1c" : "#334155", fontWeight: r.low_count ? 700 : 400 }}>{r.low_count}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </div>
   );
@@ -1303,7 +1305,7 @@ export function SurveyReportsPanel({ setNotice }: { setNotice: SetNotice }) {
             <TrendChart daily={report.daily} />
           </div>
 
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: "16px" }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 280px), 1fr))", gap: "16px" }}>
             <GroupTable title="By Doctor" rows={report.by_doctor} />
             <GroupTable title="By Department" rows={report.by_department} />
             <GroupTable title="By Survey" rows={report.by_template} />
@@ -1312,7 +1314,7 @@ export function SurveyReportsPanel({ setNotice }: { setNotice: SetNotice }) {
           <div style={S.card}>
             <h3 style={{ ...S.h3, fontSize: "16px", marginBottom: "12px" }}>Question-wise Results</h3>
             {report.questions.length === 0 ? <div style={{ fontSize: "12.5px", color: "#94a3b8" }}>No answers in this period.</div> : (
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(320px, 1fr))", gap: "12px" }}>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 300px), 1fr))", gap: "12px" }}>
                 {report.questions.map((q, idx) => {
                   const maxOpt = Math.max(...q.options.map((o) => o.count), ...q.rating_distribution.map((o) => o.count), 1);
                   return (
@@ -1347,7 +1349,7 @@ export function SurveyReportsPanel({ setNotice }: { setNotice: SetNotice }) {
             )}
           </div>
 
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(420px, 1fr))", gap: "16px" }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 340px), 1fr))", gap: "16px" }}>
             {([["Low Ratings (≤2 ★) - needs follow-up", report.low_ratings, "🎉", "No low ratings in this period."], ["Recent Comments", report.comments, "💬", "No comments in this period."]] as const).map(([title, rows, icon, empty]) => (
               <div key={title} style={S.card}>
                 <h3 style={{ ...S.h3, fontSize: "16px", marginBottom: "10px" }}>{title}</h3>
@@ -1355,7 +1357,7 @@ export function SurveyReportsPanel({ setNotice }: { setNotice: SetNotice }) {
                   <div style={{ display: "flex", flexDirection: "column", gap: "8px", maxHeight: "420px", overflowY: "auto" }}>
                     {rows.map((r) => (
                       <div key={r.response_id} style={{ border: "1px solid #e2e8f0", borderRadius: "10px", padding: "10px 12px", fontSize: "12.5px" }}>
-                        <div style={{ display: "flex", justifyContent: "space-between", gap: "8px", alignItems: "center" }}>
+                        <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "8px", alignItems: "center" }}>
                           <strong style={{ color: "#1e293b" }}>{r.patient_name} <span style={{ color: "#1B3B5A", fontWeight: 600 }}>{r.patient_id}</span></strong>
                           <Stars value={r.overall_rating} size={14} />
                         </div>

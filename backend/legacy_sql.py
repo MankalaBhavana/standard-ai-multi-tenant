@@ -15,6 +15,7 @@ Usage mirrors the old psycopg2-cursor style the original codebase used
 `.lastrowid` semantics for INSERT), so the original query bodies can be
 pasted in with minimal changes.
 """
+import re
 from contextlib import contextmanager
 
 from sqlalchemy import text
@@ -103,6 +104,23 @@ class LegacyResult:
         return self._result.rowcount
 
 
+_CREATE_IF_NOT_EXISTS = re.compile(r'^\s*CREATE\s+(?:UNIQUE\s+)?(?:TABLE|INDEX)\s+IF\s+NOT\s+EXISTS\s+([A-Za-z_][\w."]*)', re.IGNORECASE)
+
+
+def _already_exists(db: Session, sql: str) -> bool:
+    """True for a `CREATE TABLE/INDEX IF NOT EXISTS x` whose x is already there. PostgreSQL checks the CREATE
+    privilege on the schema before it looks at IF NOT EXISTS, so with a least-privilege application login such a
+    statement fails ("permission denied for schema public") even though nothing needs creating. Lazy
+    "make sure the table exists" calls that run on a request therefore skip the DDL once the table is in place."""
+    m = _CREATE_IF_NOT_EXISTS.match(sql)
+    if not m:
+        return False
+    try:
+        return db.execute(text("SELECT to_regclass(:n) IS NOT NULL"), {"n": m.group(1).replace('"', "")}).scalar() is True
+    except Exception:
+        return False
+
+
 def run(db: Session, sql: str, params=None) -> LegacyResult:
     """Execute a legacy '?'-placeholder SQL statement through the session.
 
@@ -110,6 +128,8 @@ def run(db: Session, sql: str, params=None) -> LegacyResult:
     get " RETURNING id" appended (same behaviour the original app relied
     on), so `.lastrowid` keeps working for callers migrated unchanged.
     """
+    if _already_exists(db, sql):
+        return LegacyResult(db.execute(text("SELECT 1 WHERE false")))
     named_sql, pdict = _positional_to_named(sql, params)
     stripped = named_sql.strip()
     is_insert = stripped.upper().startswith("INSERT") and "RETURNING" not in stripped.upper()

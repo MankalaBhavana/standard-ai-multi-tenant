@@ -164,13 +164,13 @@ export default function PharmacyInsuranceClaims({ setNotice }: Props) {
             claim is settled, rejected or closed.
           </p>
         </div>
-        <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
-          <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search patient, UHID, invoice, insurer, policy" style={{ minWidth: "260px" }} />
+        <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", alignItems: "center", flex: "1 1 260px", justifyContent: "flex-end", minWidth: 0 }}>
+          <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search patient, UHID, invoice, insurer, policy" style={{ width: "100%", maxWidth: "320px", flex: "1 1 200px", minWidth: 0 }} />
           <Button variant="secondary" onClick={() => void load()} disabled={loading}>Refresh</Button>
         </div>
       </div>
 
-      <div style={{ display: "flex", gap: "8px", marginBottom: "14px" }}>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", marginBottom: "14px" }}>
         {(["open", "closed"] as const).map((t) => (
           <button
             key={t}
@@ -301,7 +301,7 @@ export default function PharmacyInsuranceClaims({ setNotice }: Props) {
                   <Label>Amount <span style={{ color: "#ef4444" }}>*</span></Label>
                   <Input type="number" min={0} step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="Enter amount" />
                 </div>
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
+                <div className="resp-grid-2" style={{ gap: "12px" }}>
                   <div>
                     <Label>Payment mode</Label>
                     <select value={mode} onChange={(e) => setMode(e.target.value)} style={{ width: "100%", height: "40px", borderRadius: "8px", border: "1px solid #cbd5e1", padding: "0 8px", fontSize: "13px" }}>
@@ -322,7 +322,7 @@ export default function PharmacyInsuranceClaims({ setNotice }: Props) {
                 )}
               </>
             )}
-            <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px" }}>
+            <div className="hosp-revenue-pop-actions" style={{ display: "flex", flexWrap: "wrap", justifyContent: "flex-end", gap: "8px" }}>
               <Button variant="secondary" onClick={() => setAction(null)} disabled={saving}>Cancel</Button>
               <Button onClick={() => void submit()} disabled={saving}>
                 {saving ? "Saving…" : action.kind === "close" ? (action.outcome === "rejected" ? "Reject claim" : "Close claim") : "Save"}

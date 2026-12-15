@@ -7,6 +7,7 @@ import type { Notice } from "../types";
 import OpQueueTvDisplay from "./OpQueueTvDisplay";
 import PrescriptionSheet from "../components/PrescriptionSheet";
 import { useBranding } from "../lib/branding";
+import { printViaIframe } from "../lib/printViaIframe";
 
 type Props = {
   setNotice: Dispatch<SetStateAction<Notice | null>>;
@@ -134,6 +135,23 @@ export default function OpQueuePage({ setNotice, onOpenPatient, scopedDoctor }: 
     } finally {
       setVitalsSaving(false);
     }
+  };
+
+  const rxSheetRef = useRef<HTMLDivElement>(null);
+
+  // Print the on-screen prescription sheet by itself, carrying over the app's stylesheet so the A4 format is identical.
+  const printRx = () => {
+    const sheet = rxSheetRef.current;
+    if (!sheet) return;
+    let css = "";
+    for (const sheetCss of Array.from(document.styleSheets)) {
+      try {
+        css += Array.from(sheetCss.cssRules).map((r) => r.cssText).join(" ");
+      } catch {
+        /* cross-origin stylesheet -- skip */
+      }
+    }
+    printViaIframe(`<!doctype html><html><head><meta charset="utf-8"><title>Prescription</title><style>${css}</style><style>body{margin:0;background:#fff}.doctor-rx-sheet{box-shadow:none!important;margin:0 auto!important}</style></head><body>${sheet.outerHTML}</body></html>`);
   };
 
   const openPrescription = async (patient: QueueItem) => {
@@ -1085,7 +1103,11 @@ export default function OpQueuePage({ setNotice, onOpenPatient, scopedDoctor }: 
               No prescription has been saved for this visit yet.
             </div>
           ) : (
-            <div style={{ overflow: "auto", maxHeight: "75vh" }}>
+            <div>
+              <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 8 }}>
+                <button type="button" className="opq-btn-action opq-btn-call-patient" onClick={printRx}>Print</button>
+              </div>
+              <div ref={rxSheetRef} style={{ overflow: "auto", maxHeight: "70vh" }}>
               <PrescriptionSheet
                 brand={docBrand}
                 patientName={rxRecord.patient_name || rxPatient.name}
@@ -1108,8 +1130,8 @@ export default function OpQueuePage({ setNotice, onOpenPatient, scopedDoctor }: 
                 labTests={rxRecord.lab_tests}
                 advice={rxRecord.advice}
                 followUpDate={rxRecord.follow_up_date}
-                extraClass="doctor-rx-sheet--print-hidden"
               />
+              </div>
             </div>
           )
         )}

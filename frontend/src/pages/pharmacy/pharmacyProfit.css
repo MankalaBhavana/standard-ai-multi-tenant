@@ -27,7 +27,7 @@
   font-size: 12.5px; font-weight: 600; color: #475569; cursor: pointer; white-space: nowrap;
 }
 .ppa-segment button.active { background: var(--ppa-navy); color: #fff; }
-.ppa-dates { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--ppa-muted); }
+.ppa-dates { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 12.5px; color: var(--ppa-muted); }
 .ppa-dates input {
   border: 1px solid #cbd5e1; border-radius: 7px; padding: 5px 8px; font: inherit; color: var(--ppa-ink); background: #fff;
 }
@@ -111,13 +111,13 @@
 .ppa-chart-empty { color: var(--ppa-muted); font-size: 13px; text-align: center; padding: 2.5rem 0.5rem; }
 
 @media (max-width: 1180px) {
-  .ppa-grid { grid-template-columns: 1fr; }
+  .ppa-grid { grid-template-columns: minmax(0, 1fr); }
   .ppa-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 640px) {
-  .ppa-root { padding: 1rem 16px 2rem; }
-  .ppa-kpis { grid-template-columns: 1fr; }
+  .ppa-root { padding: 1rem 12px 2rem; }
+  .ppa-kpis { grid-template-columns: minmax(0, 1fr); }
   .ppa-period { align-items: stretch; width: 100%; }
-  .ppa-segment { overflow-x: auto; }
+  .ppa-segment { overflow-x: auto; max-width: 100%; }
   .ppa-filter, .ppa-filter select { width: 100%; max-width: none; }
 }

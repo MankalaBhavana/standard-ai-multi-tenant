@@ -108,7 +108,7 @@ export default function SettingsPage({ stats, user, canReadAudit }: Props) {
                     </TableRow>
                   ))}
                 </Table>
-                <div className="module-mobile-list" style={{ display: "grid" }} aria-label="Audit log cards">
+                <div className="module-mobile-list" aria-label="Audit log cards">
                   {logs.map((log) => (
                     <article className="module-mobile-card" key={`audit-${log.id}`}>
                       <h4>{log.module_name || "Audit Event"}</h4>

@@ -942,7 +942,7 @@ export default function PatientReachAiPage({ setNotice, selectedPatient: initial
 
                 {/* Encounter switcher if patient has multiple visits */}
                 {encounters.length > 1 && (
-                  <div style={{ display: "flex", alignItems: "center", gap: "10px", marginTop: "14px", paddingTop: "12px", borderTop: "1px solid #f1f5f9" }}>
+                  <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "10px", marginTop: "14px", paddingTop: "12px", borderTop: "1px solid #f1f5f9" }}>
                     <span style={{ fontSize: "12.5px", fontWeight: 700, color: "#64748b" }}>Select Visit / Encounter:</span>
                     <select
                       value={selectedEncounterKey}
@@ -955,6 +955,8 @@ export default function PatientReachAiPage({ setNotice, selectedPatient: initial
                         fontSize: "12.5px",
                         background: "#f8fafc",
                         color: "#1e293b",
+                        maxWidth: "100%",
+                        minWidth: 0,
                       }}
                     >
                       {encounters.map((e) => (
@@ -1024,7 +1026,7 @@ export default function PatientReachAiPage({ setNotice, selectedPatient: initial
                     <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
                       {waHistory.map((l) => (
                         <div key={l.id} style={{ border: "1px solid #e2e8f0", borderRadius: "10px", padding: "10px 14px", fontSize: "12.5px" }}>
-                          <div style={{ display: "flex", justifyContent: "space-between", gap: "10px", fontWeight: 700, color: "#1e293b" }}>
+                          <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "4px 10px", fontWeight: 700, color: "#1e293b" }}>
                             <span>
                               {l.template_name || WHATSAPP_CATEGORY_LABELS[l.purpose as WhatsAppCategory] || "Message"} → {l.recipient_name || activePatientName}{l.phone ? ` (${l.phone})` : ""}
                             </span>
@@ -1111,7 +1113,7 @@ export default function PatientReachAiPage({ setNotice, selectedPatient: initial
                   <>
                     {/* Summary Narrative Banner */}
                     <div className="prai-narrative-box">
-                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px" }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "6px", marginBottom: "6px" }}>
                         <span className="prai-narrative-label">
                           Clinical Discharge Summary Narrative
                         </span>
@@ -1175,8 +1177,8 @@ export default function PatientReachAiPage({ setNotice, selectedPatient: initial
                       </div>
 
                       {medicationsList.length > 0 ? (
-                        <div style={{ border: "1px solid #e2e8f0", borderRadius: "10px", overflow: "hidden" }}>
-                          <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "12.5px" }}>
+                        <div className="table-wrap" style={{ border: "1px solid #e2e8f0", borderRadius: "10px" }}>
+                          <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "12.5px", minWidth: "520px" }}>
                             <thead>
                               <tr style={{ background: "#f8fafc", textAlign: "left", color: "#475569" }}>
                                 <th style={{ padding: "8px 12px", borderBottom: "1px solid #e2e8f0" }}>Medicine</th>
@@ -1231,7 +1233,7 @@ export default function PatientReachAiPage({ setNotice, selectedPatient: initial
 
                     {/* Bills for this visit */}
                     <div style={{ background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: "10px", padding: "12px 16px", marginBottom: "16px" }}>
-                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px" }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "6px", marginBottom: "6px" }}>
                         <span style={{ fontSize: "12px", fontWeight: 700, color: "#64748b", textTransform: "uppercase" }}>Bills for this Visit</span>
                         {records?.billing && <span style={{ fontSize: "11.5px", fontWeight: 700, color: records.billing.status === "Settled" ? "#15803d" : "#b45309" }}>{records.billing.status}</span>}
                       </div>
@@ -1262,7 +1264,7 @@ export default function PatientReachAiPage({ setNotice, selectedPatient: initial
                         <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
                           {certificates.map((cert) => (
                             <div key={cert.id} style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: "8px", padding: "10px 14px", fontSize: "12.5px" }}>
-                              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "6px" }}>
                                 <span style={{ fontWeight: 700, color: "#1e293b" }}>{cert.title}</span>
                                 <span style={{ color: "#94a3b8", fontSize: "11px" }}>{cert.created_at ? fmtDate(cert.created_at) : ""}</span>
                               </div>
@@ -1338,7 +1340,7 @@ export default function PatientReachAiPage({ setNotice, selectedPatient: initial
               {/* Left column: recipient, templates, actions */}
               <div style={{ flex: "1 1 380px", minWidth: 0, padding: "20px", display: "flex", flexDirection: "column", background: "#ffffff" }}>
               {/* Recipient Details */}
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px", marginBottom: "16px" }}>
+              <div className="resp-grid-2" style={{ gap: "12px", marginBottom: "16px" }}>
                 <div>
                   <label style={{ display: "block", fontSize: "12px", fontWeight: 700, color: "#475569", marginBottom: "4px" }}>
                     Recipient Phone Number
@@ -1380,7 +1382,7 @@ export default function PatientReachAiPage({ setNotice, selectedPatient: initial
                 <label style={{ display: "block", fontSize: "12px", fontWeight: 700, color: "#475569", marginBottom: "6px" }}>
                   Select Message Template
                 </label>
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px" }}>
+                <div className="resp-grid-2" style={{ gap: "8px" }}>
                   {[
                     { key: "summary", label: "📋 Full Discharge Summary", desc: "Complete clinical overview & advice" },
                     { key: "meds", label: "💊 Medication & Care Plan", desc: "Medicine timings & home care" },
@@ -1452,7 +1454,7 @@ export default function PatientReachAiPage({ setNotice, selectedPatient: initial
                 {copied ? "Copied!" : "Copy Text"}
               </button>
 
-              <div style={{ display: "flex", gap: "10px" }}>
+              <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
                 <button
                   type="button"
                   onClick={() => setWhatsAppModalOpen(false)}

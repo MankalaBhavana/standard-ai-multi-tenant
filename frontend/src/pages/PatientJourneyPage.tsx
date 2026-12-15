@@ -634,7 +634,7 @@ export default function PatientJourneyPage({ setNotice, onNavigate, selectedPati
   const fs = journey?.financial_summary;
 
   return (
-    <div style={{ padding: "1.25rem 1.75rem 2.5rem", maxWidth: "1480px", margin: "0 auto" }}>
+    <div className="pj-page-root" style={{ padding: "1.25rem 1.75rem 2.5rem", maxWidth: "1480px", margin: "0 auto" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "1rem", marginBottom: "1rem" }}>
         <div>
           <div style={{ fontSize: "12.5px", color: "#64748b", fontWeight: 500, marginBottom: "4px" }}>
@@ -721,12 +721,12 @@ export default function PatientJourneyPage({ setNotice, onNavigate, selectedPati
         </div>
       </div>
 
-      <div style={{ display: "flex", gap: "10px", marginBottom: "1.25rem" }}>
+      <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", marginBottom: "1.25rem" }}>
         <input
           type="text" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && void handleSearch()}
           placeholder="Search by patient name or UHID (e.g. PAT-20260920-0024)"
-          className="pharmacy-rx-search-input" style={{ flex: 1, maxWidth: "480px", height: "40px", padding: "0 14px" }}
+          className="pharmacy-rx-search-input" style={{ flex: "1 1 220px", minWidth: 0, maxWidth: "480px", height: "40px", padding: "0 14px" }}
         />
         <button type="button" onClick={() => void handleSearch()} disabled={searching} className="pharmacy-btn-teal" style={{ height: "40px", padding: "0 22px" }}>
           {searching ? "Searching…" : "Search"}
@@ -1241,9 +1241,9 @@ export default function PatientJourneyPage({ setNotice, onNavigate, selectedPati
       {docPreview && (
         <div style={{ position: "fixed", inset: 0, background: "rgba(15,23,42,0.55)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1000 }} onClick={closeDocPreview}>
           <div style={{ background: "#fff", borderRadius: "14px", padding: "16px 18px", width: "min(900px, 94vw)", height: "88vh", display: "flex", flexDirection: "column" }} onClick={(e) => e.stopPropagation()}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", marginBottom: "10px" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px", marginBottom: "10px" }}>
               <h3 style={{ margin: 0, fontSize: "15px", fontWeight: 800, color: "#0f172a" }}>{docPreview.title}</h3>
-              <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
+              <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
                 <Button size="sm" variant="secondary" disabled={!docPreview.blob} onClick={() => docPreview.blob && printPDF(docPreview.blob)}>Print</Button>
                 <Button size="sm" variant="secondary" disabled={!docPreview.blob} onClick={() => docPreview.blob && downloadPDF(docPreview.blob, docPreview.filename)}>Download</Button>
                 <button type="button" aria-label="Close" onClick={closeDocPreview} style={{ background: "none", border: "none", fontSize: "16px", cursor: "pointer", color: "#64748b" }}>✕</button>

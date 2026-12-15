@@ -508,7 +508,7 @@ export default function PlatformAdminPage() {
                   </label>
                 ))}
               </fieldset>
-              <div style={{ display: "flex", gap: "0.5rem", justifyContent: "flex-end", marginTop: "1rem" }}>
+              <div style={{ display: "flex", gap: "0.5rem", justifyContent: "flex-end", marginTop: "1rem", flexWrap: "wrap" }}>
                 <Button type="button" variant="ghost" onClick={() => setGrantEdit(null)}>Cancel</Button>
                 <Button type="button" variant="primary" onClick={() => {
                   const { org, admin: target } = grantEdit;

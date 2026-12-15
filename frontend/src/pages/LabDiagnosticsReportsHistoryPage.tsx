@@ -231,23 +231,25 @@ export default function LabDiagnosticsReportsHistoryPage({ setNotice, onNavigate
               {selected.report_type === "LAB" ? (
                 <>
                   <div className="diag-section-title">Results</div>
-                  <table className="diag-data-table">
-                    <thead><tr><th>Parameter</th><th>Result</th><th>Unit</th><th>Reference range</th><th>Flag</th></tr></thead>
-                    <tbody>
-                      {(selected.order_item?.results || []).map((r: any) => (
-                        <tr key={r.id}>
-                          <td>{r.parameter_name}</td>
-                          <td>{r.value_numeric ?? r.value_text ?? "-"}</td>
-                          <td>{r.unit || "-"}</td>
-                          <td>{r.ref_range_text || `${r.ref_low ?? ""}-${r.ref_high ?? ""}`}</td>
-                          <td>{r.flag && <span className={`diag-flag-${r.flag}`}>{r.flag.replace("_", " ")}</span>}</td>
-                        </tr>
-                      ))}
-                      {(!selected.order_item?.results || selected.order_item.results.length === 0) && (
-                        <tr><td colSpan={5} className="diag-empty">No results recorded on this report.</td></tr>
-                      )}
-                    </tbody>
-                  </table>
+                  <div className="table-wrap">
+                    <table className="diag-data-table">
+                      <thead><tr><th>Parameter</th><th>Result</th><th>Unit</th><th>Reference range</th><th>Flag</th></tr></thead>
+                      <tbody>
+                        {(selected.order_item?.results || []).map((r: any) => (
+                          <tr key={r.id}>
+                            <td>{r.parameter_name}</td>
+                            <td>{r.value_numeric ?? r.value_text ?? "-"}</td>
+                            <td>{r.unit || "-"}</td>
+                            <td>{r.ref_range_text || `${r.ref_low ?? ""}-${r.ref_high ?? ""}`}</td>
+                            <td>{r.flag && <span className={`diag-flag-${r.flag}`}>{r.flag.replace("_", " ")}</span>}</td>
+                          </tr>
+                        ))}
+                        {(!selected.order_item?.results || selected.order_item.results.length === 0) && (
+                          <tr><td colSpan={5} className="diag-empty">No results recorded on this report.</td></tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
                   {content.summary && (
                     <>
                       <div className="diag-section-title">Summary / interpretation</div>
@@ -285,7 +287,7 @@ export default function LabDiagnosticsReportsHistoryPage({ setNotice, onNavigate
         <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
           <div>
             <Label>Recipient type</Label>
-            <div style={{ display: "flex", gap: "0.625rem", marginTop: "0.25rem" }}>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: "0.625rem", marginTop: "0.25rem" }}>
               <Button type="button" variant={whatsAppRecipient === "patient" ? "primary" : "secondary"} size="sm" onClick={() => selectWhatsAppRecipient("patient")}>Patient</Button>
               <Button type="button" variant={whatsAppRecipient === "doctor" ? "primary" : "secondary"} size="sm" onClick={() => selectWhatsAppRecipient("doctor")}>Referring doctor</Button>
             </div>

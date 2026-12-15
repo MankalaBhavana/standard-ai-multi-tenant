@@ -1276,8 +1276,8 @@ export default function PharmacyOpDispense({ setNotice, onNavigate }: Props) {
   return (
     <div className="pharmacy-theme-page" style={{ padding: "1.5rem", maxWidth: "1400px", margin: "0 auto" }}>
       {/* Topbar / Breadcrumbs */}
-      <div className="pharmacy-topbar" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1.25rem" }}>
-        <div className="pharmacy-breadcrumb" style={{ display: "flex", alignItems: "center", gap: "0.5rem", fontSize: "0.875rem", color: "#64748b" }}>
+      <div className="pharmacy-topbar" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px", marginBottom: "1.25rem" }}>
+        <div className="pharmacy-breadcrumb" style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "0.5rem", fontSize: "0.875rem", color: "#64748b" }}>
           <span style={{ cursor: "pointer", color: "#3b82f6", fontWeight: 600 }} onClick={() => window.history.back()}>HospAI</span>
           <span>/</span>
           <span style={{ cursor: "pointer", color: "#1B3B5A", fontWeight: 600 }} onClick={() => onNavigate("pharmacy-overview")}>Pharmacy</span>
@@ -1286,7 +1286,7 @@ export default function PharmacyOpDispense({ setNotice, onNavigate }: Props) {
         </div>
 
         {/* Tab switch: Dispense vs Dues vs Returns vs History */}
-        <div style={{ display: "flex", background: "#e2e8f0", borderRadius: "8px", padding: "3px", gap: "2px" }}>
+        <div style={{ display: "flex", flexWrap: "wrap", maxWidth: "100%", background: "#e2e8f0", borderRadius: "8px", padding: "3px", gap: "2px" }}>
           <button
             type="button"
             style={{
@@ -1376,7 +1376,7 @@ export default function PharmacyOpDispense({ setNotice, onNavigate }: Props) {
       {activeTab === "dispense" ? (
         <>
           {/* Sale Mode Toggle: Internal Sale (with UHID) vs External Sale (without UHID) */}
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", borderRadius: "8px", overflow: "hidden", marginBottom: "1.25rem", border: "1px solid #cbd5e1" }}>
+          <div className="resp-grid-2" style={{ borderRadius: "8px", overflow: "hidden", marginBottom: "1.25rem", border: "1px solid #cbd5e1", gap: 0 }}>
             <button
               type="button"
               style={{
@@ -1419,7 +1419,7 @@ export default function PharmacyOpDispense({ setNotice, onNavigate }: Props) {
           {/* Incoming doctor e-prescriptions with live stock status */}
           {saleMode === "internal" && (
             <div style={{ background: "#ffffff", borderRadius: "10px", padding: "1.25rem", border: "1px solid #e2e8f0", marginBottom: "1.5rem", boxShadow: "0 1px 3px rgba(0,0,0,0.05)" }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "1rem", marginBottom: rxPanelCollapsed ? 0 : "0.85rem" }}>
+              <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "flex-start", gap: "1rem", marginBottom: rxPanelCollapsed ? 0 : "0.85rem" }}>
                 <div>
                   <h2 style={{ margin: "0 0 0.25rem 0", fontSize: "1.1rem", fontWeight: 700, color: "#0f172a" }}>
                     Incoming e-Prescriptions {incomingRx.length > 0 && (
@@ -1477,7 +1477,7 @@ export default function PharmacyOpDispense({ setNotice, onNavigate }: Props) {
                               {rx.diagnosis ? ` · Diagnosis: ${rx.diagnosis}` : ""}
                             </div>
                           </div>
-                          <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+                          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0.5rem" }}>
                             <span style={{ padding: "2px 8px", borderRadius: "999px", fontSize: "0.72rem", fontWeight: 700, ...(rx.dispense_status === "partially_dispensed" ? { background: "#fef3c7", color: "#b45309" } : { background: "#e0f2fe", color: "#0369a1" }) }}>
                               {rx.dispense_status === "partially_dispensed" ? "Partially Dispensed" : "Pending"}
                             </span>
@@ -1503,7 +1503,8 @@ export default function PharmacyOpDispense({ setNotice, onNavigate }: Props) {
                             )}
                           </div>
                         </div>
-                        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.8rem" }}>
+                        <div className="table-wrap">
+                        <table style={{ width: "100%", minWidth: "520px", borderCollapse: "collapse", fontSize: "0.8rem" }}>
                           <thead>
                             <tr style={{ background: "#f8fafc", color: "#475569", textAlign: "left" }}>
                               <th style={{ padding: "6px 8px" }}>Medicine</th>
@@ -1543,6 +1544,7 @@ export default function PharmacyOpDispense({ setNotice, onNavigate }: Props) {
                             )}
                           </tbody>
                         </table>
+                        </div>
                       </div>
                     );
                   })}
@@ -1639,7 +1641,7 @@ export default function PharmacyOpDispense({ setNotice, onNavigate }: Props) {
               </div>
 
               {externalCustomerDue > 0 && (
-                <div style={{ marginTop: "0.85rem", padding: "0.6rem 0.85rem", borderRadius: "6px", background: "#fff1f2", border: "1px solid #fecdd3", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                <div style={{ marginTop: "0.85rem", padding: "0.6rem 0.85rem", borderRadius: "6px", background: "#fff1f2", border: "1px solid #fecdd3", display: "flex", flexWrap: "wrap", gap: "8px", justifyContent: "space-between", alignItems: "center" }}>
                   <div style={{ fontSize: "0.85rem", color: "#9f1239", fontWeight: 600 }}>
                     ⚠️ Notice: This external customer has an outstanding pharmacy due balance of <strong>₹{externalCustomerDue.toFixed(2)}</strong> from prior bill(s).
                   </div>
@@ -1688,7 +1690,7 @@ export default function PharmacyOpDispense({ setNotice, onNavigate }: Props) {
                 <>
                   <PatientIdentityBanner patient={selectedPatient} />
                   {patientOutstandingDue > 0 && (
-                    <div style={{ marginTop: "0.75rem", padding: "0.6rem 0.85rem", borderRadius: "6px", background: "#fff1f2", border: "1px solid #fecdd3", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                    <div style={{ marginTop: "0.75rem", padding: "0.6rem 0.85rem", borderRadius: "6px", background: "#fff1f2", border: "1px solid #fecdd3", display: "flex", flexWrap: "wrap", gap: "8px", justifyContent: "space-between", alignItems: "center" }}>
                       <div style={{ fontSize: "0.85rem", color: "#9f1239", fontWeight: 600 }}>
                         ⚠️ Notice: This patient has an outstanding pharmacy due balance of <strong>₹{patientOutstandingDue.toFixed(2)}</strong> from prior bill(s).
                       </div>
@@ -1710,7 +1712,7 @@ export default function PharmacyOpDispense({ setNotice, onNavigate }: Props) {
           )}
 
           {/* Main Dispensing Grid */}
-          <div style={{ display: "grid", gridTemplateColumns: "1.8fr 1.2fr", gap: "1.5rem", alignItems: "start" }}>
+          <div className="resp-grid-main-aside" style={{ gap: "1.5rem", alignItems: "start" }}>
             {/* Left: Section 2 - Select Medicines & Cart Table */}
             <div ref={cartSectionRef} style={{ background: "#ffffff", borderRadius: "10px", padding: "1.25rem", border: "1px solid #e2e8f0", marginBottom: "1.5rem", boxShadow: "0 1px 3px rgba(0,0,0,0.05)", scrollMarginTop: "16px" }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.75rem" }}>
@@ -1833,7 +1835,7 @@ export default function PharmacyOpDispense({ setNotice, onNavigate }: Props) {
                   )}
                 </div>
 
-                <div style={{ width: "120px" }}>
+                <div style={{ width: "100%", maxWidth: "120px", flex: "0 1 120px" }}>
                   <Input
                     type="number"
                     min={1}
@@ -1856,7 +1858,7 @@ export default function PharmacyOpDispense({ setNotice, onNavigate }: Props) {
               </div>
 
               {selectedBatch && (
-                <div style={{ background: "#f0fdf4", border: "1px solid #bbf7d0", borderRadius: "6px", padding: "0.6rem 0.85rem", fontSize: "0.825rem", color: "#166534", display: "flex", justifyContent: "space-between", marginBottom: "1rem" }}>
+                <div style={{ background: "#f0fdf4", border: "1px solid #bbf7d0", borderRadius: "6px", padding: "0.6rem 0.85rem", fontSize: "0.825rem", color: "#166534", display: "flex", flexWrap: "wrap", gap: "6px", justifyContent: "space-between", marginBottom: "1rem" }}>
                   <span>Selected: <strong>{selectedBatch.medicine_name}</strong> (Batch: {selectedBatch.batch_no}, Exp: {selectedBatch.expiry_date})</span>
                   <span>Available: <strong>{selectedBatch.qty_available}</strong> | Rate: <strong>₹{selectedBatch.unit_price}</strong></span>
                 </div>
@@ -2188,13 +2190,14 @@ export default function PharmacyOpDispense({ setNotice, onNavigate }: Props) {
                 <label style={{ display: "block", fontSize: "0.85rem", fontWeight: 700, color: "#334155", marginBottom: "6px" }}>
                   Stock Source / Payer Classification:
                 </label>
-                <div style={{ display: "flex", gap: "0.75rem" }}>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: "0.75rem" }}>
                   <label style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "0.85rem", cursor: "pointer" }}>
                     <input
                       type="radio"
                       name="dispenseStockSource"
                       checked={dispenseStockSource === "CASH"}
                       onChange={() => setDispenseStockSource("CASH")}
+                      style={{ width: "auto", flexShrink: 0 }}
                     />
                     Cash / General Stock
                   </label>
@@ -2204,6 +2207,7 @@ export default function PharmacyOpDispense({ setNotice, onNavigate }: Props) {
                       name="dispenseStockSource"
                       checked={dispenseStockSource === "INSURANCE"}
                       onChange={() => setDispenseStockSource("INSURANCE")}
+                      style={{ width: "auto", flexShrink: 0 }}
                     />
                     Insurance / Scheme Stock
                   </label>
@@ -2221,13 +2225,13 @@ export default function PharmacyOpDispense({ setNotice, onNavigate }: Props) {
                           {selectedPatient.insurance_verified ? <span style={{ color: "#15803d", fontWeight: 700 }}>Verified</span> : <span style={{ color: "#b45309", fontWeight: 700 }}>Not verified</span>}
                         </div>
                         {!selectedPatient.insurance_verified && (
-                          <div style={{ display: "flex", gap: "6px", marginTop: "6px" }}>
+                          <div style={{ display: "flex", flexWrap: "wrap", gap: "6px", marginTop: "6px" }}>
                             <input
                               className="ui-input"
                               value={insuranceVerifyRef}
                               onChange={(e) => setInsuranceVerifyRef(e.target.value)}
                               placeholder="Verification ref (TPA call / portal no.)"
-                              style={{ flex: 1, padding: "0.35rem 0.5rem", borderRadius: "6px", border: "1px solid #cbd5e1", fontSize: "0.8rem" }}
+                              style={{ flex: "1 1 160px", minWidth: 0, padding: "0.35rem 0.5rem", borderRadius: "6px", border: "1px solid #cbd5e1", fontSize: "0.8rem" }}
                             />
                             <Button type="button" onClick={() => void handleVerifyInsurance()} disabled={verifyingInsurance}>
                               {verifyingInsurance ? "Verifying..." : "Mark Verified"}
@@ -2291,7 +2295,7 @@ export default function PharmacyOpDispense({ setNotice, onNavigate }: Props) {
               </p>
             </div>
 
-            <div style={{ display: "flex", gap: "1rem" }}>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: "1rem" }}>
               <div style={{ background: "#fff1f2", border: "1px solid #fecdd3", borderRadius: "8px", padding: "0.5rem 1rem", textAlign: "right" }}>
                 <div style={{ fontSize: "0.75rem", color: "#9f1239", fontWeight: 600 }}>Total Outstanding Due</div>
                 <div style={{ fontSize: "1.2rem", fontWeight: 800, color: "#e11d48" }}>
@@ -2313,7 +2317,7 @@ export default function PharmacyOpDispense({ setNotice, onNavigate }: Props) {
               value={dueSearch}
               onChange={(e) => setDueSearch(e.target.value)}
               placeholder="Search by UHID, Patient Name, or Invoice #..."
-              style={{ width: "320px" }}
+              style={{ width: "100%", maxWidth: "320px", flex: "1 1 220px", minWidth: 0 }}
               onKeyDown={(e) => {
                 if (e.key === "Enter") void loadDues();
               }}
@@ -2477,7 +2481,8 @@ export default function PharmacyOpDispense({ setNotice, onNavigate }: Props) {
               <h3 style={{ fontSize: "1rem", fontWeight: 700, color: "#0f172a", marginBottom: "0.75rem" }}>
                 Matching Sold Items
               </h3>
-              <table className="pharmacy-data-table" style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.875rem", marginBottom: "1.5rem" }}>
+              <div className="table-wrap">
+              <table className="pharmacy-data-table" style={{ width: "100%", minWidth: "600px", borderCollapse: "collapse", fontSize: "0.875rem", marginBottom: "1.5rem" }}>
                 <thead>
                   <tr style={{ borderBottom: "2px solid #e2e8f0", textAlign: "left", color: "#64748b" }}>
                     <th style={{ padding: "0.5rem" }}>Medicine</th>
@@ -2529,16 +2534,17 @@ export default function PharmacyOpDispense({ setNotice, onNavigate }: Props) {
                   })}
                 </tbody>
               </table>
+              </div>
             </div>
           )}
 
           {lastCreditNote && (
-            <div style={{ background: "#f0fdf4", border: "1px solid #bbf7d0", borderRadius: "8px", padding: "1rem 1.25rem", maxWidth: "600px", marginBottom: "1rem", display: "flex", justifyContent: "space-between", alignItems: "center", gap: "1rem" }}>
+            <div style={{ background: "#f0fdf4", border: "1px solid #bbf7d0", borderRadius: "8px", padding: "1rem 1.25rem", maxWidth: "600px", marginBottom: "1rem", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "1rem" }}>
               <div style={{ fontSize: "0.875rem", color: "#14532d" }}>
                 <strong>{lastCreditNote.credit_note_no}</strong> · {lastCreditNote.medicine_name} × {lastCreditNote.quantity}
                 <div>Refund amount: <strong>₹{lastCreditNote.refund_amount.toFixed(2)}</strong> ({(lastCreditNote.payment_mode || "cash").toUpperCase()})</div>
               </div>
-              <div style={{ display: "flex", gap: "0.5rem" }}>
+              <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
                 <Button type="button" variant="secondary" onClick={() => printCreditNote(lastCreditNote)}>Print Credit Note</Button>
                 <Button type="button" variant="ghost" onClick={() => setLastCreditNote(null)}>Dismiss</Button>
               </div>
@@ -2550,7 +2556,7 @@ export default function PharmacyOpDispense({ setNotice, onNavigate }: Props) {
               <h4 style={{ margin: "0 0 0.75rem 0", color: "#0f172a" }}>
                 Process Return: <strong>{returnItem.medicine_name}</strong>
               </h4>
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 2fr", gap: "1rem", marginBottom: "1rem" }}>
+              <div className="resp-grid-2" style={{ gap: "1rem", marginBottom: "1rem" }}>
                 <div>
                   <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#475569", marginBottom: "4px" }}>
                     Return Qty (Max {returnItem.remaining_qty ?? returnItem.quantity}):
@@ -2611,12 +2617,12 @@ export default function PharmacyOpDispense({ setNotice, onNavigate }: Props) {
           </p>
 
           <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap", alignItems: "center", marginBottom: "1.5rem" }}>
-            <Input type="date" value={historyDate} onChange={(e) => setHistoryDate(e.target.value)} style={{ width: "160px" }} />
+            <Input type="date" value={historyDate} onChange={(e) => setHistoryDate(e.target.value)} style={{ flex: "1 1 130px", width: "100%", maxWidth: "160px" }} />
             <Input
               value={historySearch}
               onChange={(e) => setHistorySearch(e.target.value)}
               placeholder="Filter by patient UHID or medicine..."
-              style={{ width: "260px" }}
+              style={{ flex: "1 1 200px", width: "100%", maxWidth: "260px" }}
             />
             <Button type="button" variant="secondary" onClick={() => void loadDispenseHistory()} disabled={loadingHistory}>
               {loadingHistory ? "Loading..." : "Search"}
@@ -2626,7 +2632,8 @@ export default function PharmacyOpDispense({ setNotice, onNavigate }: Props) {
             </Button>
           </div>
 
-          <table className="pharmacy-data-table" style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.875rem" }}>
+          <div className="table-wrap">
+          <table className="pharmacy-data-table" style={{ width: "100%", minWidth: "720px", borderCollapse: "collapse", fontSize: "0.875rem" }}>
             <thead>
               <tr style={{ borderBottom: "2px solid #e2e8f0", textAlign: "left", color: "#64748b" }}>
                 <th style={{ padding: "0.5rem" }}>Time</th>
@@ -2722,6 +2729,7 @@ export default function PharmacyOpDispense({ setNotice, onNavigate }: Props) {
               })}
             </tbody>
           </table>
+          </div>
         </div>
       )}
 
@@ -2863,7 +2871,7 @@ export default function PharmacyOpDispense({ setNotice, onNavigate }: Props) {
                   </div>
                 </div>
 
-                <div style={{ display: "flex", gap: "0.75rem", justifyContent: "flex-end" }}>
+                <div className="hosp-revenue-pop-actions" style={{ display: "flex", flexWrap: "wrap", gap: "0.75rem", justifyContent: "flex-end" }}>
                   <Button type="button" variant="secondary" onClick={closeRepayModal}>
                     Close
                   </Button>
@@ -2983,7 +2991,7 @@ export default function PharmacyOpDispense({ setNotice, onNavigate }: Props) {
             </div>
 
             {/* Buttons */}
-            <div style={{ display: "flex", gap: "0.75rem", justifyContent: "flex-end" }}>
+            <div className="hosp-revenue-pop-actions" style={{ display: "flex", flexWrap: "wrap", gap: "0.75rem", justifyContent: "flex-end" }}>
               <Button type="button" variant="secondary" onClick={closeRepayModal}>
                 Cancel
               </Button>

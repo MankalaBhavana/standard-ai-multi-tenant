@@ -437,26 +437,33 @@ export default function PharmacyPurchasesGrn({ setNotice, onNavigate }: Props) {
   useEffect(() => {
     void loadData();
 
+    // App.tsx re-keys a page right after it first renders (it bumps pageKeys on every page change), so this page
+    // is mounted twice in a row. The "open the new purchase request" flags therefore must outlive the first
+    // mount: they are cleared a moment later instead of the instant they are read, so the remounted copy sees them too.
+    const clearOpenPrFlags = () => {
+      window.setTimeout(() => {
+        for (const key of ["pharmacy_purchases_tab", "open_new_pr_modal", "open_new_pr_medicine"]) {
+          localStorage.removeItem(key);
+          sessionStorage.removeItem(key);
+        }
+      }, 1500);
+    };
     const checkOpenPr = () => {
       const savedTab = localStorage.getItem("pharmacy_purchases_tab") || sessionStorage.getItem("pharmacy_purchases_tab");
       if (savedTab) {
-        localStorage.removeItem("pharmacy_purchases_tab");
-        sessionStorage.removeItem("pharmacy_purchases_tab");
         setActiveTab(savedTab as any);
+        clearOpenPrFlags();
       }
 
       const shouldOpenPr = localStorage.getItem("open_new_pr_modal") || sessionStorage.getItem("open_new_pr_modal");
       if (shouldOpenPr === "true") {
-        localStorage.removeItem("open_new_pr_modal");
-        sessionStorage.removeItem("open_new_pr_modal");
         setActiveTab("pr");
         setNewPrModalOpen(true);
         const medName = localStorage.getItem("open_new_pr_medicine") || sessionStorage.getItem("open_new_pr_medicine");
         if (medName) {
-          localStorage.removeItem("open_new_pr_medicine");
-          sessionStorage.removeItem("open_new_pr_medicine");
           setPrItems([{ medicine_name: medName, quantity: 50, notes: "" }]);
         }
+        clearOpenPrFlags();
       }
     };
 
@@ -1228,7 +1235,7 @@ export default function PharmacyPurchasesGrn({ setNotice, onNavigate }: Props) {
                 { taxable: 0, gst: 0, total: 0 }
               );
               return (
-                <div style={{ display: "flex", justifyContent: "flex-end", gap: "1.5rem", marginTop: "0.75rem", fontSize: "0.85rem", color: "#475569" }}>
+                <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "flex-end", gap: "1rem", marginTop: "0.75rem", fontSize: "0.85rem", color: "#475569" }}>
                   <span>Taxable: <strong>₹{totals.taxable.toFixed(2)}</strong></span>
                   <span>GST: <strong>₹{totals.gst.toFixed(2)}</strong></span>
                   <span style={{ color: "#0f172a" }}>Invoice Total: <strong>₹{totals.total.toFixed(2)}</strong></span>
@@ -1343,7 +1350,7 @@ export default function PharmacyPurchasesGrn({ setNotice, onNavigate }: Props) {
       {/* 3. PURCHASE REQUESTS (PR) */}
       {activeTab === "pr" && (
         <div style={{ background: "#ffffff", borderRadius: "10px", padding: "1.25rem", border: "1px solid #e2e8f0", boxShadow: "0 1px 3px rgba(0,0,0,0.05)" }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1rem" }}>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "10px", justifyContent: "space-between", alignItems: "center", marginBottom: "1rem" }}>
             <h3 style={{ margin: 0, fontSize: "1.1rem", fontWeight: 700, color: "#0f172a" }}>
               Purchase Requests (Internal Requisitions)
             </h3>
@@ -1358,7 +1365,8 @@ export default function PharmacyPurchasesGrn({ setNotice, onNavigate }: Props) {
           </div>
 
           {purchaseRequests.length > 0 ? (
-            <table className="pharmacy-data-table" style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.875rem" }}>
+            <div className="table-wrap">
+              <table className="pharmacy-data-table" style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.875rem" }}>
               <thead>
                 <tr style={{ borderBottom: "2px solid #e2e8f0", textAlign: "left", color: "#64748b" }}>
                   <th style={{ padding: "0.5rem" }}>PR Number</th>
@@ -1499,7 +1507,8 @@ export default function PharmacyPurchasesGrn({ setNotice, onNavigate }: Props) {
                   );
                 })}
               </tbody>
-            </table>
+              </table>
+            </div>
           ) : (
             <div style={{ textAlign: "center", padding: "2rem", color: "#94a3b8" }}>
               No purchase requests found.
@@ -1511,7 +1520,7 @@ export default function PharmacyPurchasesGrn({ setNotice, onNavigate }: Props) {
       {/* 4. PURCHASE ORDERS (PO) */}
       {activeTab === "po" && (
         <div style={{ background: "#ffffff", borderRadius: "10px", padding: "1.25rem", border: "1px solid #e2e8f0", boxShadow: "0 1px 3px rgba(0,0,0,0.05)" }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1rem" }}>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "10px", justifyContent: "space-between", alignItems: "center", marginBottom: "1rem" }}>
             <h3 style={{ margin: 0, fontSize: "1.1rem", fontWeight: 700, color: "#0f172a" }}>
               Purchase Orders
             </h3>
@@ -1521,7 +1530,8 @@ export default function PharmacyPurchasesGrn({ setNotice, onNavigate }: Props) {
           </div>
 
           {purchaseOrders.length > 0 ? (
-            <table className="pharmacy-data-table" style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.875rem" }}>
+            <div className="table-wrap">
+              <table className="pharmacy-data-table" style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.875rem" }}>
               <thead>
                 <tr style={{ borderBottom: "2px solid #e2e8f0", textAlign: "left", color: "#64748b" }}>
                   <th style={{ padding: "0.5rem" }}>PO ID</th>
@@ -1646,7 +1656,8 @@ export default function PharmacyPurchasesGrn({ setNotice, onNavigate }: Props) {
                   );
                 })}
               </tbody>
-            </table>
+              </table>
+            </div>
           ) : (
             <div style={{ textAlign: "center", padding: "2rem", color: "#94a3b8" }}>
               No purchase orders found.
@@ -1676,7 +1687,7 @@ export default function PharmacyPurchasesGrn({ setNotice, onNavigate }: Props) {
                 ))}
               </select>
             </div>
-            <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr", gap: "1rem", marginBottom: "1rem" }}>
+            <div className="resp-grid-2" style={{ gap: "1rem", marginBottom: "1rem" }}>
               <div>
                 <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#475569", marginBottom: "4px" }}>
                   Medicine & Batch:
@@ -1727,7 +1738,7 @@ export default function PharmacyPurchasesGrn({ setNotice, onNavigate }: Props) {
             </div>
 
             {/* Header: Supplier & Urgency */}
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1rem", marginBottom: "1.25rem", background: "#f8fafc", padding: "1rem", borderRadius: "8px", border: "1px solid #e2e8f0" }}>
+            <div className="resp-grid-2" style={{ gap: "1rem", marginBottom: "1.25rem", background: "#f8fafc", padding: "1rem", borderRadius: "8px", border: "1px solid #e2e8f0" }}>
               <div>
                 <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#475569", marginBottom: "4px" }}>
                   Supplier Name <span style={{ color: "#dc2626" }}>*</span>:
@@ -1791,8 +1802,8 @@ export default function PharmacyPurchasesGrn({ setNotice, onNavigate }: Props) {
                 ))}
               </datalist>
 
-              <div style={{ border: "1px solid #e2e8f0", borderRadius: "8px", overflow: "hidden" }}>
-                <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.825rem" }}>
+              <div className="table-wrap" style={{ border: "1px solid #e2e8f0", borderRadius: "8px" }}>
+                <table style={{ width: "100%", minWidth: "520px", borderCollapse: "collapse", fontSize: "0.825rem" }}>
                   <thead>
                     <tr style={{ background: "#f1f5f9", textAlign: "left", color: "#475569", borderBottom: "1px solid #cbd5e1" }}>
                       <th style={{ padding: "0.5rem 0.6rem", width: "32px", textAlign: "center" }}>#</th>
@@ -2105,7 +2116,7 @@ export default function PharmacyPurchasesGrn({ setNotice, onNavigate }: Props) {
               />
             </div>
 
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.5rem" }}>
+            <div className="hosp-revenue-pop-actions" style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: "0.5rem" }}>
               <Button type="button" variant="secondary" onClick={() => setWhatsAppModalOpen(false)}>
                 Cancel
               </Button>

@@ -139,6 +139,7 @@ export default function GroupBar({ hospitalId, hospitalName, organizationName }:
         flexWrap: "wrap",
         maxWidth: "calc(100vw - 24px)",
         cursor: "grab",
+        touchAction: "none",
         userSelect: "none",
       }}
     >
@@ -153,9 +154,9 @@ export default function GroupBar({ hospitalId, hospitalName, organizationName }:
       ) : (
         <>
           <span>{organizationName ? `${organizationName} — ` : ""}Group access · every action is logged.</span>
-          <label style={{ display: "flex", gap: 6, alignItems: "center", color: "#cbd5e1" }}>
+          <label style={{ display: "flex", gap: 6, alignItems: "center", color: "#cbd5e1", minWidth: 0, maxWidth: "100%" }}>
             Hospital
-            <select aria-label="Switch hospital" value={hospitalId ?? ""} disabled={busy} style={{ padding: "3px 6px", borderRadius: 6, color: "#0f2136", background: "#fff" }}
+            <select aria-label="Switch hospital" value={hospitalId ?? ""} disabled={busy} style={{ padding: "3px 6px", borderRadius: 6, color: "#0f2136", background: "#fff", minWidth: 0, maxWidth: "100%" }}
               onChange={(e) => {
                 const next = hospitals.find((h) => h.id === Number(e.target.value));
                 if (next && next.id !== hospitalId) void switchTo(next.code);

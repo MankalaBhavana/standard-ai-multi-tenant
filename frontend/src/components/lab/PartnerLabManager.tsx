@@ -120,7 +120,7 @@ export default function PartnerLabManager({ open, onClose, setNotice, onChanged 
             <Input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="Optional" />
           </div>
         </div>
-        <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px" }}>
+        <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px", flexWrap: "wrap" }}>
           {editingId && (
             <Button variant="secondary" onClick={() => { setEditingId(null); setForm(EMPTY); }} disabled={saving}>Cancel edit</Button>
           )}
@@ -130,11 +130,11 @@ export default function PartnerLabManager({ open, onClose, setNotice, onChanged 
         </div>
 
         <div style={{ borderTop: "1px solid #e2e8f0", paddingTop: "10px" }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px", marginBottom: "8px" }}>
             <strong style={{ fontSize: "13px", color: "#0f172a" }}>Partner labs</strong>
             {inactiveCount > 0 && (
               <label style={{ fontSize: "12px", color: "#475569", display: "flex", gap: "6px", alignItems: "center", cursor: "pointer" }}>
-                <input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} />
+                <input type="checkbox" style={{ width: "auto" }} checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} />
                 Show inactive ({inactiveCount})
               </label>
             )}
@@ -151,7 +151,7 @@ export default function PartnerLabManager({ open, onClose, setNotice, onChanged 
                   <div
                     key={lab.id}
                     style={{
-                      display: "flex", justifyContent: "space-between", alignItems: "center", gap: "10px",
+                      display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px",
                       padding: "8px 10px", borderRadius: "8px", border: `1px solid ${editingId === lab.id ? "#1B3B5A" : "#e2e8f0"}`,
                       background: active ? "#fff" : "#f8fafc",
                     }}

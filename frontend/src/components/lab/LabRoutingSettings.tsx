@@ -132,8 +132,8 @@ export function LabSettingsEditor({ services, setNotice }: { services: ServiceOp
     <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
       <div className="diag-note-box">
         <Label>Home visit convenience fee (default per visit)</Label>
-        <div style={{ display: "flex", gap: 8 }}>
-          <Input type="number" min={0} value={fee} onChange={(e) => setFee(e.target.value === "" ? "" : Math.max(Number(e.target.value) || 0, 0))} />
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <Input type="number" min={0} style={{ flex: "1 1 140px", minWidth: 0 }} value={fee} onChange={(e) => setFee(e.target.value === "" ? "" : Math.max(Number(e.target.value) || 0, 0))} />
           <Button variant="primary" onClick={() => void saveFee()}>Save</Button>
         </div>
         <span className="muted" style={{ fontSize: 12 }}>Staff can change it on an individual visit.</span>
@@ -141,31 +141,33 @@ export function LabSettingsEditor({ services, setNotice }: { services: ServiceOp
 
       <div>
         <Label>Partner-lab cost per test (hospital's cost; the patient is billed the catalogue rate)</Label>
-        <table className="diag-data-table">
-          <thead><tr><th>Partner lab</th><th>Test</th><th>Patient rate</th><th>Cost</th><th>Margin</th><th></th></tr></thead>
-          <tbody>
-            {rates.map((r) => (
-              <tr key={r.id}>
-                <td>{r.vendor_name}</td><td>{r.service_name} <span className="muted">({r.service_code})</span></td>
-                <td>{money(r.patient_rate)}</td><td>{money(r.cost)}</td>
-                <td style={{ color: r.margin < 0 ? "#b91c1c" : undefined }}>{money(r.margin)}</td>
-                <td><Button size="sm" variant="ghost" onClick={() => void saveRate(r.vendor_id, r.service_id, null)}>Remove</Button></td>
+        <div className="table-wrap">
+          <table className="diag-data-table">
+            <thead><tr><th>Partner lab</th><th>Test</th><th>Patient rate</th><th>Cost</th><th>Margin</th><th></th></tr></thead>
+            <tbody>
+              {rates.map((r) => (
+                <tr key={r.id}>
+                  <td>{r.vendor_name}</td><td>{r.service_name} <span className="muted">({r.service_code})</span></td>
+                  <td>{money(r.patient_rate)}</td><td>{money(r.cost)}</td>
+                  <td style={{ color: r.margin < 0 ? "#b91c1c" : undefined }}>{money(r.margin)}</td>
+                  <td><Button size="sm" variant="ghost" onClick={() => void saveRate(r.vendor_id, r.service_id, null)}>Remove</Button></td>
+                </tr>
+              ))}
+              <tr>
+                <td><Select value={newRate.vendor_id} onChange={(e) => setNewRate({ ...newRate, vendor_id: e.target.value ? Number(e.target.value) : "" })}>
+                  <option value="">Partner lab</option>{vendors.map((v) => <option key={v.id} value={v.id}>{v.vendor_name}</option>)}
+                </Select></td>
+                <td><Select value={newRate.service_id} onChange={(e) => setNewRate({ ...newRate, service_id: e.target.value ? Number(e.target.value) : "" })}>
+                  <option value="">Test</option>{labServices.map((s) => <option key={s.id} value={s.id}>{s.name} ({s.code})</option>)}
+                </Select></td>
+                <td>{newRate.service_id ? money(labServices.find((s) => s.id === newRate.service_id)?.rate) : "-"}</td>
+                <td><Input type="number" min={0} style={{ width: 90 }} value={newRate.cost} onChange={(e) => setNewRate({ ...newRate, cost: e.target.value === "" ? "" : Number(e.target.value) })} /></td>
+                <td />
+                <td><Button size="sm" variant="primary" onClick={() => void saveRate(newRate.vendor_id, newRate.service_id, newRate.cost)}>Add / update</Button></td>
               </tr>
-            ))}
-            <tr>
-              <td><Select value={newRate.vendor_id} onChange={(e) => setNewRate({ ...newRate, vendor_id: e.target.value ? Number(e.target.value) : "" })}>
-                <option value="">Partner lab</option>{vendors.map((v) => <option key={v.id} value={v.id}>{v.vendor_name}</option>)}
-              </Select></td>
-              <td><Select value={newRate.service_id} onChange={(e) => setNewRate({ ...newRate, service_id: e.target.value ? Number(e.target.value) : "" })}>
-                <option value="">Test</option>{labServices.map((s) => <option key={s.id} value={s.id}>{s.name} ({s.code})</option>)}
-              </Select></td>
-              <td>{newRate.service_id ? money(labServices.find((s) => s.id === newRate.service_id)?.rate) : "-"}</td>
-              <td><Input type="number" min={0} style={{ width: 90 }} value={newRate.cost} onChange={(e) => setNewRate({ ...newRate, cost: e.target.value === "" ? "" : Number(e.target.value) })} /></td>
-              <td />
-              <td><Button size="sm" variant="primary" onClick={() => void saveRate(newRate.vendor_id, newRate.service_id, newRate.cost)}>Add / update</Button></td>
-            </tr>
-          </tbody>
-        </table>
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   );

@@ -648,6 +648,7 @@ export interface PreBookingRecord {
   phone_country_code: string;
   dob?: string | null;
   age?: number | null;
+  gender?: string | null;
   email?: string | null;
   appointment_date?: string | null;
   appointment_time?: string | null;

@@ -611,7 +611,7 @@ export default function LabDiagnosticsLabPage({ setNotice, onNavigate }: Props) 
                               : "Upload or drop a CSV export, PDF report or printout photo (analyzer or partner lab) to fill the values below."}
                         </div>
                       </div>
-                      <label className={`ui-button ${ocrScanning ? "secondary" : "primary"}`} style={{ cursor: ocrScanning ? "not-allowed" : "pointer", whiteSpace: "nowrap" }}>
+                      <label className={`ui-button ${ocrScanning ? "secondary" : "primary"}`} style={{ cursor: ocrScanning ? "not-allowed" : "pointer", whiteSpace: "normal", textAlign: "center" }}>
                         {ocrScanning ? "Reading…" : "⬆ Upload Results (CSV / PDF / Image)"}
                         <input
                           type="file"
@@ -637,8 +637,9 @@ export default function LabDiagnosticsLabPage({ setNotice, onNavigate }: Props) 
                       {unavailableEquipment.name} cannot be used for results ({unavailableEquipment.reason}). Fix it in Quality &amp; Equipment or select another analyzer.
                     </div>
                   )}
-                  <table className="diag-data-table">
-                    <thead><tr><th>Parameter</th><th>Value</th><th>Unit</th><th>Reference range</th><th>Flag</th></tr></thead>
+                  <div className="table-wrap">
+                    <table className="diag-data-table">
+                      <thead><tr><th>Parameter</th><th>Value</th><th>Unit</th><th>Reference range</th><th>Flag</th></tr></thead>
                     <tbody>
                       {detail.parameters.map((p) => {
                         const existing = detail.results.find((r) => r.parameter_id === p.id);
@@ -665,8 +666,9 @@ export default function LabDiagnosticsLabPage({ setNotice, onNavigate }: Props) 
                         );
                       })}
                       {detail.parameters.length === 0 && <tr><td colSpan={5} className="diag-empty">No parameters configured for this test in the catalogue.</td></tr>}
-                    </tbody>
-                  </table>
+                      </tbody>
+                    </table>
+                  </div>
                   <div className="diag-form-actions">
                     <Button variant="secondary" disabled={saving || resultsLocked || !!unavailableEquipment} onClick={() => void saveResults(true)}>Save draft</Button>
                     <Button variant="primary" disabled={saving || resultsLocked || !!equipmentHold || !!unavailableEquipment} onClick={() => void saveResults(false, false)}>
@@ -679,20 +681,22 @@ export default function LabDiagnosticsLabPage({ setNotice, onNavigate }: Props) 
                     {onNavigate && detail.report_id && <Button variant="ghost" onClick={goToReport}>Go to report</Button>}
                   </div>
                   {!!detail.external_referrals?.length && (
-                    <table className="diag-data-table" style={{ marginTop: "0.75rem" }}>
-                      <thead><tr><th>External lab</th><th>Dispatched</th><th>Expected TAT</th><th>Report</th><th></th></tr></thead>
-                      <tbody>
-                        {detail.external_referrals.map((r) => (
-                          <tr key={r.id}>
-                            <td>{r.vendor_name || "-"}</td>
-                            <td>{r.dispatched_at ? new Date(r.dispatched_at).toLocaleString() : "-"}{r.dispatched_by ? ` by ${r.dispatched_by}` : ""}</td>
-                            <td>{r.expected_turnaround || "-"}</td>
-                            <td>{r.received_report_at ? `Received ${new Date(r.received_report_at).toLocaleString()}` : "Awaiting report"}</td>
-                            <td>{!r.received_report_at && <Button size="sm" variant="ghost" onClick={() => void markReferralReceived(r.id)}>Mark report received</Button>}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
+                    <div className="table-wrap" style={{ marginTop: "0.75rem" }}>
+                      <table className="diag-data-table">
+                        <thead><tr><th>External lab</th><th>Dispatched</th><th>Expected TAT</th><th>Report</th><th></th></tr></thead>
+                        <tbody>
+                          {detail.external_referrals.map((r) => (
+                            <tr key={r.id}>
+                              <td>{r.vendor_name || "-"}</td>
+                              <td>{r.dispatched_at ? new Date(r.dispatched_at).toLocaleString() : "-"}{r.dispatched_by ? ` by ${r.dispatched_by}` : ""}</td>
+                              <td>{r.expected_turnaround || "-"}</td>
+                              <td>{r.received_report_at ? `Received ${new Date(r.received_report_at).toLocaleString()}` : "Awaiting report"}</td>
+                              <td>{!r.received_report_at && <Button size="sm" variant="ghost" onClick={() => void markReferralReceived(r.id)}>Mark report received</Button>}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
                   )}
                   {referralOpen && openReferral && (
                     <div className="diag-note-box">Already dispatched to {openReferral.vendor_name || "an external lab"} -- mark that report received before sending again.</div>

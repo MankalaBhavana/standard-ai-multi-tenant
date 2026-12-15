@@ -241,7 +241,7 @@ export default function LabDiagnosticsImagingPage({ setNotice, onNavigate }: Pro
             </TabsTrigger>
           ))}
         </Tabs>
-        <div style={{ display: "flex", gap: "0.5rem" }}>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
           {onNavigate && (
             <Button
               variant="secondary"
@@ -356,11 +356,11 @@ export default function LabDiagnosticsImagingPage({ setNotice, onNavigate }: Pro
                       <Label>Assigned staff</Label>
                       <Input value={scheduleForm.assigned_staff} onChange={(e) => updateScheduleForm({ assigned_staff: e.target.value })} />
                     </div>
-                    <div className="diag-form-full">
+                    <div className="diag-form-full" style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
                       <Button variant="primary" disabled={saving} onClick={() => void doSchedule()}>
                         {detail.exam.scheduled_at ? "Reschedule" : "Schedule"}
-                      </Button>{" "}
-                      <Button variant="ghost" onClick={() => void doCancel("Reason for cancellation / no-show:")}>Cancel / no-show</Button>{" "}
+                      </Button>
+                      <Button variant="ghost" onClick={() => void doCancel("Reason for cancellation / no-show:")}>Cancel / no-show</Button>
                       {detail.exam.scheduled_at && (
                         <Button variant="secondary" disabled={saving} onClick={() => void advanceStatus("arrived")}>Mark arrived</Button>
                       )}

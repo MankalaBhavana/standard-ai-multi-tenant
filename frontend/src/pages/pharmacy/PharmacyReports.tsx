@@ -331,7 +331,7 @@ export default function PharmacyReports({ setNotice, onNavigate }: Props) {
           <span style={{ color: "#0f172a", fontWeight: 700 }}>Reports</span>
         </div>
 
-        <div style={{ display: "flex", gap: "0.5rem" }}>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
           <Button type="button" variant="secondary" onClick={handleExportCsv}>
             Export CSV
           </Button>
@@ -379,7 +379,7 @@ export default function PharmacyReports({ setNotice, onNavigate }: Props) {
         <>
           {/* Filter Bar */}
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1.5rem", flexWrap: "wrap", gap: "0.75rem" }}>
-            <div style={{ display: "flex", gap: "0.5rem" }}>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
               {[
                 { id: "all", label: "All Time" },
                 { id: "today", label: "Today" },
@@ -597,10 +597,11 @@ export default function PharmacyReports({ setNotice, onNavigate }: Props) {
             All running pharmacy charges posted to IPD patient accounts during hospital stay:
           </p>
 
-          <table className="pharmacy-data-table" style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.85rem" }}>
-            <thead>
-              <tr style={{ borderBottom: "2px solid #e2e8f0", textAlign: "left", color: "#64748b" }}>
-                <th style={{ padding: "0.5rem" }}>Medicine</th>
+          <div className="table-wrap">
+            <table className="pharmacy-data-table" style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.85rem" }}>
+              <thead>
+                <tr style={{ borderBottom: "2px solid #e2e8f0", textAlign: "left", color: "#64748b" }}>
+                  <th style={{ padding: "0.5rem" }}>Medicine</th>
                 <th style={{ padding: "0.5rem", textAlign: "center" }}>Qty Issued</th>
                 <th style={{ padding: "0.5rem", textAlign: "right" }}>Charge Rate</th>
                 <th style={{ padding: "0.5rem", textAlign: "right" }}>Total Posted</th>
@@ -622,7 +623,8 @@ export default function PharmacyReports({ setNotice, onNavigate }: Props) {
                 </tr>
               ))}
             </tbody>
-          </table>
+            </table>
+          </div>
         </div>
       )}
 
@@ -634,7 +636,8 @@ export default function PharmacyReports({ setNotice, onNavigate }: Props) {
           </h3>
 
           {returns.length > 0 ? (
-            <table className="pharmacy-data-table" style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.85rem" }}>
+            <div className="table-wrap">
+              <table className="pharmacy-data-table" style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.85rem" }}>
               <thead>
                 <tr style={{ borderBottom: "2px solid #e2e8f0", textAlign: "left", color: "#64748b" }}>
                   <th style={{ padding: "0.5rem" }}>Return ID</th>
@@ -663,7 +666,8 @@ export default function PharmacyReports({ setNotice, onNavigate }: Props) {
                   </tr>
                 ))}
               </tbody>
-            </table>
+              </table>
+            </div>
           ) : (
             <div style={{ textAlign: "center", padding: "2.5rem", color: "#94a3b8" }}>
               No returns recorded yet.

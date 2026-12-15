@@ -415,7 +415,7 @@ export default function DoctorPayoutsPage({ setNotice, onNavigate }: Props) {
               )}
               {stmt && (<>
               {/* Doctor header */}
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "4px" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "8px", marginBottom: "4px" }}>
                 <div>
                   <h3 style={{ margin: 0, fontSize: "1.05rem", fontWeight: 700, color: "#0f172a" }}>{stmt.doctor_name}</h3>
                   <div style={{ fontSize: "0.775rem", color: "#64748b", marginTop: "2px" }}>
@@ -427,19 +427,19 @@ export default function DoctorPayoutsPage({ setNotice, onNavigate }: Props) {
 
               {/* Breakdown lines */}
               <div style={{ marginTop: "12px", borderTop: "1px solid #f1f5f9", paddingTop: "10px" }}>
-                <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "8px", fontSize: "0.875rem" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "6px", marginBottom: "8px", fontSize: "0.875rem" }}>
                   <span style={{ color: "#64748b" }}>Fees earned ({stmt.consultations || 0} consultation{(stmt.consultations || 0) === 1 ? "" : "s"})</span>
                   <span style={{ fontWeight: 600 }}>₹{fmt(stmt.fees_earned)}</span>
                 </div>
-                <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "8px", fontSize: "0.875rem" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "6px", marginBottom: "8px", fontSize: "0.875rem" }}>
                   <span style={{ color: "#64748b" }}>Adjustment</span>
                   <span style={{ color: "#ea580c", fontWeight: 600 }}>-₹{fmt(Math.abs(stmt.adjustments || 0))}</span>
                 </div>
-                <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "8px", fontSize: "0.875rem" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "6px", marginBottom: "8px", fontSize: "0.875rem" }}>
                   <span style={{ color: "#64748b" }}>Net payable</span>
                   <span style={{ fontWeight: 600 }}>₹{fmt(stmt.net_payable)}</span>
                 </div>
-                <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "14px", fontSize: "0.875rem" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "6px", marginBottom: "14px", fontSize: "0.875rem" }}>
                   <span style={{ color: "#64748b" }}>Previously paid</span>
                   <span style={{ color: "#64748b", fontWeight: 600 }}>₹{fmt(stmt.paid_amount)}</span>
                 </div>

@@ -567,7 +567,7 @@ export default function PharmacyInventoryStock({ setNotice, onNavigate }: Props)
       {activeTab === "overview" && (
         <div style={{ background: "#ffffff", borderRadius: "10px", padding: "1.25rem", border: "1px solid #e2e8f0", boxShadow: "0 1px 3px rgba(0,0,0,0.05)" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1rem", flexWrap: "wrap", gap: "0.75rem" }}>
-            <div style={{ width: "320px" }}>
+            <div style={{ width: "100%", maxWidth: "320px", flex: "1 1 220px", minWidth: 0 }}>
               <Input
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
@@ -798,12 +798,12 @@ export default function PharmacyInventoryStock({ setNotice, onNavigate }: Props)
       {/* 3. BATCH & EXPIRY */}
       {activeTab === "batches" && (
         <div style={{ background: "#ffffff", borderRadius: "10px", padding: "1.25rem", border: "1px solid #e2e8f0", boxShadow: "0 1px 3px rgba(0,0,0,0.05)" }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1rem" }}>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "10px", justifyContent: "space-between", alignItems: "center", marginBottom: "1rem" }}>
             <h3 style={{ margin: 0, fontSize: "1.1rem", fontWeight: 700, color: "#0f172a" }}>
               Batch Inventory & Expiry Tracking
             </h3>
-            <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-              <div style={{ width: "300px" }}>
+            <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0.5rem" }}>
+              <div style={{ width: "100%", maxWidth: "300px", flex: "1 1 200px", minWidth: 0 }}>
                 <Input
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
@@ -970,7 +970,7 @@ export default function PharmacyInventoryStock({ setNotice, onNavigate }: Props)
 
       {activeTab === "low_stock" && (
         <div style={{ background: "#ffffff", borderRadius: "10px", padding: "1.25rem", border: "1px solid #e2e8f0", boxShadow: "0 1px 3px rgba(0,0,0,0.05)" }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1rem" }}>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "10px", justifyContent: "space-between", alignItems: "center", marginBottom: "1rem" }}>
             <div>
               <h3 style={{ margin: 0, fontSize: "1.1rem", fontWeight: 700, color: "#0f172a" }}>
                 Low Stock Items ({lowStockItems.length})
@@ -1091,7 +1091,8 @@ export default function PharmacyInventoryStock({ setNotice, onNavigate }: Props)
             </p>
           </div>
 
-          <table className="pharmacy-data-table" style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.875rem" }}>
+          <div className="table-wrap">
+            <table className="pharmacy-data-table" style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.875rem" }}>
             <thead>
               <tr style={{ borderBottom: "2px solid #e2e8f0", textAlign: "left", color: "#64748b" }}>
                 <th style={{ padding: "0.6rem 0.75rem" }}>Medicine</th>
@@ -1124,7 +1125,8 @@ export default function PharmacyInventoryStock({ setNotice, onNavigate }: Props)
                 </tr>
               ))}
             </tbody>
-          </table>
+            </table>
+          </div>
 
           {/* Physical Count Modal */}
           {physicalCountMedicine && (
@@ -1135,7 +1137,7 @@ export default function PharmacyInventoryStock({ setNotice, onNavigate }: Props)
                   Medicine: <strong>{physicalCountMedicine.medicine_name}</strong> (Batch: {physicalCountMedicine.batch_no})
                 </p>
 
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1rem", marginBottom: "1rem" }}>
+                <div className="resp-grid-2" style={{ gap: "1rem", marginBottom: "1rem" }}>
                   <div>
                     <label style={{ display: "block", fontSize: "0.8rem", color: "#64748b", marginBottom: "4px" }}>
                       System Quantity:
@@ -1175,7 +1177,7 @@ export default function PharmacyInventoryStock({ setNotice, onNavigate }: Props)
                   />
                 </div>
 
-                <div style={{ display: "flex", gap: "0.75rem", justifyContent: "flex-end" }}>
+                <div className="hosp-revenue-pop-actions" style={{ display: "flex", flexWrap: "wrap", gap: "0.75rem", justifyContent: "flex-end" }}>
                   <Button type="button" variant="secondary" onClick={() => setPhysicalCountMedicine(null)}>
                     Cancel
                   </Button>
@@ -1205,7 +1207,7 @@ export default function PharmacyInventoryStock({ setNotice, onNavigate }: Props)
             Transfer verified stock between Main Central Pharmacy, Emergency Rack, OT Storage, and IPD Ward Cabinets.
           </p>
 
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "1rem", maxWidth: "800px", marginBottom: "1rem" }}>
+          <div className="resp-grid-3" style={{ gap: "1rem", maxWidth: "800px", marginBottom: "1rem" }}>
             <div>
               <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#475569", marginBottom: "4px" }}>
                 Source Store / Rack:
@@ -1272,7 +1274,7 @@ export default function PharmacyInventoryStock({ setNotice, onNavigate }: Props)
               </select>
             </div>
 
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1rem", marginBottom: "1rem" }}>
+            <div className="resp-grid-2" style={{ gap: "1rem", marginBottom: "1rem" }}>
               <div>
                 <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#475569", marginBottom: "4px" }}>
                   Adjustment Type:
@@ -1357,7 +1359,7 @@ export default function PharmacyInventoryStock({ setNotice, onNavigate }: Props)
               />
             </div>
 
-            <div style={{ display: "flex", gap: "0.75rem", justifyContent: "flex-end" }}>
+            <div className="hosp-revenue-pop-actions" style={{ display: "flex", flexWrap: "wrap", gap: "0.75rem", justifyContent: "flex-end" }}>
               <Button type="button" variant="secondary" onClick={() => setAdjustmentModalOpen(false)}>
                 Cancel
               </Button>
@@ -1431,7 +1433,7 @@ export default function PharmacyInventoryStock({ setNotice, onNavigate }: Props)
               />
             </div>
 
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.5rem" }}>
+            <div className="hosp-revenue-pop-actions" style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: "0.5rem" }}>
               <Button type="button" variant="secondary" onClick={() => setWhatsAppModalOpen(false)}>
                 Close
               </Button>

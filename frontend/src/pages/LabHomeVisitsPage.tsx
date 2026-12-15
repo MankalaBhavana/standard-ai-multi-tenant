@@ -131,7 +131,7 @@ export function VisitBoard({ setNotice, onRouted }: { setNotice: Props["setNotic
         {filters.map((f) => (
           <Button key={f.key} size="sm" variant={filter === f.key ? "primary" : "secondary"} onClick={() => setFilter(f.key)}>{f.label}</Button>
         ))}
-        <div style={{ flex: 1, minWidth: 200 }}><Input placeholder="Search name, UHID, mobile or order no" value={search} onChange={(e) => setSearch(e.target.value)} /></div>
+        <div style={{ flex: "1 1 200px", minWidth: 0 }}><Input placeholder="Search name, UHID, mobile or order no" value={search} onChange={(e) => setSearch(e.target.value)} /></div>
       </div>
       <div className="diag-table-card" style={{ overflowX: "auto" }}>
         <table className="diag-data-table">
@@ -216,19 +216,21 @@ export function VisitBoard({ setNotice, onRouted }: { setNotice: Props["setNotic
       </Modal>
 
       <Modal open={!!routing} onClose={() => setRouting(null)} title={`Samples received - ${routing?.visit.order_no || ""}`}>
-        <table className="diag-data-table">
-          <thead><tr><th>Test</th><th>Processed</th><th>Why</th></tr></thead>
-          <tbody>
-            {(routing?.outcomes || []).map((o) => (
-              <tr key={o.item_id}>
-                <td>{o.service_name}</td>
-                <td><strong>{ROUTING_LABELS[o.routing] || o.routing}</strong>{o.vendor_name ? ` - ${o.vendor_name}` : ""}</td>
-                <td className="muted">{o.reason}</td>
-              </tr>
-            ))}
-            {routing && routing.outcomes.length === 0 && <tr><td colSpan={3} className="diag-empty">No laboratory tests to route.</td></tr>}
-          </tbody>
-        </table>
+        <div className="table-wrap">
+          <table className="diag-data-table">
+            <thead><tr><th>Test</th><th>Processed</th><th>Why</th></tr></thead>
+            <tbody>
+              {(routing?.outcomes || []).map((o) => (
+                <tr key={o.item_id}>
+                  <td>{o.service_name}</td>
+                  <td><strong>{ROUTING_LABELS[o.routing] || o.routing}</strong>{o.vendor_name ? ` - ${o.vendor_name}` : ""}</td>
+                  <td className="muted">{o.reason}</td>
+                </tr>
+              ))}
+              {routing && routing.outcomes.length === 0 && <tr><td colSpan={3} className="diag-empty">No laboratory tests to route.</td></tr>}
+            </tbody>
+          </table>
+        </div>
         {routing?.outcomes.some((o) => o.routing === "pending_vendor") && (
           <div className="diag-note-box">Some tests have no available analyser and no preferred partner lab. Assign one under "Needs partner lab".</div>
         )}
@@ -283,28 +285,30 @@ export function PendingVendorQueue({ setNotice, onChange }: { setNotice: Props["
     <div className="diag-card">
       <div className="diag-card-header"><h3>Tests waiting for a partner lab</h3></div>
       <p className="muted">These tests could not run in-house (analyser unavailable) and the test has no preferred partner lab set in the catalogue.</p>
-      <table className="diag-data-table">
-        <thead><tr><th>Order</th><th>Patient</th><th>Test</th><th>Why</th><th>Partner lab</th><th></th></tr></thead>
-        <tbody>
-          {loading && <tr><td colSpan={6} className="diag-empty">Loading...</td></tr>}
-          {empty && <tr><td colSpan={6} className="diag-empty">Nothing waiting.</td></tr>}
-          {items.map((i) => (
-            <tr key={i.item_id}>
-              <td>{i.order_no}</td>
-              <td>{i.patient_name || "-"}{i.patient_id && <div className="muted">UHID {i.patient_id}</div>}</td>
-              <td>{i.service_name}</td>
-              <td className="muted" style={{ maxWidth: 260 }}>{i.routing_reason}</td>
-              <td>
-                <Select value={choice[i.item_id] || ""} onChange={(e) => setChoice((c) => ({ ...c, [i.item_id]: Number(e.target.value) }))}>
-                  <option value="">-- Select --</option>
-                  {vendors.map((v) => <option key={v.id} value={v.id}>{v.vendor_name}</option>)}
-                </Select>
-              </td>
-              <td><Button size="sm" variant="primary" onClick={() => void assign(i)}>Send</Button></td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <div className="table-wrap">
+        <table className="diag-data-table">
+          <thead><tr><th>Order</th><th>Patient</th><th>Test</th><th>Why</th><th>Partner lab</th><th></th></tr></thead>
+          <tbody>
+            {loading && <tr><td colSpan={6} className="diag-empty">Loading...</td></tr>}
+            {empty && <tr><td colSpan={6} className="diag-empty">Nothing waiting.</td></tr>}
+            {items.map((i) => (
+              <tr key={i.item_id}>
+                <td>{i.order_no}</td>
+                <td>{i.patient_name || "-"}{i.patient_id && <div className="muted">UHID {i.patient_id}</div>}</td>
+                <td>{i.service_name}</td>
+                <td className="muted" style={{ maxWidth: 260 }}>{i.routing_reason}</td>
+                <td>
+                  <Select value={choice[i.item_id] || ""} onChange={(e) => setChoice((c) => ({ ...c, [i.item_id]: Number(e.target.value) }))}>
+                    <option value="">-- Select --</option>
+                    {vendors.map((v) => <option key={v.id} value={v.id}>{v.vendor_name}</option>)}
+                  </Select>
+                </td>
+                <td><Button size="sm" variant="primary" onClick={() => void assign(i)}>Send</Button></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

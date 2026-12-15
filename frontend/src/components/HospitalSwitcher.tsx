@@ -10,7 +10,7 @@ type Props = {
 export default function HospitalSwitcher({ memberships, currentHospitalId, onSwitch }: Props) {
   if (memberships.length < 2) return null;
   return (
-    <label style={{ display: "block", marginBottom: "8px", color: "#94a3b8", fontSize: "0.75rem", fontWeight: 600 }}>
+    <label style={{ display: "block", width: "100%", marginBottom: "8px", color: "#94a3b8", fontSize: "0.75rem", fontWeight: 600 }}>
       Hospital
       <select
         aria-label="Switch hospital"

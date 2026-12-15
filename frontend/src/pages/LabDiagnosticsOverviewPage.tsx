@@ -256,7 +256,7 @@ export default function LabDiagnosticsOverviewPage({ setNotice, onNavigate }: Pr
           </p>
         </div>
 
-        <div className="hosp-dashboard-top-actions" style={{ display: "flex", gap: "10px", alignItems: "center" }}>
+        <div className="hosp-dashboard-top-actions" style={{ display: "flex", flexWrap: "wrap", gap: "10px", alignItems: "center" }}>
           <Button
             variant="ghost"
             onClick={() => void load()}
@@ -351,7 +351,7 @@ export default function LabDiagnosticsOverviewPage({ setNotice, onNavigate }: Pr
         const statTotal = overview.today_orders;
         if (pipelineTotal <= 0 && statTotal <= 0) return null;
         return (
-          <div style={{ display: "grid", gridTemplateColumns: "1.3fr 1fr", gap: "14px", marginBottom: "20px" }}>
+          <div className="resp-grid-main-aside" style={{ gap: "14px", marginBottom: "20px" }}>
             {pipelineTotal > 0 && (
               <div style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: "14px", padding: "18px 22px", boxShadow: "0 1px 3px rgba(0,0,0,0.03)" }}>
                 <h2 style={{ fontSize: "14.5px", fontWeight: 700, color: "#0f172a", margin: "0 0 2px" }}>Current Order Pipeline</h2>
@@ -431,6 +431,8 @@ export default function LabDiagnosticsOverviewPage({ setNotice, onNavigate }: Pr
               onClick={() => go("diag-reports-approval")}
               style={{
                 display: "flex",
+                flexWrap: "wrap",
+                gap: "10px",
                 justifyContent: "space-between",
                 alignItems: "center",
                 padding: "12px 16px",
@@ -442,7 +444,7 @@ export default function LabDiagnosticsOverviewPage({ setNotice, onNavigate }: Pr
               }}
             >
               <div>
-                <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px" }}>
                   <span style={{ fontWeight: 800, color: "#0f172a", fontSize: "14px" }}>
                     {patientName(a.patient_first_name, a.patient_last_name, a.patient_id)}
                   </span>

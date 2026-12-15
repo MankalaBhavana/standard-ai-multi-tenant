@@ -44,7 +44,7 @@ export default function ModulePicker({ catalog, selected, onChange }: Props) {
             <div className="pc-mod-grid">
               {items.map((m) => (
                 <label key={m.key} className={`pc-mod-item${selected.has(m.key) ? " on" : ""}`}>
-                  <input type="checkbox" checked={selected.has(m.key)} onChange={() => toggle(m.key)} />
+                  <input type="checkbox" style={{ width: "auto", flexShrink: 0 }} checked={selected.has(m.key)} onChange={() => toggle(m.key)} />
                   <span><strong>{m.label}</strong><small>{m.description}</small></span>
                 </label>
               ))}

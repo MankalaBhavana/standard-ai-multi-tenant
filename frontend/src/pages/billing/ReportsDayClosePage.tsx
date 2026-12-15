@@ -398,7 +398,7 @@ export default function ReportsDayClosePage({ setNotice, onNavigate }: Props) {
           <p>Review collections and reconcile cashier sessions.</p>
         </div>
 
-        <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: "8px" }}>
+        <div className="billing-header-controls" style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: "8px", maxWidth: "100%" }}>
           {/* Top Row: Date, Cashier, Counter */}
           <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
             {/* Date Picker */}
@@ -450,7 +450,7 @@ export default function ReportsDayClosePage({ setNotice, onNavigate }: Props) {
           </div>
 
           {/* Bottom Row: Action Buttons */}
-          <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+          <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
             <button
               type="button"
               className="billing-btn-teal"
@@ -738,7 +738,7 @@ export default function ReportsDayClosePage({ setNotice, onNavigate }: Props) {
                     </div>
                     <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
                       {/* Search box */}
-                      <div className="billing-search-input-box" style={{ minWidth: "200px", padding: "6px 10px" }}>
+                      <div className="billing-search-input-box" style={{ minWidth: 0, flex: "1 1 180px", padding: "6px 10px" }}>
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" strokeWidth="2">
                           <circle cx="11" cy="11" r="8" />
                           <line x1="21" y1="21" x2="16.65" y2="16.65" />
@@ -1034,7 +1034,7 @@ export default function ReportsDayClosePage({ setNotice, onNavigate }: Props) {
         <div style={{ display: "flex", flexDirection: "column", gap: "1.25rem" }}>
           <div className="billing-card" style={{ padding: "12px 16px" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "1rem" }}>
-              <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+              <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "10px" }}>
                 <label style={{ fontSize: "0.85rem", fontWeight: 600, color: "#0f172a" }}>Select Month:</label>
                 <div className="billing-date-dropdown">
                   <input
@@ -1200,7 +1200,7 @@ export default function ReportsDayClosePage({ setNotice, onNavigate }: Props) {
           {!deptLoading && deptData && (
             <>
               {/* Department Totals */}
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1rem" }}>
+              <div className="resp-grid-2" style={{ gap: "1rem" }}>
                 <div className="billing-kpi-card">
                   <div className="billing-kpi-info">
                     <span className="billing-kpi-label">Total Department Collected</span>
@@ -1397,7 +1397,7 @@ export default function ReportsDayClosePage({ setNotice, onNavigate }: Props) {
               </div>
             </div>
 
-            <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px", marginTop: "1.25rem" }}>
+            <div className="hosp-revenue-pop-actions" style={{ display: "flex", flexWrap: "wrap", justifyContent: "flex-end", gap: "8px", marginTop: "1.25rem" }}>
               <button type="button" className="billing-btn-outline" onClick={() => setSelectedReceipt(null)}>
                 Close
               </button>
@@ -1449,7 +1449,7 @@ export default function ReportsDayClosePage({ setNotice, onNavigate }: Props) {
                 <strong>Attention:</strong> A drawer cash variance of ₹{fmt(variance)} exists. Handover notes will be recorded for audit.
               </div>
             )}
-            <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px" }}>
+            <div className="hosp-revenue-pop-actions" style={{ display: "flex", flexWrap: "wrap", justifyContent: "flex-end", gap: "8px" }}>
               <button type="button" className="billing-btn-outline" onClick={() => setShowConfirmClose(false)}>
                 Cancel
               </button>

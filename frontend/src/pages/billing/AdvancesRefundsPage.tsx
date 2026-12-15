@@ -630,7 +630,7 @@ export default function AdvancesRefundsPage({ setNotice, onNavigate, selectedPat
         </div>
 
         {onNavigate && (
-          <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
+          <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
             {patientInfo && (
               <button
                 type="button"
@@ -834,23 +834,25 @@ export default function AdvancesRefundsPage({ setNotice, onNavigate, selectedPat
                               ₹{fmt(avail)}
                             </td>
                             <td style={{ textAlign: "right" }}>
-                              <button
-                                type="button"
-                                className="billing-btn-table-outline"
-                                onClick={() => printAdvanceReceipt(a)}
-                                title="Print official advance deposit receipt"
-                              >
-                                🖨️ Receipt
-                              </button>
-                              <button
-                                type="button"
-                                className="billing-btn-table-outline"
-                                style={{ color: "#16a34a", borderColor: "#86efac", marginLeft: "4px" }}
-                                onClick={() => void handleShareWhatsAppAdvance(a)}
-                                title="Share advance receipt on WhatsApp"
-                              >
-                                💬 WhatsApp
-                              </button>
+                              <div style={{ display: "inline-flex", flexWrap: "wrap", gap: "4px", justifyContent: "flex-end" }}>
+                                <button
+                                  type="button"
+                                  className="billing-btn-table-outline"
+                                  onClick={() => printAdvanceReceipt(a)}
+                                  title="Print official advance deposit receipt"
+                                >
+                                  🖨️ Receipt
+                                </button>
+                                <button
+                                  type="button"
+                                  className="billing-btn-table-outline"
+                                  style={{ color: "#16a34a", borderColor: "#86efac" }}
+                                  onClick={() => void handleShareWhatsAppAdvance(a)}
+                                  title="Share advance receipt on WhatsApp"
+                                >
+                                  💬 WhatsApp
+                                </button>
+                              </div>
                             </td>
                           </tr>
                         );
@@ -916,7 +918,7 @@ export default function AdvancesRefundsPage({ setNotice, onNavigate, selectedPat
                               </span>
                             </td>
                             <td style={{ textAlign: "right" }}>
-                              <div style={{ display: "inline-flex", gap: "6px", justifyContent: "flex-end" }}>
+                              <div style={{ display: "inline-flex", flexWrap: "wrap", gap: "6px", justifyContent: "flex-end" }}>
                                 {st === "awaiting_approval" && (
                                   <>
                                     <button
@@ -1185,7 +1187,7 @@ export default function AdvancesRefundsPage({ setNotice, onNavigate, selectedPat
               <label style={{ display: "block", fontSize: "0.8125rem", fontWeight: 600, color: "#475569", marginBottom: "4px" }}>
                 Patient UHID *
               </label>
-              <div style={{ display: "flex", gap: "8px" }}>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
                 <input
                   type="text"
                   className="billing-form-input"
@@ -1278,7 +1280,7 @@ export default function AdvancesRefundsPage({ setNotice, onNavigate, selectedPat
               />
             </div>
 
-            <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px", marginTop: "10px" }}>
+            <div className="hosp-revenue-pop-actions" style={{ display: "flex", flexWrap: "wrap", justifyContent: "flex-end", gap: "10px", marginTop: "10px" }}>
               <button
                 type="button"
                 className="billing-btn-outline"
@@ -1330,7 +1332,7 @@ export default function AdvancesRefundsPage({ setNotice, onNavigate, selectedPat
               />
             </div>
 
-            <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px", marginTop: "10px" }}>
+            <div className="hosp-revenue-pop-actions" style={{ display: "flex", flexWrap: "wrap", justifyContent: "flex-end", gap: "10px", marginTop: "10px" }}>
               <button
                 type="button"
                 className="billing-btn-outline"

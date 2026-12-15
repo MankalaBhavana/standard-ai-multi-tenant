@@ -428,7 +428,7 @@ export default function RoleDashboard({ user, onNavigate, onLogout, setNotice, d
         <div className="hosp-row-4col">
           {tasks.length > 0 && (
             <Card className="panel hosp-section-card">
-              <CardHeader style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <CardHeader style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
                 <CardTitle>Pending Tasks</CardTitle>
                 <span className="hosp-view-all" style={{ cursor: "default" }}>{formatNumber(pendingTotal)} open</span>
               </CardHeader>
@@ -459,7 +459,7 @@ export default function RoleDashboard({ user, onNavigate, onLogout, setNotice, d
 
           {breakdown && (
             <Card className="panel hosp-section-card">
-              <CardHeader style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <CardHeader style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
                 <CardTitle>{breakdown.title}</CardTitle>
                 {canOpen(breakdown.page) && <button className="hosp-view-all" onClick={() => go(breakdown.page)}>View Details</button>}
               </CardHeader>
@@ -502,11 +502,11 @@ export default function RoleDashboard({ user, onNavigate, onLogout, setNotice, d
               <p className="muted" style={{ margin: 0 }}>No patients are assigned to you.</p>
             ) : (
               <div className="hosp-revenue-pop-table" style={{ overflowX: "auto" }}>
-                <div className="hosp-revenue-pop-head" style={{ gridTemplateColumns: "repeat(4, minmax(0, 1fr))" }}>
+                <div className="hosp-revenue-pop-head" style={{ gridTemplateColumns: "repeat(4, minmax(110px, 1fr))", minWidth: "460px" }}>
                   <span>Patient</span><span>Ward</span><span>Bed</span><span>Shift</span>
                 </div>
                 {data.assigned_patients.map((p) => (
-                  <div key={`${p.patient_id}-${p.shift || ""}`} className="hosp-revenue-pop-row" style={{ gridTemplateColumns: "repeat(4, minmax(0, 1fr))" }}>
+                  <div key={`${p.patient_id}-${p.shift || ""}`} className="hosp-revenue-pop-row" style={{ gridTemplateColumns: "repeat(4, minmax(110px, 1fr))", minWidth: "460px" }}>
                     <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.patient_name || p.patient_id}</span>
                     <span>{p.ward || "-"}</span><span>{p.bed || "-"}</span><span>{p.shift || "Any"}</span>
                   </div>
@@ -529,11 +529,11 @@ export default function RoleDashboard({ user, onNavigate, onLogout, setNotice, d
               <p className="muted" style={{ margin: 0 }}>{worklist.empty || "Nothing to show."}</p>
             ) : (
               <div className="hosp-revenue-pop-table" style={{ overflowX: "auto" }}>
-                <div className="hosp-revenue-pop-head" style={{ gridTemplateColumns: `repeat(${worklist.columns.length}, minmax(0, 1fr))` }}>
+                <div className="hosp-revenue-pop-head" style={{ gridTemplateColumns: `repeat(${worklist.columns.length}, minmax(110px, 1fr))`, minWidth: `${Math.max(worklist.columns.length * 115, 420)}px` }}>
                   {worklist.columns.map((c) => <span key={c}>{c}</span>)}
                 </div>
                 {worklist.rows.map((row, idx) => (
-                  <div key={idx} className="hosp-revenue-pop-row" style={{ gridTemplateColumns: `repeat(${worklist.columns.length}, minmax(0, 1fr))` }}>
+                  <div key={idx} className="hosp-revenue-pop-row" style={{ gridTemplateColumns: `repeat(${worklist.columns.length}, minmax(110px, 1fr))`, minWidth: `${Math.max(worklist.columns.length * 115, 420)}px` }}>
                     {row.map((cell, cIdx) => (
                       <span key={cIdx} style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{formatCell(cell)}</span>
                     ))}

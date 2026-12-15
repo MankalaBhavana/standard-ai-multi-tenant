@@ -441,7 +441,7 @@ export default function NurseEmarPage({ setNotice }: Props) {
                     <div key={n.id} className="diag-worklist-row">
                       <div className="diag-worklist-row-top">
                         <span>{n.activity}</span>
-                        <span style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                        <span style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
                           {n.nurse_name || "-"}
                           <Button size="sm" variant="ghost" onClick={() => setViewingNote(n)}>View</Button>
                         </span>
@@ -454,7 +454,7 @@ export default function NurseEmarPage({ setNotice }: Props) {
 
               {viewingNote && (
                 <Modal open={!!viewingNote} onClose={() => setViewingNote(null)} title="Shift Note">
-                  <div style={{ display: "flex", flexDirection: "column", gap: "10px", minWidth: "320px", fontSize: "13.5px" }}>
+                  <div style={{ display: "flex", flexDirection: "column", gap: "10px", minWidth: 0, width: "100%", fontSize: "13.5px" }}>
                     <div><strong>Date / Time:</strong> {viewingNote.log_date} {viewingNote.log_time}</div>
                     <div><strong>Nurse:</strong> {viewingNote.nurse_name || "-"}</div>
                     <div><strong>Activity:</strong> {viewingNote.activity || "-"}</div>
@@ -490,7 +490,7 @@ export default function NurseEmarPage({ setNotice }: Props) {
                   <div key={r.id} className="diag-worklist-row">
                     <div className="diag-worklist-row-top">
                       <span>{r.medicine_name} {r.dose ? `- ${r.dose}` : ""} {r.route ? `(${r.route})` : ""}{r.frequency ? ` · ${r.frequency}` : ""}</span>
-                      <span style={{ display: "inline-flex", gap: "6px" }}>
+                      <span style={{ display: "inline-flex", flexWrap: "wrap", gap: "6px" }}>
                         {(() => { const d = dueState(r, nowMs); return d ? <span className={`diag-badge ${d.cls}`}>{d.label}</span> : null; })()}
                         <span className={`diag-badge ${badgeClass(r.status)}`}>{r.status}</span>
                       </span>

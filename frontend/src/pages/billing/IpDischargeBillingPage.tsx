@@ -1116,11 +1116,12 @@ export default function IpDischargeBillingPage({
                 {/* Sub-sections */}
                 {(itemisedFilter === "all" || itemisedFilter === "beds") && (
                   <div style={{ marginBottom: "1.5rem" }}>
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px" }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "6px", marginBottom: "6px" }}>
                       <h4 style={{ margin: 0, fontSize: "0.9375rem", color: "#0f172a" }}>🛏️ Bed & Nursing Care</h4>
                       <span style={{ fontWeight: 700, color: "#0f172a" }}>₹{fmt(charges.bed_nursing)}</span>
                     </div>
                     {itemised.beds?.length > 0 ? (
+                      <div className="billing-table-responsive">
                       <table className="billing-table" style={{ fontSize: "0.8125rem" }}>
                         <thead>
                           <tr>
@@ -1147,6 +1148,7 @@ export default function IpDischargeBillingPage({
                           ))}
                         </tbody>
                       </table>
+                      </div>
                     ) : (
                       <div style={{ background: "#f8fafc", padding: "12px", borderRadius: "8px", color: "#64748b", fontSize: "0.8125rem" }}>
                         No bed allocations recorded. Click "🛏️ Beds" above to allocate a bed in Bed Management.
@@ -1157,11 +1159,12 @@ export default function IpDischargeBillingPage({
 
                 {(itemisedFilter === "all" || itemisedFilter === "pharmacy") && (
                   <div style={{ marginBottom: "1.5rem" }}>
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px" }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "6px", marginBottom: "6px" }}>
                       <h4 style={{ margin: 0, fontSize: "0.9375rem", color: "#0f172a" }}>💊 Pharmacy Dispensing</h4>
                       <span style={{ fontWeight: 700, color: "#0f172a" }}>₹{fmt(charges.pharmacy)}</span>
                     </div>
                     {itemised.pharmacy?.length > 0 ? (
+                      <div className="billing-table-responsive">
                       <table className="billing-table" style={{ fontSize: "0.8125rem" }}>
                         <thead>
                           <tr>
@@ -1186,6 +1189,7 @@ export default function IpDischargeBillingPage({
                           ))}
                         </tbody>
                       </table>
+                      </div>
                     ) : (
                       <div style={{ background: "#f8fafc", padding: "12px", borderRadius: "8px", color: "#64748b", fontSize: "0.8125rem" }}>
                         No pharmacy medications dispensed for this admission.
@@ -1196,11 +1200,12 @@ export default function IpDischargeBillingPage({
 
                 {(itemisedFilter === "all" || itemisedFilter === "laboratory") && (
                   <div style={{ marginBottom: "1.5rem" }}>
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px" }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "6px", marginBottom: "6px" }}>
                       <h4 style={{ margin: 0, fontSize: "0.9375rem", color: "#0f172a" }}>🧪 Clinical Laboratory</h4>
                       <span style={{ fontWeight: 700, color: "#0f172a" }}>₹{fmt(charges.laboratory)}</span>
                     </div>
                     {itemised.laboratory?.length > 0 ? (
+                      <div className="billing-table-responsive">
                       <table className="billing-table" style={{ fontSize: "0.8125rem" }}>
                         <thead>
                           <tr>
@@ -1225,6 +1230,7 @@ export default function IpDischargeBillingPage({
                           ))}
                         </tbody>
                       </table>
+                      </div>
                     ) : (
                       <div style={{ background: "#f8fafc", padding: "12px", borderRadius: "8px", color: "#64748b", fontSize: "0.8125rem" }}>
                         No laboratory investigations charged for this admission.
@@ -1235,11 +1241,12 @@ export default function IpDischargeBillingPage({
 
                 {(itemisedFilter === "all" || itemisedFilter === "imaging") && (
                   <div style={{ marginBottom: "1.5rem" }}>
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px" }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "6px", marginBottom: "6px" }}>
                       <h4 style={{ margin: 0, fontSize: "0.9375rem", color: "#0f172a" }}>🩻 Radiology & Imaging</h4>
                       <span style={{ fontWeight: 700, color: "#0f172a" }}>₹{fmt(charges.imaging)}</span>
                     </div>
                     {itemised.imaging?.length > 0 ? (
+                      <div className="billing-table-responsive">
                       <table className="billing-table" style={{ fontSize: "0.8125rem" }}>
                         <thead>
                           <tr>
@@ -1264,6 +1271,7 @@ export default function IpDischargeBillingPage({
                           ))}
                         </tbody>
                       </table>
+                      </div>
                     ) : (
                       <div style={{ background: "#f8fafc", padding: "12px", borderRadius: "8px", color: "#64748b", fontSize: "0.8125rem" }}>
                         No radiology or imaging services charged for this admission.
@@ -1274,11 +1282,12 @@ export default function IpDischargeBillingPage({
 
                 {(itemisedFilter === "all" || itemisedFilter === "consultations") && (
                   <div style={{ marginBottom: "1rem" }}>
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px" }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "6px", marginBottom: "6px" }}>
                       <h4 style={{ margin: 0, fontSize: "0.9375rem", color: "#0f172a" }}>🩺 Doctor Consultations</h4>
                       <span style={{ fontWeight: 700, color: "#0f172a" }}>₹{fmt(charges.consultations)}</span>
                     </div>
                     {itemised.consultations?.length > 0 ? (
+                      <div className="billing-table-responsive">
                       <table className="billing-table" style={{ fontSize: "0.8125rem" }}>
                         <thead>
                           <tr>
@@ -1303,6 +1312,7 @@ export default function IpDischargeBillingPage({
                           ))}
                         </tbody>
                       </table>
+                      </div>
                     ) : (
                       <div style={{ background: "#f8fafc", padding: "12px", borderRadius: "8px", color: "#64748b", fontSize: "0.8125rem" }}>
                         No extra doctor consultation fees recorded during admission.
@@ -1320,6 +1330,7 @@ export default function IpDischargeBillingPage({
                   Receipts & Payment History
                 </h4>
                 {payments.length > 0 ? (
+                  <div className="billing-table-responsive">
                   <table className="billing-table">
                     <thead>
                       <tr>
@@ -1365,6 +1376,7 @@ export default function IpDischargeBillingPage({
                       ))}
                     </tbody>
                   </table>
+                  </div>
                 ) : (
                   <div style={{ background: "#f8fafc", padding: "16px", borderRadius: "8px", textAlign: "center", color: "#64748b" }}>
                     {isSettled
@@ -1384,7 +1396,7 @@ export default function IpDischargeBillingPage({
                   Bill Adjustments & Concessions
                 </h4>
 
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1rem", marginBottom: "1rem" }}>
+                <div className="resp-grid-2" style={{ gap: "1rem", marginBottom: "1rem" }}>
                   <div style={{ background: "#f8fafc", border: "1px solid #e2e8f0", padding: "1rem", borderRadius: "8px" }}>
                     <div style={{ fontSize: "0.8125rem", color: "#64748b", marginBottom: "4px" }}>Total Gross Charges</div>
                     <div style={{ fontSize: "1.25rem", fontWeight: 700, color: "#0f172a" }}>₹{fmt(charges.gross_charges)}</div>
@@ -1398,7 +1410,7 @@ export default function IpDischargeBillingPage({
 
                 <div className="billing-form-group">
                   <label className="billing-form-label">Approved Discount / Concession (₹)</label>
-                  <div style={{ display: "flex", gap: "8px" }}>
+                  <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
                     <input
                       type="number"
                       step="0.01"
@@ -1692,7 +1704,7 @@ export default function IpDischargeBillingPage({
         <Modal open={payerModalOpen} title="Payer for this Admission" onClose={() => setPayerModalOpen(false)}>
           <div style={{ padding: "0.5rem 0" }}>
             <AdmissionPayerFields value={payerDraft} onChange={setPayerDraft} />
-            <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px", marginTop: "18px" }}>
+            <div className="hosp-revenue-pop-actions" style={{ display: "flex", flexWrap: "wrap", justifyContent: "flex-end", gap: "8px", marginTop: "18px" }}>
               <Button variant="secondary" onClick={() => setPayerModalOpen(false)} disabled={savingPayer}>Cancel</Button>
               <Button onClick={() => void savePayer()} disabled={savingPayer}>{savingPayer ? "Saving..." : "Save Payer"}</Button>
             </div>
@@ -1784,7 +1796,7 @@ export default function IpDischargeBillingPage({
               />
             </div>
 
-            <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px", marginTop: "1rem" }}>
+            <div className="hosp-revenue-pop-actions" style={{ display: "flex", flexWrap: "wrap", justifyContent: "flex-end", gap: "8px", marginTop: "1rem" }}>
               <Button variant="secondary" onClick={() => setFinaliseModalOpen(false)}>
                 Cancel
               </Button>
@@ -1954,6 +1966,7 @@ export default function IpDischargeBillingPage({
                     Advance Deposit Receipts
                   </h4>
                   {Array.isArray(advancesModalData?.advances) && advancesModalData.advances.length > 0 ? (
+                    <div className="billing-table-responsive">
                     <table className="billing-table" style={{ width: "100%", fontSize: "0.8125rem" }}>
                       <thead>
                         <tr>
@@ -1991,7 +2004,9 @@ export default function IpDischargeBillingPage({
                         ))}
                       </tbody>
                     </table>
+                    </div>
                   ) : advances && advances.length > 0 ? (
+                    <div className="billing-table-responsive">
                     <table className="billing-table" style={{ width: "100%", fontSize: "0.8125rem" }}>
                       <thead>
                         <tr>
@@ -2014,6 +2029,7 @@ export default function IpDischargeBillingPage({
                         ))}
                       </tbody>
                     </table>
+                    </div>
                   ) : (
                     <div style={{ padding: "1rem", textAlign: "center", color: "#64748b", background: "#f8fafc", borderRadius: "6px" }}>
                       No advances currently on record for this patient.
@@ -2115,6 +2131,7 @@ export default function IpDischargeBillingPage({
                     Bed Stay Breakdown & Transfers
                   </h4>
                   {Array.isArray(dischargeData?.charges?.bed_items) && dischargeData.charges.bed_items.length > 0 ? (
+                    <div className="billing-table-responsive">
                     <table className="billing-table" style={{ width: "100%", fontSize: "0.8125rem" }}>
                       <thead>
                         <tr>
@@ -2141,6 +2158,7 @@ export default function IpDischargeBillingPage({
                         ))}
                       </tbody>
                     </table>
+                    </div>
                   ) : (
                     <div style={{ padding: "1rem", textAlign: "center", color: "#64748b", background: "#f8fafc", borderRadius: "6px" }}>
                       No bed charge lines recorded for this stay.

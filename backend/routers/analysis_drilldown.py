@@ -142,12 +142,17 @@ def analysis_summary(date_from: str, date_to: str | None = None, db: Session = D
             row = cursor.fetchone()
             return (row[0] if row else 0) or 0
 
-        cursor.execute("SELECT DATE(created_at) AS d, COUNT(*) FROM patients WHERE hospital_id = ? AND DATE(created_at) BETWEEN ? AND ? GROUP BY 1", (hospital_id, start, end))
+        cursor.execute(
+            "SELECT DATE(created_at) AS d, COUNT(DISTINCT patient_id) FROM patients "
+            "WHERE hospital_id = ? AND COALESCE(TRIM(patient_id), '') != '' AND DATE(created_at) BETWEEN ? AND ? GROUP BY 1",
+            (hospital_id, start, end),
+        )
         per_day = {str(r[0]): r[1] for r in cursor.fetchall()}
         trend = []
         for b in _buckets(start, end):
             count = sum(c for d, c in per_day.items() if b["from"] <= d <= b["to"])
             trend.append({**b, "count": count})
+        new_visits_total = sum(t["count"] for t in trend)
 
         visits = {
             "op": one("SELECT COUNT(*) FROM appointments WHERE UPPER(visit_type) = 'OP' AND DATE(appointment_date) BETWEEN ? AND ?", (start, end)),
@@ -180,7 +185,8 @@ def analysis_summary(date_from: str, date_to: str | None = None, db: Session = D
             "total": round(sum(modules.values()), 2), "modules": modules, "outstanding": round(sum(e["amount"] for e in dues), 2),
             "payment_modes": [{"label": k, "amount": v} for k, v in sorted(modes.items(), key=lambda kv: -kv[1]) if v > 0],
         },
-        "registrations": {"total": sum(t["count"] for t in trend), "trend": trend},
+        "registrations": {"total": new_visits_total, "trend": trend},
+        "new_visits": new_visits_total,
         "visits": visits,
         "operations": {
             "queue": {"count": queue_total, "completed": queue_done},
@@ -200,12 +206,14 @@ def analysis_drilldown(kind: str, key: str = "", date_from: str | None = None, d
     with legacy_sql.get_connection(db) as conn:
         cursor = conn.cursor()
 
-        if kind == "registrations":
+        if kind in ("registrations", "new_visits"):
             b_from, _, b_to = key.partition("|")
             b_from, b_to = _range(b_from or start, b_to or b_from or end)
             rows = _fetch(cursor, f"""SELECT p.patient_id, {_name()}, p.age, p.gender, p.phone, p.created_at FROM patients p
-                                      WHERE p.hospital_id = ? AND DATE(p.created_at) BETWEEN ? AND ? ORDER BY p.created_at DESC LIMIT {LIMIT}""", (hospital_id, b_from, b_to))
-            return _result(f"Patients registered {_label(b_from, b_to)}", ["UHID", "Patient", "Age", "Gender", "Phone", "Registered"], rows)
+                                      WHERE p.hospital_id = ? AND COALESCE(TRIM(p.patient_id), '') != '' AND DATE(p.created_at) BETWEEN ? AND ?
+                                      ORDER BY p.created_at DESC LIMIT {LIMIT}""", (hospital_id, b_from, b_to))
+            title_prefix = "New visits" if kind == "new_visits" else "Patients registered"
+            return _result(f"{title_prefix} {_label(b_from, b_to)}", ["UHID", "Patient", "Age", "Gender", "Phone", "Registered"], rows)
 
         if kind == "gender":
             value = key.strip().lower()

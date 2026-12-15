@@ -118,14 +118,14 @@ export default function NurseAssignmentsPanel({ setNotice, onAssignmentsChange }
 
   return (
     <div className="diag-card" data-testid="nurse-assignments-panel" style={{ marginBottom: "0.75rem" }}>
-      <div className="diag-card-header" style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+      <div className="diag-card-header" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
         <h3>Nurse Assignments &amp; Workload</h3>
         <Button variant="ghost" size="sm" onClick={() => setOpen((o) => !o)}>{open ? "Hide" : "Show"}</Button>
       </div>
       {open && (
         <div style={{ display: "grid", gap: "12px" }}>
           {data.can_manage && (
-            <div style={grid("2fr 1.4fr 1fr auto")} data-testid="nurse-assign-form">
+            <div className="nurse-assign-form" style={grid("2fr 1.4fr 1fr auto")} data-testid="nurse-assign-form">
               <Select aria-label="Patient" value={form.admission_id} onChange={(e) => setForm((f) => ({ ...f, admission_id: e.target.value }))}>
                 <option value="">Select admitted patient</option>
                 {assignable.map((p) => <option key={p.admission_id} value={p.admission_id}>{p.label}</option>)}
@@ -142,15 +142,15 @@ export default function NurseAssignmentsPanel({ setNotice, onAssignmentsChange }
             </div>
           )}
 
-          <div className="hosp-revenue-pop-table" data-testid="nurse-assignments-table">
-            <div className="hosp-revenue-pop-head" style={grid(data.can_manage ? "2fr 1.2fr 1.4fr 0.8fr auto" : "2fr 1.2fr 1.4fr 0.8fr")}>
+          <div className="hosp-revenue-pop-table nurse-assignments-table" data-testid="nurse-assignments-table">
+            <div className="hosp-revenue-pop-head" style={{ ...grid(data.can_manage ? "2fr 1.2fr 1.4fr 0.8fr auto" : "2fr 1.2fr 1.4fr 0.8fr"), minWidth: "520px" }}>
               <span>Patient</span><span>Ward / Bed</span><span>Nurse</span><span>Shift</span>{data.can_manage && <span />}
             </div>
             {assignments.length === 0 && (
               <div className="hosp-revenue-pop-row" style={{ display: "block" }}><span className="muted">No active nurse assignments.</span></div>
             )}
             {assignments.map((a) => (
-              <div key={a.id} className="hosp-revenue-pop-row" style={grid(data.can_manage ? "2fr 1.2fr 1.4fr 0.8fr auto" : "2fr 1.2fr 1.4fr 0.8fr")}>
+              <div key={a.id} className="hosp-revenue-pop-row" style={{ ...grid(data.can_manage ? "2fr 1.2fr 1.4fr 0.8fr auto" : "2fr 1.2fr 1.4fr 0.8fr"), minWidth: "520px" }}>
                 <span>{a.patient_name || a.patient_id}</span>
                 <span>{a.ward || "-"} / {a.bed || "-"}</span>
                 <span style={{ fontWeight: a.assigned_nurse.toLowerCase() === (data.me || "").toLowerCase() ? 800 : 500 }}>
@@ -164,8 +164,8 @@ export default function NurseAssignmentsPanel({ setNotice, onAssignmentsChange }
             ))}
           </div>
 
-          <div className="hosp-revenue-pop-table" data-testid="nurse-workload-table">
-            <div className="hosp-revenue-pop-head" style={grid("2fr repeat(5, 1fr)")}>
+          <div className="hosp-revenue-pop-table nurse-workload-table" data-testid="nurse-workload-table">
+            <div className="hosp-revenue-pop-head" style={{ ...grid("2fr repeat(5, 1fr)"), minWidth: "520px" }}>
               <span>{workloadScope === "all" ? "Nurse workload (today)" : "My workload (today)"}</span>
               <span>Patients</span><span>Doses due</span><span>Overdue</span><span>Indents</span><span>Given</span>
             </div>
@@ -173,7 +173,7 @@ export default function NurseAssignmentsPanel({ setNotice, onAssignmentsChange }
               <div className="hosp-revenue-pop-row" style={{ display: "block" }}><span className="muted">No nursing staff found.</span></div>
             )}
             {workload.map((w) => (
-              <div key={w.username} className="hosp-revenue-pop-row" style={grid("2fr repeat(5, 1fr)")}>
+              <div key={w.username} className="hosp-revenue-pop-row" style={{ ...grid("2fr repeat(5, 1fr)"), minWidth: "520px" }}>
                 <span>{w.full_name}</span>
                 <span>{w.patients}</span>
                 <span>{w.doses_due}</span>

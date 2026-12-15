@@ -1000,7 +1000,7 @@ export default function InpatientAdmissionPage({ setNotice, onNavigate }: Props)
                 </svg>
               </button>
 
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px" }}>
+              <div className="resp-grid-2" style={{ gap: "8px" }}>
                 <button
                   type="button"
                   onClick={handlePrintSlip}
@@ -1073,7 +1073,7 @@ export default function InpatientAdmissionPage({ setNotice, onNavigate }: Props)
             </div>
 
             <div style={{ background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: "10px", padding: "1rem", marginBottom: "1.25rem", fontSize: "0.85rem" }}>
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.5rem" }}>
+              <div className="resp-grid-2" style={{ gap: "0.5rem" }}>
                 <div>Patient: <strong>{admittedRecord.patientName}</strong></div>
                 <div>UHID: <strong>{admittedRecord.uhid}</strong></div>
                 <div>Admission #: <strong>{admittedRecord.admissionId}</strong></div>
@@ -1085,7 +1085,7 @@ export default function InpatientAdmissionPage({ setNotice, onNavigate }: Props)
               </div>
             </div>
 
-            <div style={{ display: "flex", gap: "0.75rem", justifyContent: "flex-end" }}>
+            <div style={{ display: "flex", gap: "0.75rem", justifyContent: "flex-end", flexWrap: "wrap" }}>
               <Button type="button" variant="secondary" onClick={handlePrintSlip}>
                 🖨️ Print Admission Slip
               </Button>

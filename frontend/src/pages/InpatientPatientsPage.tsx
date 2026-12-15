@@ -252,7 +252,7 @@ export default function InpatientPatientsPage({ setNotice, onNavigate }: Props) 
             {activeTab === "admitted" ? "Patients currently occupying an allocated bed." : "Discharge history — who left, and when."}
           </p>
         </div>
-        <div style={{ display: "flex", gap: "8px" }}>
+        <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
           <Button
             variant={activeTab === "admitted" ? "primary" : "ghost"}
             style={activeTab === "admitted" ? { background: "#1B3B5A", borderColor: "#1B3B5A" } : { background: "#ffffff", border: "1px solid #cbd5e1" }}
@@ -271,15 +271,16 @@ export default function InpatientPatientsPage({ setNotice, onNavigate }: Props) 
       </div>
 
       {activeTab === "admitted" && (
-        <div style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: "12px", padding: "20px 24px", boxShadow: "0 1px 3px rgba(0,0,0,0.04)" }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px" }}>
+        <div className="ip-card" style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: "12px", padding: "20px 24px", boxShadow: "0 1px 3px rgba(0,0,0,0.04)" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px", marginBottom: "16px" }}>
             <h2 style={{ fontSize: "18px", fontWeight: 800, color: "#0f172a", margin: 0 }}>Currently Admitted ({inpatients.length})</h2>
-            <div style={{ width: "300px" }}>
+            <div style={{ width: "100%", maxWidth: "300px", flex: "1 1 220px" }}>
               <Input value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Search by patient, UHID, or ward" />
             </div>
           </div>
 
-          <table className="sent-rx-table" style={{ width: "100%", fontSize: "13px" }}>
+          <div className="table-wrap">
+            <table className="sent-rx-table" style={{ width: "100%", minWidth: "560px", fontSize: "13px" }}>
             <thead>
               <tr>
                 <th>Patient</th>
@@ -308,25 +309,27 @@ export default function InpatientPatientsPage({ setNotice, onNavigate }: Props) 
               ))}
             </tbody>
           </table>
+          </div>
         </div>
       )}
 
       {activeTab === "discharged" && (
-        <div style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: "12px", padding: "20px 24px", boxShadow: "0 1px 3px rgba(0,0,0,0.04)" }}>
+        <div className="ip-card" style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: "12px", padding: "20px 24px", boxShadow: "0 1px 3px rgba(0,0,0,0.04)" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px", flexWrap: "wrap", gap: "10px" }}>
             <h2 style={{ fontSize: "18px", fontWeight: 800, color: "#0f172a", margin: 0 }}>Discharged Patients ({discharged.length})</h2>
-            <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" }}>
-              <Input value={dischargeSearch} onChange={(e) => setDischargeSearch(e.target.value)} placeholder="Search by patient or UHID" style={{ width: "220px" }} />
-              <Input type="date" value={dischargeFromDate} onChange={(e) => setDischargeFromDate(e.target.value)} style={{ width: "150px" }} />
+            <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center", width: "100%", maxWidth: "100%" }}>
+              <Input value={dischargeSearch} onChange={(e) => setDischargeSearch(e.target.value)} placeholder="Search by patient or UHID" style={{ flex: "1 1 180px", width: "100%", maxWidth: "240px" }} />
+              <Input type="date" value={dischargeFromDate} onChange={(e) => setDischargeFromDate(e.target.value)} style={{ flex: "1 1 130px", width: "100%", maxWidth: "160px" }} />
               <span style={{ color: "#94a3b8", fontSize: "12px" }}>to</span>
-              <Input type="date" value={dischargeToDate} onChange={(e) => setDischargeToDate(e.target.value)} style={{ width: "150px" }} />
+              <Input type="date" value={dischargeToDate} onChange={(e) => setDischargeToDate(e.target.value)} style={{ flex: "1 1 130px", width: "100%", maxWidth: "160px" }} />
               <Button variant="secondary" onClick={() => void loadDischarged()} disabled={loadingDischarged}>
                 {loadingDischarged ? "Searching..." : "Search"}
               </Button>
             </div>
           </div>
 
-          <table className="sent-rx-table" style={{ width: "100%", fontSize: "13px" }}>
+          <div className="table-wrap">
+            <table className="sent-rx-table" style={{ width: "100%", minWidth: "560px", fontSize: "13px" }}>
             <thead>
               <tr>
                 <th>Patient</th>
@@ -357,6 +360,7 @@ export default function InpatientPatientsPage({ setNotice, onNavigate }: Props) 
               ))}
             </tbody>
           </table>
+          </div>
         </div>
       )}
 
@@ -426,7 +430,7 @@ export default function InpatientPatientsPage({ setNotice, onNavigate }: Props) 
                   </div>
                 </div>
 
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+                <div className="resp-grid-2" style={{ gap: 12 }}>
                   <div>
                     <Label>Discount (₹)</Label>
                     <Input
@@ -458,7 +462,7 @@ export default function InpatientPatientsPage({ setNotice, onNavigate }: Props) 
                             Return the remaining ₹{adv.excess.toFixed(2)} to the patient
                           </label>
                           {dischargeForm.return_excess ? (
-                            <div style={{ marginTop: 6, display: "flex", gap: 8, alignItems: "center" }}>
+                            <div style={{ marginTop: 6, display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
                               <span>Refund method</span>
                               <Select value={dischargeForm.refund_method} onChange={(e) => setDischargeForm((p) => ({ ...p, refund_method: e.target.value }))} style={{ maxWidth: 200 }}>
                                 <option value="">Select method</option>
@@ -514,7 +518,7 @@ export default function InpatientPatientsPage({ setNotice, onNavigate }: Props) 
                   Confirming will generate the final invoice, mark this admission discharged, and free the bed.
                 </div>
 
-                <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>
+                <div style={{ display: "flex", justifyContent: "flex-end", gap: 10, flexWrap: "wrap" }}>
                   <Button variant="ghost" onClick={() => setDischargeStep("view")}>Back</Button>
                   <Button
                     variant="primary"

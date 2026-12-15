@@ -21,11 +21,18 @@ export default function PreBookingPage({ setNotice, onNavigate }: Props) {
   const { departments, doctors: doctorList, loading: directoryLoading } = useDoctorDirectory();
 
   // Tab 1 Form State
+  const [title, setTitle] = useState("");
+  // Existing registered patient chosen for this pre-booking (UHID is saved with it)
+  const [existingUhid, setExistingUhid] = useState("");
+  const [lookupQuery, setLookupQuery] = useState("");
+  const [lookupResults, setLookupResults] = useState<any[]>([]);
+  const [lookupBusy, setLookupBusy] = useState(false);
   const [patientName, setPatientName] = useState("");
   const [phoneCountryCode, setPhoneCountryCode] = useState("+91");
   const [phone, setPhone] = useState("");
   const [dob, setDob] = useState("");
   const [age, setAge] = useState("");
+  const [gender, setGender] = useState("");
   const [email, setEmail] = useState("");
   const [appointmentDate, setAppointmentDate] = useState(() => new Date().toISOString().split("T")[0]);
   const [timeHour, setTimeHour] = useState("10");
@@ -181,11 +188,13 @@ export default function PreBookingPage({ setNotice, onNavigate }: Props) {
     setIsSubmitting(true);
     try {
       const payload = {
-        patient_name: patientName.trim(),
+        patient_name: `${title ? `${title}. ` : ""}${patientName.trim()}`,
+        patient_id: existingUhid || undefined,
         phone: cleanDigits,
         phone_country_code: phoneCountryCode,
         dob: dob || undefined,
         age: age ? parseInt(age, 10) : undefined,
+        gender: gender || undefined,
         email: email.trim() || undefined,
         appointment_date: appointmentDate || undefined,
         appointment_time: appointmentTimeStr,
@@ -205,6 +214,9 @@ export default function PreBookingPage({ setNotice, onNavigate }: Props) {
       });
 
       // Reset form
+      setTitle("");
+      setExistingUhid("");
+      setGender("");
       setPatientName("");
       setPhone("");
       setDob("");
@@ -222,8 +234,45 @@ export default function PreBookingPage({ setNotice, onNavigate }: Props) {
     }
   };
 
+  const handleLookupPatient = async () => {
+    const q = lookupQuery.trim();
+    if (!q) return;
+    setLookupBusy(true);
+    try {
+      const res = await apiFetch<{ patients?: any[] }>(`/api/patients?q=${encodeURIComponent(q)}`);
+      const list = res.patients || [];
+      setLookupResults(list);
+      if (list.length === 0) setNotice({ type: "info", message: `No registered patient found for "${q}". Fill in the details to pre-book a new patient.` });
+    } catch (err) {
+      reportError(setNotice, err);
+    } finally {
+      setLookupBusy(false);
+    }
+  };
+
+  const handlePickExistingPatient = (pt: any) => {
+    const m = String(pt.name || "").trim().match(/^(Mr|Mrs|Ms)\.?\s+(.*)$/i);
+    const t = m ? m[1][0].toUpperCase() + m[1].slice(1).toLowerCase() : "";
+    setTitle(t);
+    setPatientName([m ? m[2] : pt.name, pt.last_name].filter(Boolean).join(" ").trim());
+    setPhone(String(pt.phone || "").replace(/\D/g, "").slice(-10));
+    if (pt.phone_country_code) setPhoneCountryCode(pt.phone_country_code);
+    setDob(pt.dob || "");
+    setGender(pt.gender || "");
+    setAge(pt.dob ? String(calculateAgeFromDob(pt.dob)) : pt.age ? String(pt.age) : "");
+    setEmail(pt.email || "");
+    setExistingUhid(pt.patient_id || "");
+    setLookupResults([]);
+    setLookupQuery("");
+  };
+
   const handleResetForm = () => {
-    setPatientName("");
+    setGender("");
+    setExistingUhid("");
+    setLookupResults([]);
+    setLookupQuery("");
+    setTitle("");
+      setPatientName("");
     setPhone("");
     setPhoneCountryCode("+91");
     setDob("");
@@ -405,7 +454,7 @@ export default function PreBookingPage({ setNotice, onNavigate }: Props) {
   }, [preBookings]);
 
   return (
-    <div style={{ padding: "24px 32px", maxWidth: "1440px", margin: "0 auto", color: "#181C1C" }}>
+    <div className="prebooking-page-root" style={{ padding: "24px 32px", maxWidth: "1440px", margin: "0 auto", color: "#181C1C" }}>
       {/* Top Header & Breadcrumbs */}
       <div style={{ marginBottom: "20px", paddingBottom: "16px", borderBottom: "1px solid #D5DEE7" }}>
         <div style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "12px", color: "#434C56", marginBottom: "6px" }}>
@@ -427,9 +476,12 @@ export default function PreBookingPage({ setNotice, onNavigate }: Props) {
 
           {/* Quick Tab Switcher */}
           <div
+            className="prebooking-tab-switcher"
             style={{
               display: "inline-flex",
               alignItems: "center",
+              flexWrap: "wrap",
+              maxWidth: "100%",
               background: "#FFFFFF",
               borderRadius: "14px",
               padding: "4px",
@@ -591,33 +643,95 @@ export default function PreBookingPage({ setNotice, onNavigate }: Props) {
           </div>
 
           {/* Form Content */}
-          <form onSubmit={handleBookAppointment} style={{ padding: "28px 28px" }}>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: "20px" }}>
+          <form className="prebooking-form" onSubmit={handleBookAppointment} style={{ padding: "28px 28px" }}>
+            {/* Existing patient lookup */}
+            <div style={{ marginBottom: "20px", padding: "14px 16px", background: "#F4F7FA", border: "1px solid #D5DEE7", borderRadius: "10px" }}>
+              <div style={{ fontSize: "13px", fontWeight: 600, color: "#334155", marginBottom: "8px" }}>
+                Already registered? Search by UHID, name or phone to pre-book for an existing patient
+              </div>
+              {existingUhid ? (
+                <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap", fontSize: "13px", color: "#166534" }}>
+                  <span>✓ Existing patient selected: <strong>{existingUhid}</strong></span>
+                  <button type="button" onClick={() => { setExistingUhid(""); }} style={{ border: "1px solid #D5DEE7", background: "#fff", borderRadius: "8px", padding: "4px 10px", cursor: "pointer", fontSize: "12px" }}>
+                    Not this patient
+                  </button>
+                </div>
+              ) : (
+                <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                  <input
+                    type="text"
+                    value={lookupQuery}
+                    onChange={(e) => setLookupQuery(e.target.value)}
+                    onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void handleLookupPatient(); } }}
+                    placeholder="UHID, name or phone"
+                    style={{ flex: "1 1 220px", minWidth: 0, height: "38px", padding: "0 12px", borderRadius: "8px", border: "1.5px solid #cbd5e1", fontSize: "14px", boxSizing: "border-box" }}
+                  />
+                  <button type="button" disabled={lookupBusy || !lookupQuery.trim()} onClick={() => void handleLookupPatient()} style={{ height: "38px", padding: "0 16px", borderRadius: "8px", border: "none", background: "#1B3B5A", color: "#fff", fontWeight: 600, cursor: "pointer" }}>
+                    {lookupBusy ? "Searching…" : "Search"}
+                  </button>
+                </div>
+              )}
+              {!existingUhid && lookupResults.length > 0 && (
+                <div style={{ marginTop: "8px", maxHeight: "200px", overflowY: "auto", background: "#fff", border: "1px solid #D5DEE7", borderRadius: "8px" }}>
+                  {lookupResults.map((pt) => (
+                    <button
+                      key={pt.patient_id}
+                      type="button"
+                      onClick={() => handlePickExistingPatient(pt)}
+                      style={{ display: "flex", width: "100%", justifyContent: "space-between", gap: "10px", padding: "8px 12px", border: 0, borderBottom: "1px solid #EFF3F7", background: "transparent", cursor: "pointer", textAlign: "left", fontSize: "13px" }}
+                    >
+                      <span><strong>{[pt.name, pt.last_name].filter(Boolean).join(" ")}</strong> · {pt.patient_id}</span>
+                      <span style={{ color: "#64748b" }}>{pt.phone || ""}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 260px), 1fr))", gap: "20px" }}>
               {/* Patient Name (Mandatory) */}
               <div>
                 <label style={{ display: "block", fontSize: "13px", fontWeight: 600, color: "#334155", marginBottom: "6px" }}>
                   Patient Name <span style={{ color: "#dc2626" }}>*</span>
                 </label>
-                <input
-                  type="text"
-                  required
-                  placeholder="Enter patient full name"
-                  value={patientName}
-                  onChange={(e) => setPatientName(e.target.value)}
-                  style={{
-                    width: "100%",
-                    height: "40px",
-                    padding: "0 12px",
-                    borderRadius: "8px",
-                    border: "1.5px solid #cbd5e1",
-                    fontSize: "14px",
-                    outline: "none",
-                    boxSizing: "border-box",
-                    backgroundColor: "#ffffff",
-                  }}
-                  onFocus={(e) => (e.target.style.borderColor = "#0284c7")}
-                  onBlur={(e) => (e.target.style.borderColor = "#cbd5e1")}
-                />
+                <div style={{ display: "flex", gap: "8px" }}>
+                  <select
+                    aria-label="Title"
+                    value={title}
+                    onChange={(e) => {
+                      const t = e.target.value;
+                      setTitle(t);
+                      if (t === "Mr") setGender("Male");
+                      else if (t === "Mrs" || t === "Ms") setGender("Female");
+                    }}
+                    style={{ height: "40px", padding: "0 8px", borderRadius: "8px", border: "1.5px solid #cbd5e1", width: "84px", flexShrink: 0, background: "#fff" }}
+                  >
+                    <option value="">Title</option>
+                    <option value="Mr">Mr</option>
+                    <option value="Mrs">Mrs</option>
+                    <option value="Ms">Ms</option>
+                  </select>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Enter patient full name"
+                    value={patientName}
+                    onChange={(e) => setPatientName(e.target.value)}
+                    style={{
+                      flex: 1, minWidth: 0,
+                      height: "40px",
+                      padding: "0 12px",
+                      borderRadius: "8px",
+                      border: "1.5px solid #cbd5e1",
+                      fontSize: "14px",
+                      outline: "none",
+                      boxSizing: "border-box",
+                      backgroundColor: "#ffffff",
+                    }}
+                    onFocus={(e) => (e.target.style.borderColor = "#0284c7")}
+                    onBlur={(e) => (e.target.style.borderColor = "#cbd5e1")}
+                  />
+                </div>
               </div>
 
               {/* Mobile Number with Country Code Dropdown (Mandatory) */}
@@ -635,6 +749,23 @@ export default function PreBookingPage({ setNotice, onNavigate }: Props) {
                   required
                   placeholder="10-digit mobile number"
                 />
+              </div>
+
+              {/* Gender (Optional) */}
+              <div>
+                <label style={{ display: "block", fontSize: "13px", fontWeight: 600, color: "#334155", marginBottom: "6px" }}>
+                  Gender <span style={{ fontSize: "12px", color: "#64748b", fontWeight: 400 }}>(Optional)</span>
+                </label>
+                <select
+                  value={gender}
+                  onChange={(e) => setGender(e.target.value)}
+                  style={{ width: "100%", height: "40px", padding: "0 12px", borderRadius: "8px", border: "1.5px solid #cbd5e1", fontSize: "14px", boxSizing: "border-box", background: "#fff" }}
+                >
+                  <option value="">Select gender</option>
+                  <option value="Male">Male</option>
+                  <option value="Female">Female</option>
+                  <option value="Other">Other</option>
+                </select>
               </div>
 
               {/* Date of Birth (Optional) */}
@@ -748,7 +879,7 @@ export default function PreBookingPage({ setNotice, onNavigate }: Props) {
                 <label style={{ display: "block", fontSize: "13px", fontWeight: 600, color: "#334155", marginBottom: "6px" }}>
                   Appointment Time & AM/PM Selector
                 </label>
-                <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
+                <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
                   {/* Hour */}
                   <select
                     value={timeHour}
@@ -936,6 +1067,7 @@ export default function PreBookingPage({ setNotice, onNavigate }: Props) {
               style={{
                 display: "flex",
                 justifyContent: "flex-end",
+                flexWrap: "wrap",
                 gap: "12px",
                 marginTop: "28px",
                 paddingTop: "20px",
@@ -1113,25 +1245,22 @@ export default function PreBookingPage({ setNotice, onNavigate }: Props) {
 
           {/* Main Dual Grid: Calendar on Left/Top + Table on Right/Bottom */}
           <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "360px 1fr",
-              gap: "24px",
-              alignItems: "start",
-            }}
+            className="prebooking-main-grid"
           >
             {/* Calendar Widget */}
             <div
+              className="prebooking-calendar-card"
               style={{
                 background: "#ffffff",
                 borderRadius: "14px",
                 border: "1px solid #e2e8f0",
                 boxShadow: "0 4px 16px rgba(16, 42, 67, 0.05)",
                 padding: "20px",
+                minWidth: 0,
               }}
             >
               {/* Calendar Header with Navigation */}
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "16px" }}>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "8px", marginBottom: "16px" }}>
                 <div>
                   <h3 style={{ fontSize: "15px", fontWeight: 700, margin: 0, color: "#102a43" }}>
                     {monthNames[calendarMonthIndex]} {calendarYear}
@@ -1360,7 +1489,7 @@ export default function PreBookingPage({ setNotice, onNavigate }: Props) {
                 }}
               >
                 {/* Search Bar */}
-                <div style={{ position: "relative", minWidth: "260px", flex: 1 }}>
+                <div style={{ position: "relative", minWidth: 0, flex: "1 1 220px" }}>
                   <input
                     type="text"
                     placeholder="Search by patient name, mobile, doctor or reason..."
@@ -1392,7 +1521,7 @@ export default function PreBookingPage({ setNotice, onNavigate }: Props) {
                 </div>
 
                 {/* Status Filter */}
-                <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
                   <label style={{ fontSize: "12.5px", fontWeight: 600, color: "#64748b" }}>Status:</label>
                   <select
                     value={statusFilter}
@@ -1640,7 +1769,7 @@ export default function PreBookingPage({ setNotice, onNavigate }: Props) {
                                 </button>
 
                                 {/* Create Patient Button */}
-                                {!isRegistered && !isCancelled && (
+                                {!isRegistered && !isCancelled && !item.patient_id && (
                                   <button
                                     type="button"
                                     onClick={() => handleCreatePatient(item)}
@@ -1750,7 +1879,7 @@ export default function PreBookingPage({ setNotice, onNavigate }: Props) {
                 <option value="PM">PM</option>
               </select>
             </div>
-            <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px", marginTop: "20px" }}>
+            <div style={{ display: "flex", justifyContent: "flex-end", flexWrap: "wrap", gap: "10px", marginTop: "20px" }}>
               <button type="button" onClick={() => setRescheduleItem(null)} style={{ padding: "8px 16px", borderRadius: "6px", border: "1px solid #cbd5e1", background: "#ffffff", color: "#475569", fontSize: "13px", fontWeight: 600, cursor: "pointer" }}>
                 Close
               </button>
@@ -1816,7 +1945,7 @@ export default function PreBookingPage({ setNotice, onNavigate }: Props) {
               }}
             />
 
-            <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px", marginTop: "20px" }}>
+            <div style={{ display: "flex", justifyContent: "flex-end", flexWrap: "wrap", gap: "10px", marginTop: "20px" }}>
               <button
                 type="button"
                 onClick={() => setWhatsAppModalOpen(false)}

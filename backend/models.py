@@ -2819,6 +2819,7 @@ class PreBooking(Base):
     phone_country_code: Mapped[Optional[str]] = mapped_column(Text, server_default=text("'+91'::text"))
     dob: Mapped[Optional[datetime.date]] = mapped_column(Date)
     age: Mapped[Optional[int]] = mapped_column(Integer)
+    gender: Mapped[Optional[str]] = mapped_column(Text)
     email: Mapped[Optional[str]] = mapped_column(Text)
     appointment_date: Mapped[Optional[datetime.date]] = mapped_column(Date)
     appointment_time: Mapped[Optional[str]] = mapped_column(Text)

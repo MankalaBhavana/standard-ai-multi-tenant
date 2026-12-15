@@ -57,7 +57,7 @@ function PatientPicker({
           <button type="button" style={S.btn} onClick={() => onChange([])}>Clear</button>
         )}
       </div>
-      <div style={{ maxHeight: "220px", overflowY: "auto" }}>
+      <div style={{ maxHeight: "220px", overflowY: "auto", overflowX: "auto" }}>
         {shown.length === 0 ? (
           <div style={{ padding: "16px", fontSize: "12.5px", color: "#94a3b8", textAlign: "center" }}>No patients match.</div>
         ) : (
@@ -70,7 +70,8 @@ function PatientPicker({
                 tabIndex={0}
                 onClick={() => toggle(p.patient_id)}
                 onKeyDown={(e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); toggle(p.patient_id); } }}
-                style={{ display: "grid", gridTemplateColumns: "20px minmax(120px, 1.4fr) minmax(150px, 1.2fr) minmax(110px, 1fr) 40px", alignItems: "center", columnGap: "12px", width: "100%", boxSizing: "border-box", padding: "8px 12px", borderTop: "1px solid #f1f5f9", cursor: "pointer", background: checked ? "#f0fdfa" : "#fff", fontSize: "12.5px", textAlign: "left" }}
+                className="prai-picker-row"
+                style={{ display: "grid", gridTemplateColumns: "20px minmax(110px, 1.4fr) minmax(130px, 1.2fr) minmax(100px, 1fr) 40px", minWidth: "460px", alignItems: "center", columnGap: "12px", width: "100%", boxSizing: "border-box", padding: "8px 12px", borderTop: "1px solid #f1f5f9", cursor: "pointer", background: checked ? "#f0fdfa" : "#fff", fontSize: "12.5px", textAlign: "left" }}
               >
                 <input type={multi ? "checkbox" : "radio"} checked={checked} onChange={() => toggle(p.patient_id)} onClick={(e) => e.stopPropagation()} style={{ width: "16px", height: "16px", margin: 0, padding: 0 }} />
                 <span style={{ fontWeight: 700, color: "#1e293b", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={patientFullName(p)}>{patientFullName(p)}</span>
@@ -193,7 +194,7 @@ export function SendSurveyModal({ requestId, onClose, onSent, setNotice }: {
       {!request ? (
         <div style={{ padding: "24px", color: "#94a3b8", fontSize: "13px" }}>Loading survey…</div>
       ) : (
-        <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1.3fr)", gap: "16px" }}>
+        <div className="resp-grid-2" style={{ gap: "16px" }}>
           <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
             <div style={{ ...S.subCard, padding: "12px 14px", background: "#f8fafc" }}>
               <div style={{ fontWeight: 800, color: "#0f172a", fontSize: "14px" }}>{request.patient_name || request.patient_id}</div>
@@ -221,7 +222,7 @@ export function SendSurveyModal({ requestId, onClose, onSent, setNotice }: {
               <button type="button" style={disabledStyle(S.btnWhatsApp, saving || !message.trim())} disabled={saving || !message.trim()} onClick={() => void markSent(true)}>
                 Open WhatsApp &amp; Mark Sent
               </button>
-              <div style={{ display: "flex", gap: "8px" }}>
+              <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
                 <button type="button" style={{ ...S.btn, flex: 1 }} onClick={() => void copy()}>Copy Message</button>
                 <button type="button" style={disabledStyle({ ...S.btn, flex: 1 }, saving || !message.trim())} disabled={saving || !message.trim()} onClick={() => void markSent(false)}>
                   Mark as Sent
@@ -312,7 +313,7 @@ export function NewSurveyRequestModal({
   return (
     <Modal open={open} onClose={onClose} title="New Survey Request" description="Queue a feedback survey for one or more patients, then send it on WhatsApp." className="ui-modal-wide">
       <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
+        <div className="resp-grid-2" style={{ gap: "12px" }}>
           <Field label="Survey">
             <select value={templateId} onChange={(e) => setTemplateId(e.target.value ? Number(e.target.value) : "")} style={S.input}>
               {templates.length === 0 && <option value="">No active surveys - create one in Survey Templates</option>}
@@ -340,7 +341,7 @@ export function NewSurveyRequestModal({
         <div style={{ fontSize: "12px", color: "#64748b" }}>
           Patients who already have this survey queued or awaiting a reply are skipped. Messages are sent one at a time from WhatsApp; queued surveys appear as <strong>Not Sent</strong> until you send them.
         </div>
-        <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px" }}>
+        <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px", flexWrap: "wrap" }}>
           <button type="button" style={S.btn} onClick={onClose}>Cancel</button>
           <button type="button" style={disabledStyle(S.btnPrimary, !canSubmit)} disabled={!canSubmit} onClick={() => void submit(false)}>
             {saving ? "Saving…" : `Queue Survey${selected.length > 1 ? `s (${selected.length})` : ""}`}
@@ -524,7 +525,7 @@ export function RecordSurveyResponseModal({
         )}
 
         {patientId && (
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
+          <div className="resp-grid-2" style={{ gap: "12px" }}>
             <Field label="Survey">
               <select
                 value={selectedRequest}
@@ -557,7 +558,7 @@ export function RecordSurveyResponseModal({
               const a = answers[q.id!] || { rating_value: null, answer_text: "", answer_options: [] };
               return (
                 <div key={q.id} style={{ border: "1px solid #e2e8f0", borderRadius: "10px", padding: "10px 14px" }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", gap: "8px", marginBottom: "8px" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "8px", marginBottom: "8px" }}>
                     <span style={{ fontSize: "13px", fontWeight: 700, color: "#1e293b" }}>
                       {i + 1}. {q.question_text} {q.is_required && <span style={{ color: "#dc2626" }}>*</span>}
                     </span>
@@ -599,7 +600,7 @@ export function RecordSurveyResponseModal({
 
         {questions.length > 0 && (
           <>
-            <div style={{ display: "grid", gridTemplateColumns: "1.3fr 1fr 1fr", gap: "12px", alignItems: "end" }}>
+            <div className="resp-grid-3" style={{ gap: "12px", alignItems: "end" }}>
               <Field label="Overall rating *">
                 <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
                   <RatingInput value={overall} onChange={setOverall} />
@@ -625,7 +626,7 @@ export function RecordSurveyResponseModal({
 
         {error && <div style={{ background: "#fef2f2", border: "1px solid #fecaca", color: "#b91c1c", borderRadius: "8px", padding: "8px 12px", fontSize: "12.5px" }}>{error}</div>}
 
-        <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px" }}>
+        <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px", flexWrap: "wrap" }}>
           <button type="button" style={S.btn} onClick={onClose}>Cancel</button>
           <button type="button" style={disabledStyle(S.btnPrimary, saving || questions.length === 0)} disabled={saving || questions.length === 0} onClick={() => void submit()}>
             {saving ? "Saving…" : "Submit Response"}

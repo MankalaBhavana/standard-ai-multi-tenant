@@ -1568,6 +1568,10 @@ def get_doctor_payout_summary_and_statements(db: Session, period_month: str = No
 
     with legacy_sql.get_connection(db) as conn:
         cursor = conn.cursor()
+        # This view creates the month's statements the first time it is opened, and the page asks for it several
+        # times at once. Take a transaction-scoped lock so concurrent requests take turns (the later ones then find
+        # the statement the first one created) instead of colliding on the unique statement number (HTTP 409).
+        cursor.execute("SELECT pg_advisory_xact_lock(7482915101)")
 
         # 1. Doctors: the scheduling directory first (latest department per doctor) ...
         doctors: Dict[str, dict] = {}

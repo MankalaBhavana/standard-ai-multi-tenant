@@ -96,7 +96,7 @@ label {
 /* styled required star injected by App.tsx */
 .required-star { color: #dc2626; margin-left: 0.12rem; font-weight: 700; }
 
-.share-link-input { min-width: 420px; }
+.share-link-input { min-width: 0; width: 100%; }
 
 input,
 select,
@@ -5502,14 +5502,10 @@ main {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
-  .table-head,
-  .table-row {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .table-head span:nth-child(n + 4),
-  .table-row span:nth-child(n + 4) {
-    display: none;
+  .table {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    max-width: 100%;
   }
 
   .donut-layout {
@@ -5658,8 +5654,13 @@ main {
     grid-template-columns: 1fr;
   }
 
-  .module-table {
+  .module-table:has(~ .module-mobile-list) {
     display: none;
+  }
+
+  .module-table {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
   }
 
   .module-mobile-list {
@@ -5826,13 +5827,16 @@ main {
     flex: 1 1 100%;
   }
 
-  .ui-button,
-  button.primary,
-  button.secondary,
-  button.ghost,
-  a.primary,
-  a.secondary,
-  a.ghost {
+  .form-actions > .ui-button,
+  .form-actions > button,
+  .patient-form-actions > .ui-button,
+  .patient-form-actions > button,
+  .hosp-revenue-pop-actions > .ui-button,
+  .hosp-revenue-pop-actions > button,
+  .module-card-actions > .ui-button,
+  .module-card-actions > button,
+  .export-share-modal .ui-button,
+  .login-submit {
     width: 100%;
     justify-content: center;
   }
@@ -10213,7 +10217,7 @@ main {
 }
 
 /* Ensure inputs and selects inside module header toolbar are inline next to each other on desktop */
-@media (min-width: 561px) {
+@media (min-width: 1025px) {
   .module-inline-actions {
     display: flex !important;
     flex-direction: row !important;
@@ -10225,6 +10229,20 @@ main {
     flex: 0 0 auto !important;
     width: auto !important;
     min-width: 150px !important;
+  }
+}
+
+@media (min-width: 561px) and (max-width: 1024px) {
+  .module-inline-actions {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    gap: 0.5rem !important;
+    flex-wrap: wrap !important;
+  }
+  .module-inline-actions > * {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
   }
 }
 
@@ -10617,14 +10635,13 @@ body {
     gap: 12px !important;
   }
 
-  /* Touch target sizes */
-  button,
+  /* Touch target sizes for primary navigation and action buttons */
   .sidebar-tab,
   .sidebar-nav-toggle,
   .hosp-dashboard-pill,
   .hosp-dashboard-icon-btn,
-  .ui-button {
-    min-height: 44px !important;
+  .ui-button:not(.ui-modal-close):not(.ui-button-sm):not(.toast-close) {
+    min-height: 40px !important;
   }
 }
 
@@ -12295,7 +12312,28 @@ body {
 
 .app-main-content {
   background: #f0f4f8 !important;
-  padding: 20px 24px !important;
+  padding: 20px 24px;
+}
+
+@media (max-width: 1024px) {
+  .app-main-content {
+    padding: 14px 16px !important;
+  }
+  .mobile-top-bar {
+    margin: -14px -16px 14px -16px;
+    width: calc(100% + 32px);
+  }
+}
+
+@media (max-width: 768px) {
+  .app-main-content {
+    padding: 10px 10px !important;
+  }
+  .mobile-top-bar {
+    margin: -10px -10px 10px -10px;
+    width: calc(100% + 20px);
+    padding: 10px 12px;
+  }
 }
 
 /* Global Topbar Modernization */
@@ -12587,7 +12625,6 @@ label,
   font-weight: 600 !important;
   font-size: 13px !important;
   margin-bottom: 4px !important;
-  display: inline-block !important;
 }
 
 /* Status Badges */
@@ -14594,12 +14631,6 @@ label,
   align-items: start;
 }
 
-@media (max-width: 1180px) {
-  .diag-split {
-    grid-template-columns: 1fr;
-  }
-}
-
 .diag-split.diag-split-wide,
 .diag-split.diag-split-orders {
   grid-template-columns: 2.3fr 1fr;
@@ -14607,6 +14638,15 @@ label,
 
 .diag-split.diag-split-even {
   grid-template-columns: 1fr 1fr;
+}
+
+@media (max-width: 1180px) {
+  .diag-split,
+  .diag-split.diag-split-wide,
+  .diag-split.diag-split-orders,
+  .diag-split.diag-split-even {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .diag-card {
@@ -15251,8 +15291,23 @@ label,
 .sidebar {
   background: #0F1D2E !important;
   border-right: 1px solid #172B42 !important;
-  width: 256px !important;
-  min-width: 256px !important;
+}
+@media (min-width: 1025px) {
+  .sidebar {
+    width: 256px !important;
+    min-width: 256px !important;
+  }
+}
+@media (max-width: 1024px) {
+  .sidebar,
+  .sidebar.pharmacy-sidebar-mode,
+  .sidebar.billing-sidebar-mode {
+    width: min(280px, 85vw) !important;
+    min-width: 0 !important;
+  }
+  .sidebar-footer {
+    padding-bottom: calc(1rem + env(safe-area-inset-bottom)) !important;
+  }
 }
 .sidebar-scroll-region {
   background: #0F1D2E !important;
@@ -15334,7 +15389,7 @@ label,
 
 /* Overview Dashboard Layout */
 .hosp-dashboard {
-  gap: 20px;
+  gap: 14px;
 }
 .hosp-dashboard-top {
   background: #FFFFFF;
@@ -15412,7 +15467,7 @@ label,
 /* 2-Row x 3-Column KPI Hierarchy */
 .hosp-kpi-row {
   grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
-  gap: 20px !important;
+  gap: 12px !important;
 }
 @media (max-width: 1024px) {
   .hosp-kpi-row {
@@ -15427,13 +15482,13 @@ label,
 .hosp-kpi-card {
   background: #FFFFFF !important;
   border: 1px solid #D5DEE7 !important;
-  border-radius: 14px !important;
-  padding: 20px !important;
+  border-radius: 12px !important;
+  padding: 12px 14px !important;
   display: flex !important;
   flex-direction: column !important;
   justify-content: space-between !important;
   align-items: stretch !important;
-  gap: 12px !important;
+  gap: 6px !important;
   height: 100%;
   text-align: left !important;
   box-shadow: 0 1px 3px rgba(15, 29, 46, 0.05) !important;
@@ -15451,18 +15506,18 @@ label,
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 12px;
+  gap: 8px;
   width: 100%;
 }
 .hosp-kpi-title-group {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 2px;
   min-width: 0;
 }
 .hosp-kpi-label {
   font-family: var(--font-sans) !important;
-  font-size: 11px !important;
+  font-size: 10.5px !important;
   font-weight: 700 !important;
   letter-spacing: 0.6px !important;
   color: #434C56 !important;
@@ -15471,17 +15526,17 @@ label,
 }
 .hosp-kpi-value {
   font-family: var(--font-heading) !important;
-  font-size: 2rem !important;
+  font-size: 1.45rem !important;
   line-height: 1.15 !important;
   font-weight: 700 !important;
-  letter-spacing: -0.5px !important;
+  letter-spacing: -0.4px !important;
   color: #181C1C !important;
   font-variant-numeric: tabular-nums;
   margin: 0;
 }
 .hosp-kpi-icon {
-  width: 40px !important;
-  height: 40px !important;
+  width: 32px !important;
+  height: 32px !important;
   border-radius: 9999px !important;
   background: #E2EBF3 !important;
   color: #0F1D2E !important;
@@ -15492,18 +15547,18 @@ label,
   flex-shrink: 0;
 }
 .hosp-kpi-icon svg {
-  width: 20px !important;
-  height: 20px !important;
+  width: 16px !important;
+  height: 16px !important;
   stroke: #0F1D2E !important;
 }
 .hosp-kpi-footer {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 5px;
   width: 100%;
 }
 .hosp-kpi-sub {
-  font-size: 12px !important;
+  font-size: 11px !important;
   font-weight: 400 !important;
   color: #434C56 !important;
 }
@@ -15512,20 +15567,20 @@ label,
   flex-direction: row !important;
   align-items: center !important;
   justify-content: space-between !important;
-  gap: 12px !important;
+  gap: 8px !important;
   margin-top: 2px !important;
-  padding-top: 8px !important;
+  padding-top: 6px !important;
   border-top: 1px solid #D5DEE7 !important;
 }
 .hosp-bed-progress-wrap {
-  margin-top: 8px;
+  margin-top: 2px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 5px;
 }
 .hosp-bed-progress-track {
   width: 100%;
-  height: 8px;
+  height: 6px;
   border-radius: 9999px;
   background: #E8EDF2;
   overflow: hidden;
@@ -15539,27 +15594,27 @@ label,
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
   flex-wrap: wrap;
 }
 .hosp-bed-badge-warn {
   display: inline-flex;
   align-items: center;
-  padding: 2px 10px;
+  padding: 1px 8px;
   border-radius: 9999px;
   background: #FEF3C7;
   color: #78350F;
-  font-size: 0.7rem;
+  font-size: 0.65rem;
   font-weight: 700;
 }
 .hosp-bed-badge-ok {
   display: inline-flex;
   align-items: center;
-  padding: 2px 10px;
+  padding: 1px 8px;
   border-radius: 9999px;
   background: #DCFCE7;
   color: #14532D;
-  font-size: 0.7rem;
+  font-size: 0.65rem;
   font-weight: 700;
 }
 
@@ -17433,11 +17488,18 @@ label,
     padding: 8px 14px;
   }
 
-  /* Modals fit cleanly on 320px screens */
-  .ui-modal,
+  /* Modals fit cleanly on 320px screens without double padding */
+  .ui-modal {
+    width: calc(100vw - 16px) !important;
+    max-width: calc(100vw - 16px) !important;
+    padding: 0 !important;
+  }
+  .ui-modal-content {
+    padding: 14px !important;
+  }
   .modal-card {
-    width: calc(100vw - 20px) !important;
-    max-width: calc(100vw - 20px) !important;
+    width: calc(100vw - 16px) !important;
+    max-width: calc(100vw - 16px) !important;
     padding: 14px !important;
   }
 }
@@ -18644,3 +18706,469 @@ button[style*="background: rgb(27, 59, 90)"]:disabled { color: rgba(255, 255, 25
 .doctor-rx-preview-column .rx-sheet-table th:nth-child(6) { width: 23% !important; }
 .doctor-rx-preview-column .rx-sheet-meta-grid { grid-template-columns: minmax(0, 1fr); }
 .doctor-rx-preview-column .meta-val { word-break: normal; overflow-wrap: anywhere; }
+
+/* Preview header: the logo is sized in mm for A4 and a hidden twin balances it, which left the hospital name a
+   sliver of width in this narrow card. Stack logo above name, centred (print/PDF layout is untouched). */
+.doctor-rx-preview-column .rx-sheet-header > div { flex-direction: column !important; justify-content: center !important; gap: 6px !important; padding: 0 !important; }
+.doctor-rx-preview-column .rx-sheet-header > div > div[style*="visibility: hidden"] { display: none !important; }
+.doctor-rx-preview-column .rx-sheet-header > div > div[style*="flex-shrink: 0"] { width: 100% !important; justify-content: center !important; }
+.doctor-rx-preview-column .rx-sheet-header img { max-width: 100% !important; height: auto !important; left: 0 !important; }
+.doctor-rx-preview-column .rx-sheet-title-col { flex: none !important; width: 100%; }
+
+/* Text on a dark button is always white. Two things were leaving it dark: the global `label { color: ... !important }`
+   rule (a <label> styled as a button, e.g. "Upload Invoice") and a <Button> with no variant, whose secondary style
+   sets dark text that out-ranks a plain `button[style]` rule. A colour set inline on a button still wins.
+   Only the background is matched, so a button that merely has a navy border keeps its dark text. */
+label.ui-button.primary,
+label.ui-button.destructive,
+label[style*="background: rgb(27, 59, 90)"],
+label[style*="background-color: rgb(27, 59, 90)"],
+label[style*="background: rgb(37, 99, 235)"],
+label[style*="background-color: rgb(37, 99, 235)"],
+label[style*="background: rgb(220, 38, 38)"],
+label[style*="background-color: rgb(220, 38, 38)"],
+label[style*="background: rgb(22, 163, 74)"],
+label[style*="background-color: rgb(22, 163, 74)"],
+label[style*="background: rgb(168, 38, 58)"],
+label[style*="background-color: rgb(168, 38, 58)"],
+label[style*="background: rgb(5, 150, 105)"],
+label[style*="background-color: rgb(5, 150, 105)"],
+label[style*="background: rgb(148, 163, 184)"],
+label[style*="background-color: rgb(148, 163, 184)"] { color: #ffffff !important; }
+button.ui-button.ui-button[style*="background: rgb(27, 59, 90)"],
+button.ui-button.ui-button[style*="background-color: rgb(27, 59, 90)"],
+button.ui-button.ui-button[style*="background: rgb(37, 99, 235)"],
+button.ui-button.ui-button[style*="background-color: rgb(37, 99, 235)"],
+button.ui-button.ui-button[style*="background: rgb(220, 38, 38)"],
+button.ui-button.ui-button[style*="background-color: rgb(220, 38, 38)"],
+button.ui-button.ui-button[style*="background: rgb(22, 163, 74)"],
+button.ui-button.ui-button[style*="background-color: rgb(22, 163, 74)"],
+button.ui-button.ui-button[style*="background: rgb(168, 38, 58)"],
+button.ui-button.ui-button[style*="background-color: rgb(168, 38, 58)"],
+button.ui-button.ui-button[style*="background: rgb(5, 150, 105)"],
+button.ui-button.ui-button[style*="background-color: rgb(5, 150, 105)"],
+button.ui-button.ui-button[style*="background: rgb(148, 163, 184)"],
+button.ui-button.ui-button[style*="background-color: rgb(148, 163, 184)"],
+a.ui-button.ui-button[style*="background: rgb(27, 59, 90)"],
+a.ui-button.ui-button[style*="background-color: rgb(27, 59, 90)"],
+a.ui-button.ui-button[style*="background: rgb(37, 99, 235)"],
+a.ui-button.ui-button[style*="background-color: rgb(37, 99, 235)"],
+a.ui-button.ui-button[style*="background: rgb(220, 38, 38)"],
+a.ui-button.ui-button[style*="background-color: rgb(220, 38, 38)"],
+a.ui-button.ui-button[style*="background: rgb(22, 163, 74)"],
+a.ui-button.ui-button[style*="background-color: rgb(22, 163, 74)"],
+a.ui-button.ui-button[style*="background: rgb(168, 38, 58)"],
+a.ui-button.ui-button[style*="background-color: rgb(168, 38, 58)"],
+a.ui-button.ui-button[style*="background: rgb(5, 150, 105)"],
+a.ui-button.ui-button[style*="background-color: rgb(5, 150, 105)"],
+a.ui-button.ui-button[style*="background: rgb(148, 163, 184)"],
+a.ui-button.ui-button[style*="background-color: rgb(148, 163, 184)"] { color: #ffffff; }
+button.ui-button.ui-button[style*="background: rgb(27, 59, 90)"]:disabled,
+button.ui-button.ui-button[style*="background-color: rgb(27, 59, 90)"]:disabled { color: rgba(255, 255, 255, 0.75); }
+
+/* ==========================================================================
+   Comprehensive Cross-Module Responsive Layer (Tablet <=1024px & Mobile <=768px)
+   ========================================================================== */
+.table-wrap {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.table-wrap > table {
+  width: 100%;
+}
+
+.login-password-wrap input {
+  padding-right: 44px !important;
+}
+
+.login-password-toggle {
+  min-height: 36px !important;
+}
+
+.pc-checklist input[type="checkbox"],
+.pc-org-checks input[type="checkbox"] {
+  width: auto;
+  flex-shrink: 0;
+}
+
+.pc-mod-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
+}
+
+.pc-dash-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+}
+
+.drug-search-input {
+  max-width: 100%;
+}
+
+.rx-sheet-meds-box {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.analysis-tabs-bar {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  max-width: 100%;
+  padding-bottom: 4px;
+}
+
+.analysis-tabs-bar > button {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.prebooking-tab-switcher {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-width: 100%;
+}
+
+.prebooking-main-grid {
+  display: grid;
+  grid-template-columns: 360px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.dcn-workbench {
+  display: grid;
+  grid-template-columns: minmax(280px, 340px) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+@media (max-width: 1180px) {
+  .diag-edit-panel {
+    position: static;
+  }
+
+  .lab-ob-summary {
+    position: static;
+    min-width: 0;
+  }
+}
+
+@media (max-width: 1024px) {
+  .pc-shell {
+    flex-direction: column;
+  }
+
+  .pc-side {
+    width: 100%;
+    height: auto;
+    position: static;
+  }
+
+  .pc-main {
+    margin-left: 0;
+  }
+
+  .pc-nav {
+    flex-direction: row;
+    flex-wrap: wrap;
+    margin-top: 12px;
+  }
+
+  .pc-nav-label {
+    display: none;
+  }
+
+  .prebooking-main-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .patient-toolbar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .module-sales-grid,
+  .module-form-grid.module-sales-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .module-table {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    max-width: 100%;
+  }
+
+  .lab-ob-types {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .pharmacy-active-meta-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .login-page {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .branding-seg button,
+  .emp-header .tabs button {
+    min-height: 34px !important;
+  }
+
+  .hosp-dashboard-calendar-grid button {
+    min-height: 0 !important;
+  }
+
+  .pp-sheet-wrap .doctor-rx-sheet {
+    min-width: 0;
+  }
+}
+
+@media (max-width: 960px) {
+  .dcn-workbench {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pharmacy-active-body-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 768px) {
+  .analysis-page-root,
+  .pj-page-root,
+  .ds-page-root,
+  .dcn-page-root,
+  .prebooking-page-root,
+  .bed-management-page,
+  .patient-registration-page,
+  .pharmacy-theme-page,
+  .pharmacy-dashboard-view,
+  .pharmacy-overview-root {
+    padding: 12px !important;
+  }
+
+  .diag-card,
+  .lab-ob-page .diag-card {
+    padding: 14px;
+  }
+
+  .nurse-assign-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .patient-toolbar,
+  .module-sales-grid,
+  .module-form-grid.module-sales-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .revenue-report-summary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .readmit-results-table .table-head,
+  .readmit-results-table .table-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+    padding: 12px;
+  }
+
+  .readmit-results-table .table-row > span,
+  .readmit-results-table .table-head > span {
+    white-space: normal;
+    word-break: break-word;
+  }
+
+  .readmit-results-table .row-actions {
+    justify-content: flex-start;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .share-link-input-wrapper {
+    flex-wrap: wrap;
+  }
+
+  .pc-card,
+  .pc-section {
+    padding: 14px;
+  }
+
+  .pp-row {
+    flex-wrap: wrap;
+  }
+
+  .pp-loginid {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
+  .emp-header,
+  .emp-search-bar,
+  .emp-row-summary {
+    flex-wrap: wrap;
+  }
+
+  .emp-header .tabs {
+    max-width: 100%;
+    overflow-x: auto;
+    flex-wrap: nowrap;
+  }
+
+  .opq-table-card {
+    padding: 12px;
+  }
+
+  .opq-top-right,
+  .opq-filter-search-group,
+  .opq-details-footer-actions {
+    flex-wrap: wrap;
+  }
+
+  .opq-details-grid,
+  .opq-details-vitals-container {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .doctor-rx-lab-header,
+  .doctor-rx-meds-header {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .diag-alert-banner,
+  .diag-worklist-row-top,
+  .diag-reports-actions {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .diag-form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .lab-ob-segment,
+  .lab-ob-pager {
+    flex-wrap: wrap;
+  }
+
+  .lab-ob-patient-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pharmacy-topbar,
+  .pharmacy-page-header {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .pharmacy-underline-tabs {
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .pharmacy-search-box {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  .pharmacy-patient-rx-card {
+    padding: 14px;
+  }
+
+  .pharmacy-patient-rx-columns {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  .reports-card-title-row,
+  .reports-snapshot-card-head {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .login-help {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+}
+
+@media (max-width: 640px) {
+  .hosp-dues-summary-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .hosp-dues-mode-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .hosp-dashboard-calendar-popover {
+    left: 0;
+    right: auto;
+    max-width: calc(100vw - 24px);
+  }
+}
+
+@media (max-width: 600px) {
+  .doctor-rx-lab-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .diag-filters-row > * {
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  .lab-ob-summary-table {
+    table-layout: auto;
+  }
+
+  .pharmacy-active-meta-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .pharmacy-dispense-note-line {
+    margin-left: 0;
+  }
+}
+
+@media (max-width: 560px) {
+  .lab-ob-types {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .revenue-report-summary-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 520px) {
+  .hosp-kpi-card {
+    padding: 12px;
+  }
+
+  .hosp-kpi-value {
+    font-size: 1.35rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .lab-ob-actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .share-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+

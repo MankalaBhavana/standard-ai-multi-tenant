@@ -1050,7 +1050,7 @@ export default function PharmacyIpDispense({ setNotice, onNavigate }: Props) {
         </div>
 
         {/* Tab switch */}
-        <div style={{ display: "flex", background: "#f1f5f9", borderRadius: "10px", padding: "4px", gap: "4px" }}>
+        <div style={{ display: "flex", flexWrap: "wrap", background: "#f1f5f9", borderRadius: "10px", padding: "4px", gap: "4px" }}>
           <button
             type="button"
             style={{
@@ -1274,7 +1274,7 @@ export default function PharmacyIpDispense({ setNotice, onNavigate }: Props) {
               {loadingInpatients ? (
                 <div style={{ textAlign: "center", padding: "2rem", color: "#64748b" }}>Loading admitted patients...</div>
               ) : filteredInpatients.length > 0 ? (
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))", gap: "0.75rem", maxHeight: "380px", overflowY: "auto", padding: "2px" }}>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 260px), 1fr))", gap: "0.75rem", maxHeight: "380px", overflowY: "auto", padding: "2px" }}>
                   {filteredInpatients.map((p) => (
                     <div
                       key={p.admission_id || p.patient_id}
@@ -1286,6 +1286,8 @@ export default function PharmacyIpDispense({ setNotice, onNavigate }: Props) {
                         background: "#f8fafc",
                         cursor: "pointer",
                         display: "flex",
+                        flexWrap: "wrap",
+                        gap: "8px",
                         justifyContent: "space-between",
                         alignItems: "center",
                         transition: "all 0.15s ease",
@@ -1329,7 +1331,7 @@ export default function PharmacyIpDispense({ setNotice, onNavigate }: Props) {
 
           {/* STEP 2: When Patient is Selected -> Search Medicine & Cart Workstation */}
           {selectedPatient && (
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1.5rem" }}>
+            <div className="resp-grid-2" style={{ gap: "1.5rem" }}>
               {/* Left Column: Search & Add Medicines */}
               <div style={{ background: "#ffffff", borderRadius: "12px", border: "1px solid #e2e8f0", padding: "1.5rem", boxShadow: "0 2px 8px rgba(0,0,0,0.04)" }}>
                 <h3 style={{ margin: "0 0 0.5rem 0", fontSize: "1.1rem", fontWeight: 800, color: "#0f172a" }}>
@@ -1450,7 +1452,7 @@ export default function PharmacyIpDispense({ setNotice, onNavigate }: Props) {
                   <label style={{ display: "block", fontSize: "0.825rem", fontWeight: 700, color: "#334155", marginBottom: "4px" }}>
                     Quantity to Dispense:
                   </label>
-                  <div style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem", alignItems: "center" }}>
                     <Input
                       type="number"
                       min={1}
@@ -1458,9 +1460,10 @@ export default function PharmacyIpDispense({ setNotice, onNavigate }: Props) {
                       placeholder="Enter quantity"
                       value={directQtyInput}
                       onChange={(e) => setDirectQtyInput(e.target.value)}
+                      style={{ flex: "1 1 120px", minWidth: 0 }}
                     />
                     {/* Quick quantity pill buttons */}
-                    <div style={{ display: "flex", gap: "4px" }}>
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: "4px" }}>
                       {[1, 2, 5, 10].map((num) => (
                         <button
                           key={num}
@@ -1508,7 +1511,7 @@ export default function PharmacyIpDispense({ setNotice, onNavigate }: Props) {
                 </div>
 
                 {/* Dosage, Route & Frequency options */}
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "0.5rem", marginBottom: "1.25rem" }}>
+                <div className="resp-grid-3" style={{ gap: "0.5rem", marginBottom: "1.25rem" }}>
                   <div>
                     <label style={{ display: "block", fontSize: "0.75rem", fontWeight: 700, color: "#64748b", marginBottom: "2px" }}>
                       Dosage:
@@ -1610,7 +1613,7 @@ export default function PharmacyIpDispense({ setNotice, onNavigate }: Props) {
                 </div>
 
                 {/* Cart Table */}
-                <div style={{ flex: 1, minHeight: "220px", overflowY: "auto", marginBottom: "1rem" }}>
+                <div style={{ flex: 1, minHeight: "220px", overflowY: "auto", overflowX: "auto", marginBottom: "1rem" }}>
                   {ipCart.length === 0 ? (
                     <div style={{ textAlign: "center", padding: "3rem 1rem", color: "#94a3b8", background: "#f8fafc", borderRadius: "8px", border: "1px dashed #cbd5e1" }}>
                       <div style={{ fontSize: "2rem", marginBottom: "0.5rem" }}>💊</div>
@@ -1873,8 +1876,8 @@ export default function PharmacyIpDispense({ setNotice, onNavigate }: Props) {
                   </div>
 
                   {/* Items in this Indent */}
-                  <div style={{ borderTop: "1px solid #f1f5f9", paddingTop: "0.75rem" }}>
-                    <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.825rem" }}>
+                  <div style={{ borderTop: "1px solid #f1f5f9", paddingTop: "0.75rem", overflowX: "auto" }}>
+                    <table style={{ width: "100%", minWidth: "620px", borderCollapse: "collapse", fontSize: "0.825rem" }}>
                       <thead>
                         <tr style={{ textAlign: "left", color: "#64748b" }}>
                           <th style={{ padding: "4px 8px" }}>Medicine</th>
@@ -1906,7 +1909,7 @@ export default function PharmacyIpDispense({ setNotice, onNavigate }: Props) {
                                 {pending}
                               </td>
                               <td style={{ padding: "6px 8px", textAlign: "right" }}>
-                                <div style={{ display: "flex", gap: "6px", justifyContent: "flex-end", alignItems: "center" }}>
+                                <div style={{ display: "flex", flexWrap: "wrap", gap: "6px", justifyContent: "flex-end", alignItems: "center" }}>
                                   {pending > 0 && it.status !== "cancelled" ? (
                                     <>
                                       <Button
@@ -1979,7 +1982,7 @@ export default function PharmacyIpDispense({ setNotice, onNavigate }: Props) {
             Search by Patient UHID (e.g. PAT-20260926-0075) to view dispensed medicines and credit returns to their admission bill.
           </p>
 
-          <div style={{ display: "flex", gap: "0.5rem", maxWidth: "500px", marginBottom: "1.5rem" }}>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem", maxWidth: "500px", marginBottom: "1.5rem" }}>
             <Input
               type="text"
               placeholder="Enter Patient UHID (e.g. PAT-20260926-0075)..."
@@ -2002,7 +2005,8 @@ export default function PharmacyIpDispense({ setNotice, onNavigate }: Props) {
 
           {/* Sales list */}
           {ipdSales.length > 0 && (
-            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.85rem", marginBottom: "1.5rem" }}>
+            <div className="table-wrap" style={{ marginBottom: "1.5rem" }}>
+              <table style={{ width: "100%", minWidth: "620px", borderCollapse: "collapse", fontSize: "0.85rem" }}>
               <thead>
                 <tr style={{ background: "#f8fafc", textAlign: "left", color: "#475569" }}>
                   <th style={{ padding: "0.6rem 0.5rem" }}>Date & Time</th>
@@ -2056,7 +2060,8 @@ export default function PharmacyIpDispense({ setNotice, onNavigate }: Props) {
                   );
                 })}
               </tbody>
-            </table>
+              </table>
+            </div>
           )}
 
           {/* Return Processing Box */}
@@ -2228,7 +2233,7 @@ export default function PharmacyIpDispense({ setNotice, onNavigate }: Props) {
               <label style={{ display: "block", fontSize: "0.85rem", fontWeight: 700, color: "#334155", marginBottom: "4px" }}>
                 Quantity to Issue (Support partial issue):
               </label>
-              <div style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem", alignItems: "center" }}>
                 <Input
                   type="number"
                   min={1}
@@ -2236,9 +2241,10 @@ export default function PharmacyIpDispense({ setNotice, onNavigate }: Props) {
                   placeholder="Enter quantity to issue"
                   value={issueQtyInput}
                   onChange={(e) => setIssueQtyInput(e.target.value)}
+                  style={{ flex: "1 1 120px", minWidth: 0 }}
                 />
                 {/* Fast pill buttons */}
-                <div style={{ display: "flex", gap: "4px" }}>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: "4px" }}>
                   {[1, 2, 5].map((num) => (
                     <button
                       key={num}
@@ -2283,7 +2289,7 @@ export default function PharmacyIpDispense({ setNotice, onNavigate }: Props) {
               </span>
             </div>
 
-            <div style={{ display: "flex", gap: "0.75rem", justifyContent: "flex-end" }}>
+            <div className="hosp-revenue-pop-actions" style={{ display: "flex", flexWrap: "wrap", gap: "0.75rem", justifyContent: "flex-end" }}>
               <Button type="button" variant="secondary" onClick={() => setIssueModalOpen(false)}>
                 Cancel
               </Button>
@@ -2319,7 +2325,7 @@ export default function PharmacyIpDispense({ setNotice, onNavigate }: Props) {
 
             {/* Slip Summary Box */}
             <div style={{ background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: "10px", padding: "1rem", marginBottom: "1.25rem", fontSize: "0.85rem" }}>
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.5rem", marginBottom: "0.75rem" }}>
+              <div className="resp-grid-2" style={{ gap: "0.5rem", marginBottom: "0.75rem" }}>
                 <div>
                   Patient: <strong>{dispensedSlipData.patient.patient_name}</strong>
                 </div>
@@ -2353,7 +2359,7 @@ export default function PharmacyIpDispense({ setNotice, onNavigate }: Props) {
               </div>
             </div>
 
-            <div style={{ display: "flex", gap: "0.75rem", justifyContent: "flex-end" }}>
+            <div className="hosp-revenue-pop-actions" style={{ display: "flex", flexWrap: "wrap", gap: "0.75rem", justifyContent: "flex-end" }}>
               <Button type="button" variant="secondary" onClick={() => setDirectPrintModalOpen(false)}>
                 Done
               </Button>
@@ -2512,7 +2518,7 @@ export default function PharmacyIpDispense({ setNotice, onNavigate }: Props) {
                 })()}
               </div>
 
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.5rem" }}>
+              <div className="resp-grid-2" style={{ gap: "0.5rem" }}>
                 <div>
                   <label style={{ display: "block", fontSize: "0.825rem", fontWeight: 700, marginBottom: "4px" }}>
                     Dose *
@@ -2536,7 +2542,7 @@ export default function PharmacyIpDispense({ setNotice, onNavigate }: Props) {
                 </div>
               </div>
 
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.5rem" }}>
+              <div className="resp-grid-2" style={{ gap: "0.5rem" }}>
                 <div>
                   <label style={{ display: "block", fontSize: "0.825rem", fontWeight: 700, marginBottom: "4px" }}>
                     Route *
@@ -2587,7 +2593,7 @@ export default function PharmacyIpDispense({ setNotice, onNavigate }: Props) {
               </div>
             </div>
 
-            <div style={{ display: "flex", gap: "0.75rem", justifyContent: "flex-end", marginTop: "1.25rem" }}>
+            <div className="hosp-revenue-pop-actions" style={{ display: "flex", flexWrap: "wrap", gap: "0.75rem", justifyContent: "flex-end", marginTop: "1.25rem" }}>
               <Button type="button" variant="secondary" onClick={() => setOrderModalOpen(false)}>
                 Cancel
               </Button>
@@ -2627,7 +2633,7 @@ export default function PharmacyIpDispense({ setNotice, onNavigate }: Props) {
                 placeholder="e.g. Doctor changed prescription, stopped medication"
               />
             </div>
-            <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.75rem" }}>
+            <div className="hosp-revenue-pop-actions" style={{ display: "flex", flexWrap: "wrap", justifyContent: "flex-end", gap: "0.75rem" }}>
               <Button type="button" variant="ghost" onClick={() => setCancelTarget(null)}>
                 Back
               </Button>

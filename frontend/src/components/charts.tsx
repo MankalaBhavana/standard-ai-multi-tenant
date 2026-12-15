@@ -110,7 +110,7 @@ export function DonutChart({
         )}
       </div>
 
-      <div style={{ display: "flex", flexDirection: "column", gap: "8px", minWidth: "150px" }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: "8px", minWidth: 0, flex: "1 1 150px" }}>
         {data.map((d) => {
           const pct = total > 0 ? Math.round((d.value / total) * 100) : 0;
           return (
@@ -255,7 +255,7 @@ export function BarChart({
           <div key={g} style={{ position: "absolute", left: 0, right: 0, bottom: `${g * 100}%`, borderTop: "1px dashed #eef1f5" }} />
         ))}
       </div>
-      <div style={{ position: "relative", display: "flex", alignItems: "flex-end", gap: "10px", height: "100%" }}>
+      <div style={{ position: "relative", display: "flex", alignItems: "flex-end", gap: "clamp(3px, 1vw, 10px)", height: "100%" }}>
         {data.map((d, i) => {
           const pct = Math.min(100, Math.max(d.value > 0 ? 3 : 0, (d.value / max) * 100));
           return (
@@ -317,7 +317,7 @@ export function HorizontalBar({
   const pct = max > 0 ? Math.min(100, Math.round((value / max) * 100)) : 0;
   return (
     <div style={{ ...style, cursor: onClick ? "pointer" : undefined }} onClick={onClick} title={onClick ? "Click to see the records" : undefined}>
-      <div style={{ display: "flex", justifyContent: "space-between", fontSize: "12.5px", marginBottom: "6px" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "4px 8px", fontSize: "12.5px", marginBottom: "6px" }}>
         <strong style={{ color: "#1e293b" }}>{label}</strong>
         <span style={{ color: "#64748b" }}>{valueLabel ?? `${value}/${max} (${pct}%)`}</span>
       </div>

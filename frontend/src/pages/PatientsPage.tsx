@@ -405,7 +405,7 @@ export default function PatientsPage({
               }
             }}
             placeholder="Search name or phone..."
-            style={{ minWidth: "220px" }}
+            style={{ minWidth: 0 }}
           />
           <Button variant="primary" onClick={() => void handleSearch()}>
             Search

@@ -284,7 +284,7 @@ export default function DoctorClinicalNotesPage({ setNotice, scopedDoctor, isNur
   );
 
   return (
-    <div style={{ padding: "1.25rem 1.75rem 2.5rem", maxWidth: 1480, margin: "0 auto" }}>
+    <div className="dcn-page-root" style={{ padding: "1.25rem 1.75rem 2.5rem", maxWidth: 1480, margin: "0 auto" }}>
       {/* The page title and description come from the app header above. */}
       <div style={{ marginBottom: 16 }}>
         {!canWrite && (
@@ -299,7 +299,7 @@ export default function DoctorClinicalNotesPage({ setNotice, scopedDoctor, isNur
         )}
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "minmax(280px, 340px) minmax(0, 1fr)", gap: 16, alignItems: "start" }}>
+      <div className="dcn-workbench">
         <div style={{ background: "#fff", border: "1px solid #e2e8f0", borderRadius: 14, padding: 14 }}>
           <div style={{ fontSize: 12, fontWeight: 800, color: "#334155", textTransform: "uppercase", marginBottom: 8 }}>
             {scopedDoctor ? `My admitted patients (${patients.length})` : `Admitted patients (${patients.length})`}
@@ -336,7 +336,7 @@ export default function DoctorClinicalNotesPage({ setNotice, scopedDoctor, isNur
           </div>
         </div>
 
-        <div style={{ display: "grid", gap: 16 }}>
+        <div style={{ display: "grid", gap: 16, minWidth: 0 }}>
           {!selected && <div style={{ background: "#fff", border: "1px solid #e2e8f0", borderRadius: 14, padding: 24, color: "#94a3b8" }}>Select a patient to record or review clinical notes.</div>}
           {selected && (
             <>
@@ -369,7 +369,7 @@ export default function DoctorClinicalNotesPage({ setNotice, scopedDoctor, isNur
                   </div>
 
                   <div style={{ borderTop: "1px dashed #cbd5e1", paddingTop: 12 }}>
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
                       <div style={{ fontSize: 12, fontWeight: 800, color: "#334155", textTransform: "uppercase" }}>Medicines (sent to IP Dispense)</div>
                       {canWrite && !handedOver && (
                         <Button variant="ghost" onClick={() => setMedicines((p) => [...p, { ...EMPTY_MED }])} disabled={saving} style={{ fontSize: 12 }}>+ Add medicine</Button>
@@ -377,7 +377,7 @@ export default function DoctorClinicalNotesPage({ setNotice, scopedDoctor, isNur
                     </div>
                     <p style={{ margin: "2px 0 8px", fontSize: 12.5, color: "#64748b" }}>Optional. Saving raises a medication order for pharmacy to issue to this patient's ward.</p>
                     <datalist id="clinical-med-catalog">{catalog.map((n) => <option key={n} value={n} />)}</datalist>
-                    <div className="doctor-rx-table-wrap" style={{ minHeight: 0, overflow: "visible" }}>
+                    <div className="doctor-rx-table-wrap" style={{ minHeight: 0, overflowX: "auto" }}>
                       <table className="doctor-rx-table">
                         <thead>
                           <tr>
@@ -433,7 +433,7 @@ export default function DoctorClinicalNotesPage({ setNotice, scopedDoctor, isNur
                     <div style={{ fontSize: 12, fontWeight: 800, color: "#334155", textTransform: "uppercase" }}>Discharge summary details</div>
                     <p style={{ margin: "2px 0 0", fontSize: 12.5, color: "#64748b" }}>Optional. Anything written here fills the matching section of the Discharge Summary.</p>
                   </div>
-                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 12 }}>
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 240px), 1fr))", gap: 12 }}>
                     {field("Presenting complaints", "presenting_complaints", 3, "Complaints the patient came with")}
                     {field("Clinical course", "clinical_course", 3, "How the stay progressed")}
                     {field("Key investigations", "key_investigations", 3, "Important lab / imaging findings")}
@@ -446,7 +446,7 @@ export default function DoctorClinicalNotesPage({ setNotice, scopedDoctor, isNur
                 </div>
 
                 {canWrite && !handedOver && (
-                  <div style={{ display: "flex", gap: 10, marginTop: 16 }}>
+                  <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 16 }}>
                     <Button variant="primary" onClick={() => void save()} disabled={saving} style={{ background: "#1B3B5A", borderColor: "#1B3B5A" }}>
                       {saving ? "Saving..." : editingId ? "Update note" : "Save clinical note"}
                     </Button>

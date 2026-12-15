@@ -704,7 +704,7 @@ export default function PatientBillsPaymentsPage({ setNotice, onNavigate, select
                 <h3 className="billing-card-title">
                   {expandedBill.module} bill details ({expandedBill.invoice_no})
                 </h3>
-                <div style={{ display: "flex", gap: "12px", alignItems: "center" }}>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: "12px", alignItems: "center" }}>
                   <span
                     style={{ fontSize: "0.8125rem", color: "#16a34a", fontWeight: 600, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "4px" }}
                     onClick={() => handleShareWhatsAppBill(expandedBill)}
@@ -1003,7 +1003,7 @@ export default function PatientBillsPaymentsPage({ setNotice, onNavigate, select
                         />
                         <div style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: "8px", padding: "10px 14px", boxShadow: "0 1px 2px rgba(0,0,0,0.03)" }}>
                           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "8px", flexWrap: "wrap", marginBottom: "4px" }}>
-                            <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+                            <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "6px" }}>
                               <span style={{ fontSize: "0.875rem", fontWeight: 700, color: "#1e293b" }}>
                                 {evt.title || evt.event_type?.toUpperCase() || "Milestone"}
                               </span>
@@ -1100,6 +1100,7 @@ export default function PatientBillsPaymentsPage({ setNotice, onNavigate, select
                     Advance Deposit Receipts
                   </h4>
                   {Array.isArray(advancesModalData?.advances) && advancesModalData.advances.length > 0 ? (
+                    <div className="billing-table-responsive">
                     <table className="billing-table" style={{ width: "100%", fontSize: "0.8125rem" }}>
                       <thead>
                         <tr>
@@ -1137,6 +1138,7 @@ export default function PatientBillsPaymentsPage({ setNotice, onNavigate, select
                         ))}
                       </tbody>
                     </table>
+                    </div>
                   ) : (
                     <div style={{ padding: "1rem", textAlign: "center", color: "#64748b", background: "#f8fafc", borderRadius: "6px" }}>
                       No advances currently on record for this patient.
@@ -1202,7 +1204,7 @@ export default function PatientBillsPaymentsPage({ setNotice, onNavigate, select
               </div>
             </div>
 
-            <div style={{ display: "flex", justifyContent: "flex-end", marginTop: "1.25rem", gap: "8px" }}>
+            <div className="hosp-revenue-pop-actions" style={{ display: "flex", flexWrap: "wrap", justifyContent: "flex-end", marginTop: "1.25rem", gap: "8px" }}>
               {onNavigate && onSelectPatient && (
                 <Button
                   variant="secondary"

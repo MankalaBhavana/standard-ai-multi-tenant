@@ -445,21 +445,23 @@ export default function LabDiagnosticsReportsPage({ setNotice, onNavigate }: Pro
               {selected.report_type === "LAB" && (
                 <>
                   <div className="diag-section-title">Results</div>
-                  <table className="diag-data-table">
-                    <thead><tr><th>Parameter</th><th>Result</th><th>Unit</th><th>Reference range</th><th>Flag</th></tr></thead>
-                    <tbody>
-                      {(selected.order_item?.results || []).map((r: any) => (
-                        <tr key={r.id} className={r.flag && r.flag !== "normal" ? `diag-row-${r.flag}` : undefined}>
-                          <td>{r.parameter_name}</td>
-                          <td>{r.value_numeric ?? r.value_text ?? "-"}</td>
-                          <td>{r.unit || "-"}</td>
-                          <td>{r.ref_range_text || `${r.ref_low ?? ""}-${r.ref_high ?? ""}`}</td>
-                          <td>{r.flag && <span className={`diag-flag-${r.flag}`}>{r.flag.replace("_", " ")}</span>}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                  <div className="diag-section-title" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                  <div className="table-wrap">
+                    <table className="diag-data-table">
+                      <thead><tr><th>Parameter</th><th>Result</th><th>Unit</th><th>Reference range</th><th>Flag</th></tr></thead>
+                      <tbody>
+                        {(selected.order_item?.results || []).map((r: any) => (
+                          <tr key={r.id} className={r.flag && r.flag !== "normal" ? `diag-row-${r.flag}` : undefined}>
+                            <td>{r.parameter_name}</td>
+                            <td>{r.value_numeric ?? r.value_text ?? "-"}</td>
+                            <td>{r.unit || "-"}</td>
+                            <td>{r.ref_range_text || `${r.ref_low ?? ""}-${r.ref_high ?? ""}`}</td>
+                            <td>{r.flag && <span className={`diag-flag-${r.flag}`}>{r.flag.replace("_", " ")}</span>}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <div className="diag-section-title" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
                     <span>Summary / interpretation</span>
                     {isEditable && (selected.order_item?.results || []).length > 0 && (
                       <Button size="sm" variant="secondary" disabled={aiDrafting} onClick={() => void draftSummaryWithAi()}>
@@ -529,43 +531,56 @@ export default function LabDiagnosticsReportsPage({ setNotice, onNavigate }: Pro
       </div>
 
       {alertModal && (
-        <div className="diag-card" style={{ position: "fixed", inset: "10% 20%", zIndex: 50, overflowY: "auto" }}>
-          <div className="diag-card-header">
-            <h3>Critical result -- {alertModal.service_name}</h3>
-            <Button variant="ghost" size="sm" onClick={() => setAlertModal(null)}>Close</Button>
-          </div>
-          <p>Patient: {patientName(alertModal.patient_first_name, alertModal.patient_last_name, alertModal.patient_id)} ({alertModal.patient_id}) -- Order {alertModal.order_no}</p>
-          {alertModal.escalated && (
-            <div className="diag-note-box diag-note-critical">
-              Escalated to {alertModal.escalated_to} {alertModal.escalated_at ? `at ${new Date(alertModal.escalated_at).toLocaleString()}` : ""} -- still needs to be contacted &amp; resolved.
+        <div
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 50,
+            background: "rgba(15, 23, 42, 0.45)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: "12px",
+          }}
+        >
+          <div className="diag-card" style={{ width: "min(760px, 100%)", maxHeight: "90vh", overflowY: "auto" }}>
+            <div className="diag-card-header">
+              <h3>Critical result -- {alertModal.service_name}</h3>
+              <Button variant="ghost" size="sm" onClick={() => setAlertModal(null)}>Close</Button>
             </div>
-          )}
-          <div className="diag-form-grid">
-            <div>
-              <Label>Person contacted</Label>
-              <Input value={contactedPerson} onChange={(e) => setContactedPerson(e.target.value)} placeholder="Dr. name / nurse station" />
+            <p>Patient: {patientName(alertModal.patient_first_name, alertModal.patient_last_name, alertModal.patient_id)} ({alertModal.patient_id}) -- Order {alertModal.order_no}</p>
+            {alertModal.escalated && (
+              <div className="diag-note-box diag-note-critical">
+                Escalated to {alertModal.escalated_to} {alertModal.escalated_at ? `at ${new Date(alertModal.escalated_at).toLocaleString()}` : ""} -- still needs to be contacted &amp; resolved.
+              </div>
+            )}
+            <div className="diag-form-grid">
+              <div>
+                <Label>Person contacted</Label>
+                <Input value={contactedPerson} onChange={(e) => setContactedPerson(e.target.value)} placeholder="Dr. name / nurse station" />
+              </div>
+              <div>
+                <Label>Acknowledgement method</Label>
+                <Select value={ackMethod} onChange={(e) => setAckMethod(e.target.value)}>
+                  <option value="verbal_readback">Verbal read-back</option>
+                  <option value="written">Written</option>
+                  <option value="callback">Callback</option>
+                </Select>
+              </div>
+              <div className="diag-form-full">
+                <Button variant="primary" onClick={() => void resolveAlert()}>Record contact & resolve</Button>
+              </div>
             </div>
-            <div>
-              <Label>Acknowledgement method</Label>
-              <Select value={ackMethod} onChange={(e) => setAckMethod(e.target.value)}>
-                <option value="verbal_readback">Verbal read-back</option>
-                <option value="written">Written</option>
-                <option value="callback">Callback</option>
-              </Select>
-            </div>
-            <div className="diag-form-full">
-              <Button variant="primary" onClick={() => void resolveAlert()}>Record contact & resolve</Button>
-            </div>
-          </div>
 
-          <div className="diag-section-title" style={{ marginTop: "1rem" }}>Can't reach the ordering clinician?</div>
-          <div className="diag-form-grid">
-            <div>
-              <Label>Escalate to</Label>
-              <Input value={escalatedTo} onChange={(e) => setEscalatedTo(e.target.value)} placeholder="On-call supervisor / nursing in-charge" />
-            </div>
-            <div className="diag-form-full">
-              <Button variant="secondary" onClick={() => void escalateAlert()}>Escalate</Button>
+            <div className="diag-section-title" style={{ marginTop: "1rem" }}>Can't reach the ordering clinician?</div>
+            <div className="diag-form-grid">
+              <div>
+                <Label>Escalate to</Label>
+                <Input value={escalatedTo} onChange={(e) => setEscalatedTo(e.target.value)} placeholder="On-call supervisor / nursing in-charge" />
+              </div>
+              <div className="diag-form-full">
+                <Button variant="secondary" onClick={() => void escalateAlert()}>Escalate</Button>
+              </div>
             </div>
           </div>
         </div>
@@ -575,7 +590,7 @@ export default function LabDiagnosticsReportsPage({ setNotice, onNavigate }: Pro
         <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
           <div>
             <Label>Recipient type</Label>
-            <div style={{ display: "flex", gap: "0.625rem", marginTop: "0.25rem" }}>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: "0.625rem", marginTop: "0.25rem" }}>
               <Button
                 type="button"
                 variant={whatsAppRecipient === "patient" ? "primary" : "secondary"}
@@ -611,7 +626,7 @@ export default function LabDiagnosticsReportsPage({ setNotice, onNavigate }: Pro
             />
           </div>
 
-          <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.5rem" }}>
+          <div className="hosp-revenue-pop-actions" style={{ display: "flex", flexWrap: "wrap", justifyContent: "flex-end", gap: "0.5rem" }}>
             <Button variant="ghost" onClick={() => setWhatsAppModalOpen(false)}>Cancel</Button>
             <Button
               variant="primary"

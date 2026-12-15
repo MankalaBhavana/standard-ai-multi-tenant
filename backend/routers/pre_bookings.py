@@ -22,6 +22,7 @@ def _pre_booking_to_dict(pb: PreBooking) -> dict:
         "phone_country_code": pb.phone_country_code or "+91",
         "dob": pb.dob.isoformat() if pb.dob else None,
         "age": pb.age,
+        "gender": pb.gender,
         "email": pb.email,
         "appointment_date": pb.appointment_date.isoformat() if pb.appointment_date else None,
         "appointment_time": pb.appointment_time,
@@ -163,12 +164,14 @@ def create_pre_booking(
         phone_country_code=validated_code,
         dob=dob_val,
         age=age_val,
+        gender=(str(payload.get("gender") or "").strip().title() if str(payload.get("gender") or "").strip().title() in ("Male", "Female", "Other") else None),
         email=email_val,
         appointment_date=appointment_date_val,
         appointment_time=appointment_time_val,
         department=department_val,
         doctor_name=doctor_name_val,
         reason=reason_val,
+        patient_id=str(payload.get("patient_id") or "").strip() or None,
         status="Confirmed",
     )
     db.add(new_pb)

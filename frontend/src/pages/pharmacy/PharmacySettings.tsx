@@ -387,7 +387,7 @@ export default function PharmacySettings({ setNotice, onNavigate }: Props) {
       {activeTab === "medicines" && (
         <div style={{ background: "#ffffff", borderRadius: "10px", padding: "1.25rem", border: "1px solid #e2e8f0", boxShadow: "0 1px 3px rgba(0,0,0,0.05)" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1rem", flexWrap: "wrap", gap: "0.75rem" }}>
-            <div style={{ width: "320px" }}>
+            <div style={{ width: "100%", maxWidth: "320px", flex: "1 1 220px", minWidth: 0 }}>
               <Input
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
@@ -607,7 +607,7 @@ export default function PharmacySettings({ setNotice, onNavigate }: Props) {
                 onChange={(e) => setHospitalAddress(e.target.value)}
               />
             </div>
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1rem" }}>
+            <div className="resp-grid-2" style={{ gap: "1rem" }}>
               <div>
                 <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#475569", marginBottom: "4px" }}>
                   Drug License Numbers:
@@ -651,8 +651,8 @@ export default function PharmacySettings({ setNotice, onNavigate }: Props) {
               Configured master record used across OP Dispensing, IPD Medication Orders, and GRN verification.
             </p>
 
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1rem", marginBottom: "1rem" }}>
-              <div style={{ gridColumn: "span 2" }}>
+            <div className="resp-grid-2" style={{ gap: "1rem", marginBottom: "1rem" }}>
+              <div style={{ gridColumn: "1 / -1" }}>
                 <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#475569", marginBottom: "4px" }}>
                   Commercial / Brand Name *:
                 </label>
@@ -767,7 +767,7 @@ export default function PharmacySettings({ setNotice, onNavigate }: Props) {
               </div>
             </div>
 
-            <div style={{ display: "flex", gap: "0.75rem", justifyContent: "flex-end" }}>
+            <div className="hosp-revenue-pop-actions" style={{ display: "flex", flexWrap: "wrap", gap: "0.75rem", justifyContent: "flex-end" }}>
               <Button type="button" variant="secondary" onClick={() => setMedModalOpen(false)}>
                 Cancel
               </Button>
@@ -805,7 +805,7 @@ export default function PharmacySettings({ setNotice, onNavigate }: Props) {
                 required
               />
             </div>
-            <div style={{ display: "flex", gap: "0.75rem", justifyContent: "flex-end" }}>
+            <div className="hosp-revenue-pop-actions" style={{ display: "flex", flexWrap: "wrap", gap: "0.75rem", justifyContent: "flex-end" }}>
               <Button type="button" variant="secondary" onClick={() => setCategoryModalOpen(false)}>
                 Cancel
               </Button>
@@ -863,7 +863,7 @@ export default function PharmacySettings({ setNotice, onNavigate }: Props) {
                 placeholder="e.g. Ground floor outpatient & central dispensing"
               />
             </div>
-            <div style={{ display: "flex", gap: "0.75rem", justifyContent: "flex-end" }}>
+            <div className="hosp-revenue-pop-actions" style={{ display: "flex", flexWrap: "wrap", gap: "0.75rem", justifyContent: "flex-end" }}>
               <Button type="button" variant="secondary" onClick={() => setStoreModalOpen(false)}>
                 Cancel
               </Button>

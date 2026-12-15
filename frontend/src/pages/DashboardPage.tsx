@@ -161,7 +161,6 @@ function ExecutiveDashboard({
       try {
         const testFile = new File([new Blob([])], "test.pdf", { type: "application/pdf" });
         const allowed = nav.canShare({ files: [testFile] });
-        console.log(`[Dashboard PDF Export] canShare check on mount resolved to: ${allowed}`);
         setCanShare(allowed);
       } catch (err) {
         console.error(`[Dashboard PDF Export] canShare check failed on mount:`, err);
@@ -1177,7 +1176,7 @@ function ExecutiveDashboard({
               </span>
               <span>{formatCurrency(revenueDrill.total)}</span>
             </div>
-            <div style={{ maxHeight: 340, overflowY: "auto" }}>
+            <div style={{ maxHeight: 340, overflowY: "auto", overflowX: "auto" }}>
               <table className="hosp-revenue-drill-table">
                 <thead><tr><th>Date &amp; time</th><th>Patient</th><th>UHID</th><th>Bill / item</th><th>Mode</th><th style={{ textAlign: "right" }}>Amount</th></tr></thead>
                 <tbody>
@@ -1236,7 +1235,7 @@ function ExecutiveDashboard({
         description={`Collections recorded for ${currentDateLabel}`}
         className="hosp-revenue-pop-modal ui-modal-wide"
       >
-        <div className="hosp-revenue-pop-summary" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))", gap: "12px" }}>
+        <div className="hosp-revenue-pop-summary" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 130px), 1fr))", gap: "12px" }}>
           <div>
             <span>TOTAL COLLECTED</span>
             <strong style={{ color: "#1B3B5A" }}>{formatCurrency(paymentModeData?.total || 0)}</strong>
@@ -1284,7 +1283,7 @@ function ExecutiveDashboard({
               </span>
               <span style={{ fontWeight: 700, color: "#1B3B5A" }}>{formatCurrency(paymentModeData?.total || 0)}</span>
             </div>
-            <div style={{ maxHeight: 360, overflowY: "auto" }}>
+            <div style={{ maxHeight: 360, overflowY: "auto", overflowX: "auto" }}>
               <table className="hosp-revenue-drill-table">
                 <thead>
                   <tr>
@@ -1569,15 +1568,15 @@ function ExecutiveDashboard({
           </div>
         </div>
 
-        <div className="hosp-revenue-pop-table" style={{ maxHeight: "240px", overflowY: "auto" }}>
-          <div className="hosp-revenue-pop-head" style={{ display: "grid", gridTemplateColumns: "2fr 1fr 1fr 1fr" }}>
+        <div className="hosp-revenue-pop-table" style={{ maxHeight: "240px", overflowY: "auto", overflowX: "auto" }}>
+          <div className="hosp-revenue-pop-head" style={{ display: "grid", gridTemplateColumns: "2fr 1fr 1fr 1fr", minWidth: "420px" }}>
             <span>Ward / Unit</span>
             <span>Capacity</span>
             <span>Occupied</span>
             <span>Available</span>
           </div>
           {(hospitalSummary?.bed_ward_breakdown || []).map((row) => (
-            <div key={row.ward} className="hosp-revenue-pop-row" style={{ display: "grid", gridTemplateColumns: "2fr 1fr 1fr 1fr", padding: "8px 12px", borderBottom: "1px solid #f1f5f9" }}>
+            <div key={row.ward} className="hosp-revenue-pop-row" style={{ display: "grid", gridTemplateColumns: "2fr 1fr 1fr 1fr", minWidth: "420px", padding: "8px 12px", borderBottom: "1px solid #f1f5f9" }}>
               <span style={{ fontWeight: 600, color: "#334155" }}>{row.ward}</span>
               <span>{row.capacity}</span>
               <span style={{ color: "#2563eb", fontWeight: 700 }}>{row.occupied}</span>
@@ -1633,7 +1632,7 @@ function ExecutiveDashboard({
               </div>
             </div>
 
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: "16px" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px", marginTop: "16px" }}>
               <Button variant="secondary" onClick={() => printDuesReceipt(paymentSuccessReceipt)}>
                 🖨️ Print Receipt
               </Button>
@@ -1668,7 +1667,7 @@ function ExecutiveDashboard({
 
             {/* Pending Invoices / Bills list */}
             <div style={{ marginBottom: "12px" }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px", marginBottom: "8px" }}>
                 <span style={{ fontWeight: 700, fontSize: "0.86rem", color: "#0f172a" }}>
                   Unpaid Bills / Pending Invoices ({pendingBills.length})
                   <span style={{ display: "block", fontWeight: 500, fontSize: "0.72rem", color: "#64748b" }}>
@@ -1747,7 +1746,7 @@ function ExecutiveDashboard({
 
             {/* Payment Details Section */}
             <div className="hosp-dues-pay-section">
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px", marginBottom: "10px" }}>
+              <div className="resp-grid-2" style={{ gap: "12px", marginBottom: "10px" }}>
                 <div>
                   <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: "#334155", marginBottom: "4px" }}>
                     Amount To Pay (₹)
@@ -1820,7 +1819,7 @@ function ExecutiveDashboard({
             </div>
 
             {/* Modal Actions */}
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: "14px" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px", marginTop: "14px" }}>
               <Button
                 variant="ghost"
                 onClick={() => {
@@ -1834,7 +1833,7 @@ function ExecutiveDashboard({
                 Go to Patient Bills ›
               </Button>
 
-              <div style={{ display: "flex", gap: "8px" }}>
+              <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
                 <Button variant="secondary" onClick={() => setPayDuesModalOpen(false)}>
                   Cancel
                 </Button>

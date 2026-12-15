@@ -506,7 +506,8 @@ export default function LabOrderWorkspace({ serviceType, setNotice, onOrderSaved
           </div>
           <span className={`diag-badge ${SERVICE_TYPE_BADGE[serviceType]}`}>{SERVICE_TYPE_LABELS[serviceType]}</span>
         </div>
-        <table className="diag-data-table lab-ob-summary-table">
+        <div className="table-wrap">
+          <table className="diag-data-table lab-ob-summary-table">
           <thead><tr><th>#</th><th>Test / Service</th><th>Dept.</th><th style={{ textAlign: "right" }} title="Rate (Rs.)">Rate</th><th style={{ textAlign: "center" }}>Action</th></tr></thead>
           <tbody>
             {lines.map((l, i) => (
@@ -532,7 +533,8 @@ export default function LabOrderWorkspace({ serviceType, setNotice, onOrderSaved
             ))}
             {lines.length === 0 && <tr><td colSpan={5} className="diag-empty">No tests added yet.</td></tr>}
           </tbody>
-        </table>
+          </table>
+        </div>
         {recent.length > 0 && (
           <div className="diag-note-box" style={{ fontSize: 13 }}>
             Done recently: {recent.map((r) => `${r.service_name} (${new Date(r.ordered_at).toLocaleDateString()}, ${r.order_no})`).join(", ")}
@@ -664,7 +666,7 @@ function CheckoutModal({ result, setNotice, onReload, onDone }: {
               <button key={m} type="button" className={method === m ? "active" : ""} onClick={() => setMethod(m)}>{m === "cash" ? "Cash" : m === "card" ? "Card" : "Online"}</button>
             ))}
           </div>
-          <div className="lab-ob-patient-row" style={{ gridTemplateColumns: method === "online" ? "1fr 1fr" : "1fr" }}>
+          <div className={method === "online" ? "resp-grid-2" : "lab-ob-patient-row"} style={method === "online" ? undefined : { gridTemplateColumns: "1fr" }}>
             {method === "online" && (
               <div><Label>Online method</Label>
                 <Select value={onlineMode} onChange={(e) => setOnlineMode(e.target.value)}>
