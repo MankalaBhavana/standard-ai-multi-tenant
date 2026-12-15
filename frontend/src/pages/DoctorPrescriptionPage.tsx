@@ -481,6 +481,7 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
   const [vitalsPulse, setVitalsPulse] = useState("");
   const [vitalsTemp, setVitalsTemp] = useState("");
   const [vitalsWeight, setVitalsWeight] = useState("");
+  const [vitalsHeight, setVitalsHeight] = useState("");
   const [vitalsSpo2, setVitalsSpo2] = useState("");
   const [loadingVitals, setLoadingVitals] = useState(false);
   const [latestVitalsRecord, setLatestVitalsRecord] = useState<{
@@ -1030,6 +1031,10 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
           const wStr = String(fallbackPatient.weight).trim();
           setVitalsWeight(wStr.toLowerCase().includes("kg") ? wStr : `${wStr} kg`);
         }
+        if (latest.height !== null && latest.height !== undefined && String(latest.height).trim() !== "") {
+          const hStr = String(latest.height).trim();
+          setVitalsHeight(hStr.toLowerCase().includes("cm") ? hStr : `${hStr} cm`);
+        }
         if (latest.spo2 !== null && latest.spo2 !== undefined && String(latest.spo2).trim() !== "") {
           const sStr = String(latest.spo2).trim();
           setVitalsSpo2(sStr.includes("%") ? sStr : `${sStr}%`);
@@ -1068,6 +1073,33 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
       setLoadingVitals(false);
     }
   };
+
+  // Keep the triage data (vitals + chief complaint) entered in Queue Management live on this prescription:
+  // refresh while a patient is open, every 15 s and whenever the window regains focus.
+  useEffect(() => {
+    const uhid = patientUhid.trim();
+    if (!uhid || !patientLocked) return;
+    let cancelled = false;
+    const refreshTriage = async () => {
+      try {
+        await loadPatientLatestVitals(uhid);
+        const res = await apiFetch<{ patients?: any[] }>(`/api/patients?q=${encodeURIComponent(uhid)}`);
+        const match = (res.patients || []).find((p) => String(p.patient_id || "").toLowerCase() === uhid.toLowerCase());
+        if (!cancelled && match?.symptoms) setSymptoms(String(match.symptoms));
+      } catch {
+        /* keep what is already shown */
+      }
+    };
+    const timer = window.setInterval(() => void refreshTriage(), 15000);
+    const onFocus = () => void refreshTriage();
+    window.addEventListener("focus", onFocus);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+      window.removeEventListener("focus", onFocus);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [patientUhid, patientLocked]);
 
   // Auto-fetch latest vitals whenever patientUhid changes
   useEffect(() => {
@@ -1306,6 +1338,7 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
     setVitalsPulse("");
     setVitalsTemp("");
     setVitalsWeight("");
+    setVitalsHeight("");
     setVitalsSpo2("");
     setLoadingVitals(false);
     setLatestVitalsRecord(null);
@@ -1395,6 +1428,7 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
           pulse: vitalsPulse ? parseInt(vitalsPulse.replace(/[^0-9]/g, ""), 10) || undefined : undefined,
           temperature: vitalsTemp ? parseFloat(vitalsTemp.replace(/[^0-9.]/g, "")) || undefined : undefined,
           weight: vitalsWeight ? parseFloat(vitalsWeight.replace(/[^0-9.]/g, "")) || undefined : undefined,
+          height: vitalsHeight ? parseFloat(vitalsHeight.replace(/[^0-9.]/g, "")) || undefined : undefined,
           spo2: vitalsSpo2 ? parseFloat(vitalsSpo2.replace(/[^0-9.]/g, "")) || undefined : undefined,
         },
       };
@@ -1516,6 +1550,7 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
           pulse: vitalsPulse ? parseInt(vitalsPulse.replace(/[^0-9]/g, ""), 10) || undefined : undefined,
           temperature: vitalsTemp ? parseFloat(vitalsTemp.replace(/[^0-9.]/g, "")) || undefined : undefined,
           weight: vitalsWeight ? parseFloat(vitalsWeight.replace(/[^0-9.]/g, "")) || undefined : undefined,
+          height: vitalsHeight ? parseFloat(vitalsHeight.replace(/[^0-9.]/g, "")) || undefined : undefined,
           spo2: vitalsSpo2 ? parseFloat(vitalsSpo2.replace(/[^0-9.]/g, "")) || undefined : undefined,
         },
       };
@@ -3152,7 +3187,8 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
             doctorName,
             department,
             diagnosis,
-            vitals: { bp: vitalsBp, pulse: vitalsPulse, temp: vitalsTemp, weight: vitalsWeight, spo2: vitalsSpo2 },
+            vitals: { bp: vitalsBp, pulse: vitalsPulse, temp: vitalsTemp, weight: vitalsWeight, height: vitalsHeight, spo2: vitalsSpo2 },
+            chiefComplaint: symptoms,
             labs: { fbs: labFbs, ppbs: labPpbs, hba1c: labHba1c, tchol: labTchol, ldl: labLdl, tgl: labTgl, vitd: labVitd },
             medicines,
             labTests,

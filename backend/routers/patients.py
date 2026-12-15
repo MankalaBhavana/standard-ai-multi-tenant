@@ -1,3 +1,4 @@
+import logging
 import csv
 import io
 import os
@@ -461,11 +462,20 @@ def patients_update(patient_id: str, request: Request, payload: dict = Body(...)
 
 @router.delete("/patients/{patient_id}")
 def patients_delete(patient_id: str, request: Request, db: Session = Depends(get_db),
-                     user: dict = Depends(require_permissions("patients.write")), hospital_id: int = Depends(current_hospital_id)):
-    if not lq.delete_patient(db, patient_id, hospital_id=hospital_id):
+                     user: dict = Depends(require_permissions("patients.delete")), hospital_id: int = Depends(current_hospital_id)):
+    # Permanent delete of the patient and ALL their records. Admins only (patients.delete is held by admin / super_admin).
+    if user.get("user_type") not in ("admin", "super_admin"):
+        raise HTTPException(status_code=403, detail="Only administrators can delete a patient and their records.")
+    try:
+        deleted = lq.delete_patient_and_records(db, patient_id, hospital_id=hospital_id)
+    except Exception as exc:
+        logging.getLogger(__name__).exception("patient delete failed for %s", patient_id)
+        raise HTTPException(status_code=409, detail="The patient and their records could not be deleted together, so nothing was deleted.") from exc
+    if deleted is None:
         raise HTTPException(status_code=404, detail="Patient not found")
-    log_audit_event(db, user, client_ip(request), "delete", "patients", patient_id)
-    return {"status": "ok"}
+    log_audit_event(db, user, client_ip(request), "delete", "patients", patient_id,
+                    {"records_deleted": deleted, "total_rows": sum(deleted.values())})
+    return {"status": "ok", "records_deleted": deleted}
 
 
 @router.get("/patients/{patient_id}/admissions")

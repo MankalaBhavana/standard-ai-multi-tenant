@@ -1,4 +1,16 @@
 import type { User } from "../types";
+import { NAV_ITEMS } from "./constants";
+
+/** Sub-module access: module_access can hold "page:<nav id>" entries that narrow a module to specific screens.
+ * A module with no page entries is fully open (the original behaviour). Hidden nav items are never restricted. */
+export function pageBlockedByAccess(access: string[] | undefined, itemId: string, moduleId: string | undefined): boolean {
+  if (!access || !moduleId) return false;
+  const modulePages = NAV_ITEMS.filter((item) => item.module === moduleId && !item.hidden).map((item) => item.id);
+  const target = NAV_ITEMS.find((item) => item.id === itemId);
+  if (!target || target.hidden || !modulePages.includes(itemId)) return false;
+  const restricted = modulePages.some((id) => access.includes(`page:${id}`));
+  return restricted && !access.includes(`page:${itemId}`);
+}
 
 /**
  * Doctor whose patients this login is limited to, or null when unrestricted.

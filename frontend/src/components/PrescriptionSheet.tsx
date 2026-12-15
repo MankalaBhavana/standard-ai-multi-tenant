@@ -12,7 +12,8 @@ export type PrescriptionSheetOpts = {
   doctorName: string;
   department: string;
   diagnosis: string;
-  vitals?: { bp?: string; pulse?: string; temp?: string; weight?: string; spo2?: string };
+  vitals?: { bp?: string; pulse?: string; temp?: string; weight?: string; height?: string; spo2?: string };
+  chiefComplaint?: string;
   labs?: { fbs?: string; ppbs?: string; hba1c?: string; tchol?: string; ldl?: string; tgl?: string; vitd?: string };
   medicines: PrescriptionSheetMedicine[];
   labTests?: string;
@@ -94,7 +95,7 @@ export default function PrescriptionSheet({ brand, ...opts }: PrescriptionSheetO
       <div style={{ height: "1px", background: "#e2e8f0", margin: "6px 0 10px" }}></div>
 
       {/* Vitals summary if recorded */}
-      {(v.bp || v.pulse || v.temp || v.weight || v.spo2) ? (
+      {(v.bp || v.pulse || v.temp || v.weight || v.height || v.spo2 || opts.chiefComplaint) ? (
         <div
           style={{
             fontSize: "11px",
@@ -108,10 +109,12 @@ export default function PrescriptionSheet({ brand, ...opts }: PrescriptionSheetO
             marginBottom: "8px",
           }}
         >
+          {opts.chiefComplaint && <span style={{ flexBasis: "100%" }}><strong>Chief Complaint:</strong> {opts.chiefComplaint}</span>}
           {v.bp && <span><strong>BP:</strong> {v.bp}</span>}
           {v.pulse && <span><strong>Pulse:</strong> {v.pulse}</span>}
           {v.temp && <span><strong>Temp:</strong> {v.temp}</span>}
           {v.weight && <span><strong>Wt:</strong> {v.weight}</span>}
+          {v.height && <span><strong>Ht:</strong> {v.height}</span>}
           {v.spo2 && <span><strong>SpO2:</strong> {v.spo2}</span>}
         </div>
       ) : null}

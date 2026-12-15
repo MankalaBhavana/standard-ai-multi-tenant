@@ -2143,6 +2143,73 @@ def delete_patient(db, patient_id, hospital_id=None):
         return cursor.rowcount > 0
 
 
+def delete_patient_and_records(db, patient_id, hospital_id=None):
+    """Admin-only hard delete: the patient and every record that belongs to them (visits, prescriptions,
+    vitals, bills, receipts, lab/pharmacy rows ...). Found by schema: every table with a `patient_id`
+    column, plus child rows that reference those via foreign keys. All-or-nothing: if anything cannot be
+    removed the whole delete is rolled back. The audit log is kept. Returns {table: rows_deleted} or
+    None when the patient does not exist."""
+    from sqlalchemy import text
+    scoped_hospital_id = hospital_id or resolve_hospital_id(db)
+    exists = db.execute(
+        text("SELECT 1 FROM patients WHERE patient_id = :p AND hospital_id = :h"),
+        {"p": patient_id, "h": scoped_hospital_id},
+    ).first()
+    if not exists:
+        return None
+
+    cols = db.execute(text(
+        """SELECT table_name, column_name FROM information_schema.columns
+           WHERE table_schema = current_schema() AND column_name IN ('patient_id', 'hospital_id')"""
+    )).all()
+    with_patient = {t for t, c in cols if c == "patient_id"}
+    with_hospital = {t for t, c in cols if c == "hospital_id"}
+    tables = sorted(t for t in with_patient if t != "patients" and not t.startswith("audit"))
+
+    def scope(table):
+        cond = "patient_id::text = :p"
+        if table in with_hospital:
+            cond += " AND hospital_id = :h"
+        return cond
+
+    params = {"p": patient_id, "h": scoped_hospital_id}
+    deleted = {}
+
+    def delete_children(table, where_sql, depth=0):
+        """Remove rows in other tables whose foreign key points at the rows about to be deleted from `table`."""
+        if depth > 4:
+            return
+        fks = db.execute(text(
+            """SELECT c.conrelid::regclass::text AS child, ca.attname AS child_col, pa.attname AS parent_col
+               FROM pg_constraint c
+               JOIN pg_attribute ca ON ca.attrelid = c.conrelid AND ca.attnum = c.conkey[1]
+               JOIN pg_attribute pa ON pa.attrelid = c.confrelid AND pa.attnum = c.confkey[1]
+               WHERE c.contype = 'f' AND c.confrelid = CAST(:t AS regclass) AND array_length(c.conkey, 1) = 1"""
+        ), {"t": table}).all()
+        for child, child_col, parent_col in fks:
+            child_where = f'"{child_col}" IN (SELECT "{parent_col}" FROM "{table}" WHERE {where_sql})'
+            delete_children(child, child_where, depth + 1)
+            r = db.execute(text(f'DELETE FROM "{child}" WHERE {child_where}'), params)
+            if r.rowcount:
+                deleted[child] = deleted.get(child, 0) + r.rowcount
+
+    try:
+        for table in tables:
+            where = scope(table)
+            with db.begin_nested():
+                delete_children(table, where)
+                r = db.execute(text(f'DELETE FROM "{table}" WHERE {where}'), params)
+                if r.rowcount:
+                    deleted[table] = deleted.get(table, 0) + r.rowcount
+        r = db.execute(text("DELETE FROM patients WHERE patient_id = :p AND hospital_id = :h"), params)
+        deleted["patients"] = r.rowcount
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    return deleted
+
+
 # ==================== Employee management ====================
 
 

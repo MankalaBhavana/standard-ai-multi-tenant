@@ -91,11 +91,45 @@ function ModuleAccessPanel({ selectedModules, onChange }: ModuleAccessPanelProps
   const ungrouped = MODULE_OPTIONS.filter((module) => !explicitlyGrouped.has(module.value));
   if (ungrouped.length > 0) groups[groups.length - 1].options.push(...ungrouped);
 
+  // module_access holds module ids plus optional "page:<id>" entries. A module with no page entries is fully open;
+  // with page entries it is limited to those screens.
+  const pageKey = (id: string) => `page:${id}` as ModuleId;
+  const commit = (next: Set<string>) => {
+    const modules = ALL_ASSIGNABLE_MODULES.filter((module) => next.has(module));
+    const pages = Array.from(next).filter((m) => m.startsWith("page:")) as ModuleId[];
+    onChange([...modules, ...pages]);
+  };
+  const pagesOf = (moduleName: ModuleId) => NAV_ITEMS.filter((item) => item.module === moduleName && !item.hidden);
+  const isPageOn = (moduleName: ModuleId, id: string) => {
+    if (!selected.has(moduleName)) return false;
+    const hasNarrowing = pagesOf(moduleName).some((p) => selected.has(pageKey(p.id)));
+    return !hasNarrowing || selected.has(pageKey(id));
+  };
   const toggle = (moduleName: ModuleId) => {
-    const next = new Set(selected);
-    if (next.has(moduleName)) next.delete(moduleName);
-    else next.add(moduleName);
-    onChange(ALL_ASSIGNABLE_MODULES.filter((module) => next.has(module)));
+    const next = new Set<string>(selected);
+    const pageIds = pagesOf(moduleName).map((p) => pageKey(p.id));
+    if (next.has(moduleName)) {
+      next.delete(moduleName);
+      pageIds.forEach((id) => next.delete(id));
+    } else {
+      next.add(moduleName);
+    }
+    commit(next);
+  };
+  const togglePage = (moduleName: ModuleId, id: string) => {
+    const pages = pagesOf(moduleName);
+    const on = new Set(pages.filter((p) => isPageOn(moduleName, p.id)).map((p) => p.id));
+    if (on.has(id)) on.delete(id);
+    else on.add(id);
+    const next = new Set<string>(selected);
+    pages.forEach((p) => next.delete(pageKey(p.id)));
+    if (on.size === 0) {
+      next.delete(moduleName);
+    } else {
+      next.add(moduleName);
+      if (on.size < pages.length) on.forEach((pid) => next.add(pageKey(pid)));
+    }
+    commit(next);
   };
 
   return (
@@ -103,7 +137,7 @@ function ModuleAccessPanel({ selectedModules, onChange }: ModuleAccessPanelProps
       <div className="employee-module-access-header">
         <div>
           <h5 id="employee-module-access-title">Module Access</h5>
-          <p className="muted">Select the modules this employee can access.</p>
+          <p className="muted">Select the modules this employee can access, or tick individual pages inside a module.</p>
         </div>
         <div className="employee-module-access-actions" aria-label="Module permission actions">
           <button type="button" className="employee-module-access-action" onClick={() => onChange([...ALL_ASSIGNABLE_MODULES])}>Select All</button>
@@ -119,15 +153,31 @@ function ModuleAccessPanel({ selectedModules, onChange }: ModuleAccessPanelProps
               <div className="employee-module-grid">
                 {group.options.map((module) => {
                   const checkboxId = `employee-module-${module.value}`;
+                  const subPages = pagesOf(module.value);
                   return (
-                    <label key={module.value} htmlFor={checkboxId} className="employee-module-option">
-                      <Checkbox
-                        id={checkboxId}
-                        checked={selected.has(module.value)}
-                        onChange={() => toggle(module.value)}
-                      />
-                      <span>{module.label}</span>
-                    </label>
+                    <div key={module.value} className="employee-module-option-wrap">
+                      <label htmlFor={checkboxId} className="employee-module-option">
+                        <Checkbox
+                          id={checkboxId}
+                          checked={selected.has(module.value)}
+                          onChange={() => toggle(module.value)}
+                        />
+                        <span>{module.label}</span>
+                      </label>
+                      {subPages.length > 1 && (
+                        <div style={{ margin: "2px 0 6px 28px", display: "grid", gap: 2 }} aria-label={`${module.label} pages`}>
+                          {subPages.map((page) => {
+                            const subId = `employee-module-${module.value}-${page.id}`;
+                            return (
+                              <label key={page.id} htmlFor={subId} className="employee-module-option" style={{ fontSize: 12, opacity: selected.has(module.value) ? 1 : 0.6 }}>
+                                <Checkbox id={subId} checked={isPageOn(module.value, page.id)} onChange={() => togglePage(module.value, page.id)} />
+                                <span>{page.label}</span>
+                              </label>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
                   );
                 })}
               </div>
@@ -359,7 +409,7 @@ export default function EmployeesPage({ setNotice, canWriteEmployees }: Props) {
       job_role: employee.job_role || "",
       doctor_name: employee.doctor_name || "",
       user_type: employee.user_type || "normal",
-      module_access: employee.module_access && employee.module_access.length > 0 ? employee.module_access.filter(mId => ALL_ASSIGNABLE_MODULES.includes(mId)) : DEFAULT_MODULE_ACCESS,
+      module_access: employee.module_access && employee.module_access.length > 0 ? employee.module_access.filter(mId => ALL_ASSIGNABLE_MODULES.includes(mId) || String(mId).startsWith("page:")) : DEFAULT_MODULE_ACCESS,
     });
   };
 

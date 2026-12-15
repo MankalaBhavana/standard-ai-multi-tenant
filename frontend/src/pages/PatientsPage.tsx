@@ -577,7 +577,7 @@ export default function PatientsPage({
         title="Delete patient record?"
         description={
           deleteTarget
-            ? `This will permanently remove ${deleteTarget.label}. This action cannot be undone.`
+            ? `This will permanently delete ${deleteTarget.label} together with ALL their records (visits, prescriptions, vitals, bills, receipts, lab and pharmacy history). This cannot be undone.`
             : "This action cannot be undone."
         }
         confirmLabel="Delete Patient"
@@ -1424,6 +1424,38 @@ function PatientDetail({
 
   if (!patient) return null;
 
+  // One transaction is shown once: invoices de-duplicated by number; a diagnostic line that is already billed on an
+  // invoice, or a consultation fee already covered by that day's OP invoice, is not listed a second time.
+  const txInvoices = (() => {
+    const seen = new Set<string>();
+    return billingInvoices.filter((inv) => {
+      const key = String(inv.invoice_no || `id-${inv.id}`);
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  })();
+  const invoiceNumbers = new Set(txInvoices.map((inv) => String(inv.invoice_no || "")).filter(Boolean));
+  const txDiagnostics = (() => {
+    const seen = new Set<string>();
+    return diagnosticTransactions.filter((rec) => {
+      if (seen.has(String(rec.id))) return false;
+      seen.add(String(rec.id));
+      return !(rec.invoice_no && invoiceNumbers.has(String(rec.invoice_no)));
+    });
+  })();
+  const opInvoiceDays = new Set(
+    txInvoices.filter((inv) => /op|consult/i.test(String(inv.module || ""))).map((inv) => String(inv.created_at || "").slice(0, 10)),
+  );
+  const txAppointments = (() => {
+    const seen = new Set<string>();
+    return appointmentTransactions.filter((appt) => {
+      if (seen.has(String(appt.id))) return false;
+      seen.add(String(appt.id));
+      return !opInvoiceDays.has(String(appt.appointment_date || "").slice(0, 10));
+    });
+  })();
+
   return (
     <section className="panel patient-detail-panel">
       <h3>
@@ -1445,6 +1477,16 @@ function PatientDetail({
           {isEditing ? "Cancel Edit" : "Edit Patient"}
         </Button>
         <PatientPortalAccess patientId={patient.patient_id} canWrite={canEdit} setNotice={setNotice} />
+        {canDelete && (
+          <button
+            type="button"
+            onClick={() => onRequestDelete(patient)}
+            title="Administrators only: permanently delete this patient and all their records"
+            style={{ background: "#dc2626", color: "#ffffff", border: "1px solid #b91c1c", borderRadius: "8px", padding: "0 16px", height: "38px", fontWeight: 700, cursor: "pointer" }}
+          >
+            Delete Patient
+          </button>
+        )}
         {canEdit && isEditing && (
           <Button variant="primary" onClick={() => void handleSaveEdit()} disabled={saving}>
             {saving ? "Saving..." : "Save Changes"}
@@ -1639,11 +1681,11 @@ function PatientDetail({
             <p className="muted">No billing or diagnostics access for transaction history.</p>
           ) : (
             <>
-              {canReadBilling && billingInvoices.length > 0 ? (
+              {canReadBilling && txInvoices.length > 0 ? (
                 <div className="transaction-group">
                   <h5>Billing</h5>
                   <div className="care-note-list">
-                    {billingInvoices.slice(0, 6).map((invoice) => (
+                    {txInvoices.slice(0, 6).map((invoice) => (
                       <div key={`invoice-${invoice.id}`} className="care-note-card">
                         <div className="care-note-head">
                           <strong>{invoice.invoice_no || `INV-${invoice.id}`}</strong>
@@ -1659,11 +1701,11 @@ function PatientDetail({
                   </div>
                 </div>
               ) : null}
-              {canReadLab && diagnosticTransactions.length > 0 ? (
+              {canReadLab && txDiagnostics.length > 0 ? (
                 <div className="transaction-group">
                   <h5>Diagnostics</h5>
                   <div className="care-note-list">
-                    {diagnosticTransactions.slice(0, 6).map((record) => (
+                    {txDiagnostics.slice(0, 6).map((record) => (
                       <div key={`diagnostic-${record.id}`} className="care-note-card">
                         <div className="care-note-head">
                           <strong>{record.test_name || `Diagnostic #${record.id}`}</strong>
@@ -1679,11 +1721,11 @@ function PatientDetail({
                   </div>
                 </div>
               ) : null}
-              {appointmentTransactions.length > 0 ? (
+              {txAppointments.length > 0 ? (
                 <div className="transaction-group">
                   <h5>Consultation Fees</h5>
                   <div className="care-note-list">
-                    {appointmentTransactions.slice(0, 6).map((appt) => (
+                    {txAppointments.slice(0, 6).map((appt) => (
                       <div key={`appointment-${appt.id}`} className="care-note-card">
                         <div className="care-note-head">
                           <strong>Consultation Fee - Token #{appt.token_no}</strong>
@@ -1698,9 +1740,9 @@ function PatientDetail({
                   </div>
                 </div>
               ) : null}
-              {((canReadBilling && billingInvoices.length === 0) && (canReadLab && diagnosticTransactions.length === 0) && appointmentTransactions.length === 0) ||
-                (canReadBilling && !canReadLab && billingInvoices.length === 0 && appointmentTransactions.length === 0) ||
-                (!canReadBilling && canReadLab && diagnosticTransactions.length === 0 && appointmentTransactions.length === 0) ? (
+              {((canReadBilling && txInvoices.length === 0) && (canReadLab && txDiagnostics.length === 0) && txAppointments.length === 0) ||
+                (canReadBilling && !canReadLab && txInvoices.length === 0 && txAppointments.length === 0) ||
+                (!canReadBilling && canReadLab && txDiagnostics.length === 0 && txAppointments.length === 0) ? (
                 <p className="muted">No transactions recorded yet.</p>
               ) : null}
             </>

@@ -501,7 +501,7 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
     setPatientId(null);
   };
 
-  const handleRegisterPatient = async (): Promise<string | null> => {
+  const handleRegisterPatient = async (scrollToNext = false): Promise<string | null> => {
     if (patientId) {
       setNotice({
         type: "info",
@@ -683,6 +683,12 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
           type: "success",
           message: `Patient ${fullName} registered with UHID: ${createdPatientId}! You can now select a doctor and book an appointment in Step 3 below.`,
         });
+        // Take the user straight to the appointment section once it has rendered with the new UHID.
+        if (scrollToNext) {
+          window.setTimeout(() => {
+            document.getElementById("section-3-consultation")?.scrollIntoView({ behavior: "smooth", block: "start" });
+          }, 150);
+        }
         return createdPatientId;
       }
 
@@ -2311,7 +2317,7 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
                 gap: "8px",
               }}
               disabled={registering}
-              onClick={() => void handleRegisterPatient()}
+              onClick={() => void handleRegisterPatient(true)}
             >
               {registering ? "Registering…" : patientId ? `✓ Patient Registered (${patientId})` : "Register Patient"}
             </button>

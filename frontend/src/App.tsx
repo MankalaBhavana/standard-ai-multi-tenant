@@ -70,7 +70,7 @@ import HospitalBrand from "./components/HospitalBrand";
 import { API_BASE, EMPTY_PATIENT_FORM, EMPTY_STATS, LEGACY_MODULE_EXPANSIONS, NAV_ITEMS, PAGE_MODULE_MAP } from "./lib/constants";
 import { apiFetch, getHospitalCode, reportError, setHospitalCode } from "./lib/api";
 import { platformFetch } from "./lib/platformApi";
-import { canViewHospitalOverview, getScopedDoctor, isDoctorUser, isNurseUser } from "./lib/access";
+import { canViewHospitalOverview, getScopedDoctor, isDoctorUser, isNurseUser, pageBlockedByAccess } from "./lib/access";
 import { resolvePermissions } from "./lib/format";
 import type { DashboardAnalytics, HospitalMembership, HospitalSummary, Notice, Patient, Stats, User } from "./types";
 import { downloadExportBlob } from "./lib/exportShare";
@@ -628,6 +628,7 @@ function App() {
     if (itemId === "employees") return isLicensed("employees") && hasPermission("admin.users.read");
     // Doctor Clinicals: attending doctors (linked login) and admins only.
     if (itemId === "doctor-clinicals" && !scopedDoctor && !isNurseUser(user) && !isAdmin) return false;
+    if (!isAdmin && pageBlockedByAccess(user?.module_access as string[] | undefined, itemId, moduleId)) return false;
     return hasModuleAccess(moduleId) && hasPermission(permission);
   };
   // Mirrors the page-access check applied on navigation, so role dashboards only offer reachable pages.
@@ -696,7 +697,8 @@ function App() {
       if (navItem.module && currentUser?.hospital_modules && !currentUser.hospital_modules.includes(navItem.module)) continue;
       const assigned = new Set(currentUser?.module_access || []);
       const moduleAllowed = currentUser?.user_type === "super_admin" || currentUser?.user_type === "admin" || !navItem.module || assigned.has(navItem.module) || (navItem.module === "dashboard" && isDoctorUser(currentUser)) || (navItem.module === "finance" && assigned.has("accounts")) || (navItem.module === "laboratory" && assigned.has("lab" as any)) || (navItem.module === "lab-diagnostics" && (assigned.has("laboratory") || assigned.has("lab" as any) || assigned.has("diag" as any) || assigned.has("lab-diagnostics")));
-      if (moduleAllowed && (!navItem.permission || currentPermissions.includes(navItem.permission))) {
+      const pageBlocked = currentUser?.user_type !== "super_admin" && currentUser?.user_type !== "admin" && pageBlockedByAccess(currentUser?.module_access as string[] | undefined, navItem.id, navItem.module);
+      if (moduleAllowed && !pageBlocked && (!navItem.permission || currentPermissions.includes(navItem.permission))) {
         return candidate;
       }
     }

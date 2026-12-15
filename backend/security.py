@@ -274,7 +274,10 @@ def _parse_modules(raw_modules) -> list[str]:
     allowed = set(ASSIGNABLE_MODULES)
     for module_name in candidates:
         module_key = str(module_name).strip().lower()
-        if module_key in allowed and module_key not in normalized:
+        if module_key in normalized:
+            continue
+        # "page:<nav-id>" entries narrow a module to specific screens (sub-module access); validated by shape.
+        if module_key in allowed or re.fullmatch(r"page:[a-z0-9-]{1,60}", module_key):
             normalized.append(module_key)
     return normalized
 
