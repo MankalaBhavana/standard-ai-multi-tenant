@@ -2217,7 +2217,7 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
                     }}
                   >
                     No patients currently under consultation. You have <strong>{queueCounts.waiting}</strong> patient(s) waiting in queue.
-                    <div style={{ marginTop: "10px", display: "flex", justifyContent: "center", gap: "8px" }}>
+                    <div style={{ marginTop: "10px", display: "flex", justifyContent: "center", flexWrap: "wrap", gap: "8px" }}>
                       <button
                         type="button"
                         onClick={() => setQueueStatusFilter("Waiting")}
@@ -2521,11 +2521,30 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
                 >
                   <span>Registered Patients ({registeredPatients.length})</span>
                 </button>
+
+                {onNavigate && (
+                  <button
+                    type="button"
+                    onClick={() => onNavigate("add")}
+                    className="doctor-rx-queue-btn doctor-rx-queue-btn--primary"
+                    style={{ padding: "5px 10px", fontSize: "12px" }}
+                  >
+                    <span>Register Patient</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={clearPrescriptionForm}
+                  className="doctor-rx-queue-btn"
+                  style={{ padding: "5px 10px", fontSize: "12px" }}
+                >
+                  <span>Clear</span>
+                </button>
               </div>
             </div>
 
             {/* Quick Lookup Bar */}
-            <form onSubmit={handleSearchRegisteredPatients} style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "14px" }}>
+            <form onSubmit={handleSearchRegisteredPatients} style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "8px", marginBottom: "14px" }}>
               <input
                 type="text"
                 aria-label="Lookup registered patient"
@@ -2576,6 +2595,8 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
                         display: "flex",
                         justifyContent: "space-between",
                         alignItems: "center",
+                        flexWrap: "wrap",
+                        gap: "6px",
                         fontSize: "12px",
                         borderBottom: "1px solid #e2e8f0",
                         background: "#ffffff",
@@ -2778,69 +2799,10 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
           {/* Clinical Assessment & Diagnosis Card */}
           <div className="doctor-rx-card" style={{ marginBottom: "16px" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px", flexWrap: "wrap", gap: "8px" }}>
-              <h3 className="doctor-rx-card-title" style={{ margin: 0 }}>Clinical Assessment & Vitals</h3>
-              <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                {loadingVitals ? (
-                  <span style={{ fontSize: "11px", color: "#0284c7", fontWeight: 600 }}>
-                    ⚡ Fetching latest vitals...
-                  </span>
-                ) : latestVitalsRecord ? (
-                  <span
-                    style={{
-                      fontSize: "11px",
-                      color: "#166534",
-                      background: "#dcfce7",
-                      border: "1px solid #bbf7d0",
-                      padding: "2px 8px",
-                      borderRadius: "12px",
-                      fontWeight: 600,
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: "4px",
-                    }}
-                    title={latestVitalsRecord.recorded_at ? `Recorded on ${new Date(latestVitalsRecord.recorded_at).toLocaleString()}` : "Latest recorded vitals"}
-                  >
-                    <span style={{ color: "#16a34a" }}>●</span> Auto-Filled with Latest Records {latestVitalsRecord.recorded_at ? `(${new Date(latestVitalsRecord.recorded_at).toLocaleDateString()})` : ""}
-                  </span>
-                ) : null}
-
-                <button
-                  type="button"
-                  onClick={() => void loadPatientLatestVitals(patientUhid, null, true)}
-                  disabled={!patientUhid.trim() || loadingVitals}
-                  style={{
-                    background: "#f0fdf4",
-                    color: "#166534",
-                    border: "1px solid #86efac",
-                    borderRadius: "6px",
-                    padding: "3px 10px",
-                    fontSize: "11px",
-                    fontWeight: 700,
-                    cursor: !patientUhid.trim() || loadingVitals ? "not-allowed" : "pointer",
-                    display: "flex",
-                    alignItems: "center",
-                    gap: "4px",
-                    transition: "all 0.15s ease",
-                  }}
-                  title="Fetch and auto-fill latest vitals taken for this patient"
-                >
-                  <span>↻</span> Auto-Fill Latest Vitals
-                </button>
-              </div>
+              <h3 className="doctor-rx-card-title" style={{ margin: 0 }}>Clinical Assessment</h3>
             </div>
 
             <div className="resp-grid-2" style={{ gap: "12px", marginBottom: "14px" }}>
-              <div className="doctor-rx-field">
-                <label>Chief Complaints / Symptoms</label>
-                <input
-                  type="text"
-                  className="doctor-rx-input"
-                  value={symptoms}
-                  onChange={(e) => setSymptoms(e.target.value)}
-                  placeholder="e.g. High fever for 3 days, bodyache, persistent dry cough..."
-                />
-              </div>
-
               <div className="doctor-rx-field">
                 <label>
                   Provisional / Final Diagnosis <span className="req">*</span>
@@ -2851,65 +2813,6 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
                   value={diagnosis}
                   onChange={(e) => setDiagnosis(e.target.value)}
                   placeholder="e.g. Viral Fever / Acute Bronchitis"
-                />
-              </div>
-            </div>
-
-            {/* Vitals row */}
-            <div className="resp-grid-5">
-              <div className="doctor-rx-field">
-                <label style={{ fontSize: "11px" }}>Blood Pressure</label>
-                <input
-                  type="text"
-                  className="doctor-rx-input"
-                  style={{ fontSize: "12px", padding: "6px 8px" }}
-                  value={vitalsBp}
-                  onChange={(e) => setVitalsBp(e.target.value)}
-                  placeholder="e.g. 120/80"
-                />
-              </div>
-              <div className="doctor-rx-field">
-                <label style={{ fontSize: "11px" }}>Pulse Rate</label>
-                <input
-                  type="text"
-                  className="doctor-rx-input"
-                  style={{ fontSize: "12px", padding: "6px 8px" }}
-                  value={vitalsPulse}
-                  onChange={(e) => setVitalsPulse(e.target.value)}
-                  placeholder="e.g. 72 bpm"
-                />
-              </div>
-              <div className="doctor-rx-field">
-                <label style={{ fontSize: "11px" }}>Temperature</label>
-                <input
-                  type="text"
-                  className="doctor-rx-input"
-                  style={{ fontSize: "12px", padding: "6px 8px" }}
-                  value={vitalsTemp}
-                  onChange={(e) => setVitalsTemp(e.target.value)}
-                  placeholder="e.g. 98.6 °F"
-                />
-              </div>
-              <div className="doctor-rx-field">
-                <label style={{ fontSize: "11px" }}>Body Weight</label>
-                <input
-                  type="text"
-                  className="doctor-rx-input"
-                  style={{ fontSize: "12px", padding: "6px 8px" }}
-                  value={vitalsWeight}
-                  onChange={(e) => setVitalsWeight(e.target.value)}
-                  placeholder="e.g. 68 kg"
-                />
-              </div>
-              <div className="doctor-rx-field">
-                <label style={{ fontSize: "11px" }}>SpO2 (%)</label>
-                <input
-                  type="text"
-                  className="doctor-rx-input"
-                  style={{ fontSize: "12px", padding: "6px 8px" }}
-                  value={vitalsSpo2}
-                  onChange={(e) => setVitalsSpo2(e.target.value)}
-                  placeholder="e.g. 99%"
                 />
               </div>
             </div>
@@ -3031,7 +2934,7 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
 
             {suggestedMedicines.length > 0 && rxSuggestions && (
               <div style={{ marginBottom: "12px", background: "#f5f3ff", border: "1px solid #ddd6fe", borderRadius: "8px", padding: "8px 10px" }}>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", marginBottom: "6px" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px", marginBottom: "6px" }}>
                   <span style={{ fontSize: "11px", fontWeight: 700, color: "#5b21b6" }}>
                     ✨ Usually prescribed for "{diagnosis.trim()}" (from {rxSuggestions.source === "doctor" ? "your" : "all doctors'"} last{" "}
                     {rxSuggestions.prescription_count} prescription{rxSuggestions.prescription_count === 1 ? "" : "s"}):
@@ -3213,7 +3116,7 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
             <div className="resp-grid-2" style={{ gap: "12px", alignItems: "center" }}>
               <div className="doctor-rx-field">
                 <label>Follow-up Date</label>
-                <div style={{ display: "flex", gap: "6px", alignItems: "center" }}>
+                <div style={{ display: "flex", gap: "6px", alignItems: "center", flexWrap: "wrap" }}>
                   <input
                     type="date"
                     className="doctor-rx-input"
@@ -3370,7 +3273,7 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
               <span>{submitting ? "Saving & Completing..." : "Complete Consultation"}</span>
             </button>
 
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px" }}>
+            <div className="resp-grid-2" style={{ gap: "8px" }}>
               <button
                 type="button"
                 className="rx-outline-btn"
@@ -3399,7 +3302,7 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
               </button>
             </div>
 
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px" }}>
+            <div className="resp-grid-2" style={{ gap: "8px" }}>
               <button
                 type="button"
                 className="rx-outline-btn"
@@ -3642,7 +3545,7 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
               <div style={{ fontWeight: 700, fontSize: "14px", color: "#181C1C" }}>
                 Prescription Format Preview — {previewOlderRx.created_at ? new Date(previewOlderRx.created_at).toLocaleDateString("en-IN") : ""}
               </div>
-              <div style={{ display: "flex", gap: "8px" }}>
+              <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
                 <button
                   type="button"
                   onClick={() => handlePrintOlderRx(previewOlderRx)}
@@ -3659,7 +3562,7 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
                 </button>
               </div>
             </div>
-            <div style={{ padding: "18px", overflowY: "auto" }}>
+            <div style={{ padding: "18px", overflowY: "auto", overflowX: "auto" }}>
               {renderPrescriptionSheet({
                 patientName: previewOlderRx.patient_name || patientName,
                 dateTimeText: previewOlderRx.created_at
@@ -3785,8 +3688,8 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
             </div>
 
             {/* Modal Search & Filter */}
-            <div style={{ padding: "14px 20px", borderBottom: "1px solid #f1f5f9", display: "flex", gap: "12px", alignItems: "center", background: "#ffffff" }}>
-              <div style={{ position: "relative", flex: 1 }}>
+            <div style={{ padding: "14px 20px", borderBottom: "1px solid #f1f5f9", display: "flex", flexWrap: "wrap", gap: "12px", alignItems: "center", background: "#ffffff" }}>
+              <div style={{ position: "relative", flex: "1 1 220px", minWidth: 0 }}>
                 <input
                   type="text"
                   placeholder="Search by UHID (e.g. 0001, PAT-2026...), Patient Name, or Mobile Number..."
@@ -3823,7 +3726,7 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
             </div>
 
             {/* Modal Table Body */}
-            <div style={{ flex: 1, overflowY: "auto", padding: "0 20px" }}>
+            <div style={{ flex: 1, overflowY: "auto", overflowX: "auto", padding: "0 20px" }}>
               {modalFilteredPatients.length === 0 ? (
                 <div style={{ padding: "40px", textAlign: "center", color: "#64748b" }}>
                   <div style={{ fontSize: "28px", marginBottom: "8px" }}>🔍</div>
@@ -3921,16 +3824,7 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
             </div>
 
             {/* Modal Footer */}
-            <div
-              style={{
-                padding: "12px 20px",
-                borderTop: "1px solid #e2e8f0",
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                background: "#f8fafc",
-              }}
-            >
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px", background: "#f8fafc", padding: "12px 20px", borderTop: "1px solid #e2e8f0" }}>
               <span style={{ fontSize: "11.5px", color: "#64748b" }}>
                 Tip: You can also search by typing the last digits of UHID (e.g. <code>0001</code>) to find patients instantly.
               </span>
