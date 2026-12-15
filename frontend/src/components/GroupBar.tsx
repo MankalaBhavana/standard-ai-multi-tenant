@@ -26,7 +26,7 @@ export default function GroupBar({ hospitalId, hospitalName, organizationName }:
   const [hospitals, setHospitals] = useState<Hospital[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(true);
   const [pos, setPos] = useState<Pos | null>(() => readSavedPos());
   const barRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<{ startX: number; startY: number; origX: number; origY: number } | null>(null);

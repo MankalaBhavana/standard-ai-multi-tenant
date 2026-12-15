@@ -555,6 +555,63 @@ export default function DischargeSummaryPage({ setNotice, selectedPatient, canEd
         </p>
       </div>
 
+      {!records && !loading ? (
+        <>
+          <section style={{ background: "linear-gradient(135deg, #1B3B5A 0%, #24527d 100%)", borderRadius: "16px", padding: "34px 28px 30px", marginBottom: "16px", boxShadow: "0 8px 24px rgba(27, 59, 90, 0.18)" }}>
+            <div style={{ maxWidth: "720px", margin: "0 auto", textAlign: "center" }}>
+              <div style={{ width: 52, height: 52, borderRadius: "50%", background: "rgba(255,255,255,0.14)", display: "inline-flex", alignItems: "center", justifyContent: "center", marginBottom: 14 }}>
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                  <polyline points="14 2 14 8 20 8" /><line x1="9" y1="13" x2="15" y2="13" /><line x1="9" y1="17" x2="15" y2="17" />
+                </svg>
+              </div>
+              <h2 style={{ margin: 0, fontSize: "1.5rem", fontWeight: 800, letterSpacing: "-0.02em", color: "#ffffff" }}>Find a patient to prepare a discharge summary</h2>
+              <p style={{ margin: "6px 0 22px", fontSize: "14px", color: "rgba(255,255,255,0.8)" }}>
+                Search by name, UHID or mobile number, then choose the visit to summarise.
+              </p>
+              <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", justifyContent: "center" }}>
+                <div style={{ position: "relative", flex: "1 1 280px", minWidth: 0, maxWidth: "520px" }}>
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#64748b" strokeWidth="2" strokeLinecap="round" aria-hidden="true" style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", pointerEvents: "none" }}>
+                    <circle cx="11" cy="11" r="7" /><line x1="21" y1="21" x2="16.65" y2="16.65" />
+                  </svg>
+                  <input
+                    type="text"
+                    aria-label="Search patient"
+                    className="search-input-with-icon"
+                    autoFocus
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    onKeyDown={(e) => { if (e.key === "Enter") void handleSearch(); }}
+                    placeholder="Patient name, UHID or mobile number"
+                    style={{ width: "100%", height: "48px", padding: "0 16px 0 44px", borderRadius: "12px", border: "none", outline: "none", fontSize: "14.5px", fontWeight: 500, boxSizing: "border-box", background: "#ffffff", color: "#0f172a" }}
+                  />
+                </div>
+                <button type="button" onClick={() => void handleSearch()} style={{ height: "48px", padding: "0 28px", borderRadius: "12px", border: "none", background: "#ffffff", color: "#1B3B5A", fontWeight: 800, fontSize: "14.5px", cursor: "pointer" }}>
+                  Search Patient
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: "16px" }}>
+            {[
+              { n: "1", icon: "🔎", title: "Select the visit", text: "Open the patient's IPD, OP or emergency visit you want to summarise." },
+              { n: "2", icon: "✨", title: "AI drafts the summary", text: "Records, vitals, medications and results are collected and drafted for review." },
+              { n: "3", icon: "✅", title: "Doctor reviews and approves", text: "Edit any section, approve and finalise. Every version is kept." },
+            ].map((t) => (
+              <div key={t.n} style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: "14px", padding: "20px 22px", boxShadow: "0 1px 3px rgba(15,23,42,0.04)" }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>
+                  <span style={{ width: 28, height: 28, borderRadius: "50%", background: "#1B3B5A", color: "#fff", display: "inline-flex", alignItems: "center", justifyContent: "center", fontWeight: 800, fontSize: 13 }}>{t.n}</span>
+                  <span style={{ fontSize: 20 }}>{t.icon}</span>
+                </div>
+                <div style={{ fontWeight: 700, color: "#0f172a", fontSize: "14.5px", marginBottom: 4 }}>{t.title}</div>
+                <div style={{ fontSize: "13px", color: "#64748b", lineHeight: 1.5 }}>{t.text}</div>
+              </div>
+            ))}
+          </div>
+        </>
+      ) : (
+        <>
       {/* Patient & visit selection */}
       <div style={card}>
         <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", alignItems: "center" }}>
@@ -632,6 +689,8 @@ export default function DischargeSummaryPage({ setNotice, selectedPatient, canEd
           </div>
         )}
       </div>
+        </>
+      )}
 
       {records && (
         <div style={card}>
