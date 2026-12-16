@@ -70,6 +70,20 @@ type Props = {
  * Admins and super admins keep the executive dashboard exactly as it was.
  * Every other employee gets the role-based dashboard (same layout, data scoped by the backend).
  */
+/** Running clock (IST) that ticks every second. Isolated so only this small node re-renders each second, not the dashboard. */
+function LiveClock() {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(new Date()), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+  return (
+    <span style={{ fontVariantNumeric: "tabular-nums" }}>
+      {now.toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: true })}
+    </span>
+  );
+}
+
 export default function DashboardPage(props: Props) {
   if (isExecutiveDashboardUser(props.user)) {
     return <ExecutiveDashboard {...props} />;
@@ -868,11 +882,14 @@ function ExecutiveDashboard({
             >
               <span className={`hosp-live-dot ${refreshing ? "is-refreshing" : ""}`} aria-hidden="true" />
               <span className="hosp-live-telemetry-text">
-                {refreshing
-                  ? "Refreshing..."
-                  : lastRefreshedAt
-                  ? `Last Refresh: ${lastRefreshedAt.toLocaleString("en-IN", { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" })}`
-                  : "Live Telemetry: Click to Refresh"}
+                {refreshing ? (
+                  "Refreshing..."
+                ) : (
+                  <>
+                    <LiveClock />
+                    <span className="hosp-live-refresh-hint"> · click to refresh</span>
+                  </>
+                )}
               </span>
             </button>
           )}
