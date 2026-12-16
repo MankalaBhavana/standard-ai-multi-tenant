@@ -1348,7 +1348,6 @@ export default function PatientReachAiPage({ setNotice, selectedPatient: initial
                   <PhoneInput
                     countryCode={recipientPhoneCode}
                     value={recipientPhone}
-                    placeholder="Mobile number, or leave blank"
                     onChange={({ countryCode, value }) => { setRecipientPhoneCode(countryCode); setRecipientPhone(value); }}
                   />
                   <div style={{ fontSize: "11px", color: "#64748b", marginTop: "3px" }}>

@@ -13,6 +13,14 @@ type Props = {
   onNavigate?: (pageId: string) => void;
 };
 
+
+/** Clamp a typed hour/minute into range and zero-pad it ("7" -> "07", "" -> min). */
+function normalizeTimePart(value: string, min: number, max: number): string {
+  const n = parseInt(value, 10);
+  const v = Number.isNaN(n) ? min : Math.min(max, Math.max(min, n));
+  return String(v).padStart(2, "0");
+}
+
 export default function PreBookingPage({ setNotice, onNavigate }: Props) {
   // Tabs: 'book' | 'list'
   const [activeTab, setActiveTab] = useState<"book" | "list">("book");
@@ -183,7 +191,7 @@ export default function PreBookingPage({ setNotice, onNavigate }: Props) {
       return;
     }
 
-    const appointmentTimeStr = `${timeHour}:${timeMinute} ${timePeriod}`;
+    const appointmentTimeStr = `${normalizeTimePart(timeHour, 1, 12)}:${normalizeTimePart(timeMinute, 0, 59)} ${timePeriod}`;
 
     setIsSubmitting(true);
     try {
@@ -747,7 +755,6 @@ export default function PreBookingPage({ setNotice, onNavigate }: Props) {
                     setPhone(value);
                   }}
                   required
-                  placeholder="10-digit mobile number"
                 />
               </div>
 
@@ -880,51 +887,42 @@ export default function PreBookingPage({ setNotice, onNavigate }: Props) {
                   Appointment Time & AM/PM Selector
                 </label>
                 <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
-                  {/* Hour */}
-                  <select
+                  {/* Hour: type it (or use the arrow keys / suggestions) */}
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={2}
+                    aria-label="Hour"
+                    placeholder="HH"
+                    list="prebook-hours"
                     value={timeHour}
-                    onChange={(e) => setTimeHour(e.target.value)}
-                    style={{
-                      flex: 1,
-                      height: "40px",
-                      padding: "0 8px",
-                      borderRadius: "8px",
-                      border: "1.5px solid #cbd5e1",
-                      fontSize: "14px",
-                      backgroundColor: "#ffffff",
-                      cursor: "pointer",
-                    }}
-                  >
-                    {["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12"].map((h) => (
-                      <option key={h} value={h}>
-                        {h}
-                      </option>
-                    ))}
-                  </select>
-
+                    onChange={(e) => setTimeHour(e.target.value.replace(/\D/g, "").slice(0, 2))}
+                    onFocus={(e) => e.target.select()}
+                    onBlur={() => setTimeHour(normalizeTimePart(timeHour, 1, 12))}
+                    style={{ flex: 1, minWidth: 0, height: "40px", padding: "0 8px", borderRadius: "8px", border: "1.5px solid #cbd5e1", fontSize: "14px", backgroundColor: "#ffffff", textAlign: "center" }}
+                  />
                   <span style={{ fontWeight: 700, color: "#64748b" }}>:</span>
 
-                  {/* Minute */}
-                  <select
+                  {/* Minute: type it (or use the arrow keys / suggestions) */}
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={2}
+                    aria-label="Minute"
+                    placeholder="MM"
+                    list="prebook-minutes"
                     value={timeMinute}
-                    onChange={(e) => setTimeMinute(e.target.value)}
-                    style={{
-                      flex: 1,
-                      height: "40px",
-                      padding: "0 8px",
-                      borderRadius: "8px",
-                      border: "1.5px solid #cbd5e1",
-                      fontSize: "14px",
-                      backgroundColor: "#ffffff",
-                      cursor: "pointer",
-                    }}
-                  >
-                    {["00", "15", "30", "45"].map((m) => (
-                      <option key={m} value={m}>
-                        {m}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(e) => setTimeMinute(e.target.value.replace(/\D/g, "").slice(0, 2))}
+                    onFocus={(e) => e.target.select()}
+                    onBlur={() => setTimeMinute(normalizeTimePart(timeMinute, 0, 59))}
+                    style={{ flex: 1, minWidth: 0, height: "40px", padding: "0 8px", borderRadius: "8px", border: "1.5px solid #cbd5e1", fontSize: "14px", backgroundColor: "#ffffff", textAlign: "center" }}
+                  />
+                  <datalist id="prebook-hours">
+                    {["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12"].map((h) => <option key={h} value={h} />)}
+                  </datalist>
+                  <datalist id="prebook-minutes">
+                    {["00", "15", "30", "45"].map((m) => <option key={m} value={m} />)}
+                  </datalist>
 
                   {/* Active AM/PM Toggle */}
                   <div
@@ -1768,8 +1766,8 @@ export default function PreBookingPage({ setNotice, onNavigate }: Props) {
                                   <span>Follow-up</span>
                                 </button>
 
-                                {/* Create Patient Button */}
-                                {!isRegistered && !isCancelled && !item.patient_id && (
+                                {/* Create Patient (new) / Schedule (already registered) -> Patient Registration */}
+                                {!isRegistered && !isCancelled && (
                                   <button
                                     type="button"
                                     onClick={() => handleCreatePatient(item)}
@@ -1786,9 +1784,9 @@ export default function PreBookingPage({ setNotice, onNavigate }: Props) {
                                       fontWeight: 600,
                                       cursor: "pointer",
                                     }}
-                                    title="Auto-fill into official Patient Registration"
+                                    title={item.patient_id ? "Open Patient Registration to schedule this appointment" : "Auto-fill into official Patient Registration"}
                                   >
-                                    <span>Create Patient →</span>
+                                    <span>{item.patient_id ? "Schedule →" : "Create Patient →"}</span>
                                   </button>
                                 )}
 

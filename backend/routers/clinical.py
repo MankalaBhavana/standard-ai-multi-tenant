@@ -200,6 +200,9 @@ def appointments_create(request: Request, payload: dict = Body(...), db: Session
         if "idx_unique_active_appointment" in str(exc):
             # Two submissions for the same patient raced past the active-entry check.
             raise HTTPException(status_code=400, detail="Patient already has an active queue entry. Please complete or cancel the existing consultation first.")
+        diag = getattr(getattr(exc, "orig", None), "diag", None)
+        logger.warning("Appointment conflict: constraint=%s table=%s detail=%s", getattr(diag, "constraint_name", None),
+                       getattr(diag, "table_name", None), getattr(diag, "message_detail", None))
         raise HTTPException(status_code=400, detail="Could not schedule appointment: the patient, doctor or invoice details conflict with existing records.")
     except Exception:
         db.rollback()

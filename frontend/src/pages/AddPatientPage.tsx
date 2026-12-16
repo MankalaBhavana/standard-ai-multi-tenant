@@ -320,10 +320,25 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
           if (item.doctor_name) {
             setSelectedDoctor(item.doctor_name);
           }
-          setNotice({
-            type: "info",
-            message: `Pre-booked details for "${rawName}" auto-filled! Complete registration below to generate official UHID.`,
-          });
+          if (item.patient_id) {
+            // Already-registered patient: load the existing record, then re-apply the pre-booked visit details.
+            void (async () => {
+              try {
+                const res = await apiFetch<{ patient?: Patient }>(`/api/patients/${encodeURIComponent(item.patient_id)}`);
+                if (res?.patient) handleSelectExistingPatient(res.patient);
+              } catch (err) {
+                reportError(setNotice, err as any, "Could not load the registered patient");
+              }
+              if (item.reason) setSymptoms(item.reason);
+              if (item.department) setSelectedDepartment(item.department);
+              if (item.doctor_name) setSelectedDoctor(item.doctor_name);
+            })();
+          } else {
+            setNotice({
+              type: "info",
+              message: `Pre-booked details for "${rawName}" auto-filled! Complete registration below to generate official UHID.`,
+            });
+          }
         }
       }
     } catch (e) {
@@ -382,6 +397,15 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
   const unavailableDoctors = useMemo(() => filteredDoctors.filter(isDoctorUnavailable), [filteredDoctors]);
   const selectedDocObj = useMemo(() => doctorList.find((d) => d.doctor_name === selectedDoctor), [doctorList, selectedDoctor]);
   const selectedDoctorUnavailable = isDoctorUnavailable(selectedDocObj);
+
+  // A doctor set programmatically (e.g. from a pre-booking) never went through handleDoctorChange, so fill the fee here.
+  useEffect(() => {
+    if (!selectedDocObj) return;
+    if (consultationFee === "" || consultationFee === 0 || consultationFee === "0") {
+      const fee = appointmentType === "Review" ? selectedDocObj.review_fee : selectedDocObj.consultation_fee;
+      if (fee) setConsultationFee(fee);
+    }
+  }, [selectedDocObj, appointmentType, consultationFee]);
 
   // When department changes, reset doctor selection so user explicitly chooses
   const handleDepartmentChange = (dept: string) => {
@@ -2191,7 +2215,7 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
                   setAltCountryCode(next.option);
                   setAltPhone(next.value);
                 }}
-                placeholder="Alternate mobile"
+                placeholder={`Alternate mobile (${primaryDigitLimit(altCountryCode)} digits)`}
                 inputMode="numeric"
                 pattern="[0-9]*"
                 className="pharmacy-rx-search-input"
@@ -3259,7 +3283,6 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
               <PhoneInput
                 countryCode={newProviderPhoneCode}
                 value={newProviderPhone}
-                placeholder="Support / claims contact number (digits for the selected country)"
                 onChange={({ countryCode, value }) => { setNewProviderPhoneCode(countryCode); setNewProviderPhone(value); }}
               />
             </div>

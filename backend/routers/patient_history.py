@@ -206,16 +206,16 @@ def patient_module_history(patient_id: str, module: str, db: Session = Depends(g
                          FROM pharmacy_sales ps LEFT JOIN invoices i ON i.id = ps.invoice_id
                          WHERE ps.patient_id = ? ORDER BY ps.sold_at DESC LIMIT {LIMIT}""", (patient_id,)),
             admissions_360,
-            _section(cursor, "8. Invoices & Billing Summary", ["Date", "Invoice", "Module", "Total", "Paid", "Due", "Status"],
-                     f"""SELECT created_at, invoice_no, module, total_amount, paid_amount, due_amount, payment_status FROM invoices
-                         WHERE patient_id = ? ORDER BY created_at DESC LIMIT {LIMIT}""", (patient_id,)),
-            _section(cursor, "9. Payments & Receipts Received", ["Date", "Invoice", "Mode", "Amount", "Receipt"],
-                     f"""SELECT ip.created_at, i.invoice_no, ip.payment_mode, ip.amount, COALESCE(ip.receipt_no, 'PMT-' || ip.id) FROM invoice_payments ip
-                         JOIN invoices i ON i.id = ip.invoice_id WHERE i.patient_id = ? ORDER BY ip.created_at DESC LIMIT {LIMIT}""", (patient_id,)),
-            _section(cursor, "10. Advance Deposits & Refunds", ["Date", "Advance", "Mode", "Amount", "Used", "Refunded", "Status"],
+            # Payments are folded into the invoice rows (one row per invoice) so the same payment is not listed twice.
+            _section(cursor, "8. Invoices, Payments & Receipts", ["Date", "Invoice", "Module", "Total", "Paid", "Due", "Status", "Payment mode", "Receipt"],
+                     f"""SELECT i.created_at, i.invoice_no, i.module, i.total_amount, i.paid_amount, i.due_amount, i.payment_status,
+                                (SELECT string_agg(DISTINCT ip.payment_mode, ', ') FROM invoice_payments ip WHERE ip.invoice_id = i.id),
+                                (SELECT string_agg(COALESCE(ip.receipt_no, 'PMT-' || ip.id), ', ' ORDER BY ip.id) FROM invoice_payments ip WHERE ip.invoice_id = i.id)
+                         FROM invoices i WHERE i.patient_id = ? ORDER BY i.created_at DESC LIMIT {LIMIT}""", (patient_id,)),
+            _section(cursor, "9. Advance Deposits & Refunds", ["Date", "Advance", "Mode", "Amount", "Used", "Refunded", "Status"],
                      f"""SELECT created_at, advance_no, payment_mode, amount, allocated_amount, refunded_amount, status FROM patient_advances
                          WHERE patient_id = ? ORDER BY created_at DESC LIMIT {LIMIT}""", (patient_id,)),
-            _section(cursor, "11. Discharge Summaries & Clinical Exit", ["Visit", "Status", "Version", "Prepared by", "Updated"],
+            _section(cursor, "10. Discharge Summaries & Clinical Exit", ["Visit", "Status", "Version", "Prepared by", "Updated"],
                      f"""SELECT encounter_label, status, current_version, created_by, updated_at FROM discharge_summaries
                          WHERE patient_id = ? ORDER BY updated_at DESC LIMIT {LIMIT}""", (patient_id,)),
         ]

@@ -33,7 +33,7 @@ export default function PhoneInput({ countryCode, value, onChange, required = fa
           aria-label="Country code"
           value={code}
           disabled={disabled}
-          style={{ width: "min(155px, 100%)", flex: "0 1 155px", minWidth: 0 }}
+          style={{ width: "min(135px, 100%)", flex: "0 1 135px", minWidth: 0 }}
           onChange={(e) => {
             const next = e.target.value;
             // Changing country trims a number that is now too long for it.
@@ -46,9 +46,9 @@ export default function PhoneInput({ countryCode, value, onChange, required = fa
           id={id}
           inputMode="numeric"
           autoComplete="tel-national"
-          style={{ flex: "1 1 150px", minWidth: 0 }}
+          style={{ flex: "1 1 110px", minWidth: 0 }}
           // No maxLength: it would cut a pasted "+91 98765 43210" before the code can be removed.
-          placeholder={placeholder || (landline ? "Phone number" : `${rule.max}-digit mobile`)}
+          placeholder={placeholder || (landline ? "Phone number" : `${rule.max}-digit mobile${required ? "" : " (optional)"}`)}
           value={value}
           name={name}
           disabled={disabled}

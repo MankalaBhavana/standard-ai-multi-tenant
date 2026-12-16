@@ -2085,7 +2085,6 @@ export default function PharmacyPurchasesGrn({ setNotice, onNavigate }: Props) {
               <PhoneInput
                 countryCode={whatsAppPhoneCode}
                 value={whatsAppPhone}
-                placeholder="Mobile number, or leave blank"
                 onChange={({ countryCode, value }) => { setWhatsAppPhoneCode(countryCode); setWhatsAppPhone(value); }}
               />
               <span style={{ fontSize: "0.75rem", color: "#64748b", marginTop: "3px", display: "block" }}>
