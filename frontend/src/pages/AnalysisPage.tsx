@@ -232,10 +232,11 @@ type Summary = {
 const PAYMENT_LABELS: Record<string, string> = { cash: "Cash", card: "Card", upi: "UPI", cheque: "Cheque", razorpay: "Razorpay", net_banking: "Net banking", bank_transfer: "Bank transfer" };
 
 const periodButtonStyle = (active: boolean): CSSProperties => ({
-  padding: "6px 14px", fontSize: 12.5, fontWeight: 700, cursor: "pointer", border: "none",
+  padding: "4px 10px", fontSize: 12, fontWeight: 700, cursor: "pointer", border: "none", whiteSpace: "nowrap",
   background: active ? "#1B3B5A" : "transparent", color: active ? "#ffffff" : "#475569", borderRadius: 7,
 });
-const dateInputStyle: CSSProperties = { height: 34, padding: "0 10px", borderRadius: 8, border: "1px solid #cbd5e1", fontSize: 13, background: "#ffffff" };
+const dateInputStyle: CSSProperties = { height: 30, padding: "0 8px", borderRadius: 7, border: "1px solid #cbd5e1", fontSize: 12.5, background: "#ffffff", minWidth: 0 };
+const arrowButtonStyle: CSSProperties = { height: 30, width: 28, padding: 0, lineHeight: 1 };
 
 export default function AnalysisPage({ setNotice, onNavigate, hospitalSummary, dashboardDate, setDashboardDate }: Props) {
   const [activeTab, setActiveTab] = useState<AnalysisTab>("operational");
@@ -408,34 +409,34 @@ export default function AnalysisPage({ setNotice, onNavigate, hospitalSummary, d
       </div>
 
       {/* Period selector */}
-      <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", marginBottom: 18, background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: 12, padding: "10px 14px" }}>
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 2, background: "#f1f5f9", padding: 3, borderRadius: 9, maxWidth: "100%" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "nowrap", overflowX: "auto", marginBottom: 12, background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: 10, padding: "6px 10px" }}>
+        <div style={{ display: "flex", flexWrap: "nowrap", flexShrink: 0, gap: 2, background: "#f1f5f9", padding: 2, borderRadius: 8 }}>
           {PERIODS.map((p) => (
             <button key={p.id} type="button" style={periodButtonStyle(period === p.id)} onClick={() => setPeriod(p.id)}>{p.label}</button>
           ))}
         </div>
 
         {period !== "custom" ? (
-          <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-            <Button type="button" variant="ghost" onClick={() => setAnchor(shiftAnchor(period, anchor, -1))} aria-label="Previous period">‹</Button>
+          <div style={{ display: "flex", alignItems: "center", gap: 4, flexWrap: "nowrap", flexShrink: 0 }}>
+            <Button type="button" variant="ghost" style={arrowButtonStyle} onClick={() => setAnchor(shiftAnchor(period, anchor, -1))} aria-label="Previous period">‹</Button>
             {period === "day" && <input type="date" value={anchor} max={todayIso} onChange={(e) => e.target.value && setAnchor(e.target.value)} style={dateInputStyle} />}
             {period === "week" && <input type="date" value={anchor} max={todayIso} onChange={(e) => e.target.value && setAnchor(e.target.value)} style={dateInputStyle} title="Any day in the week" />}
             {period === "month" && <input type="month" value={anchor.slice(0, 7)} max={todayIso.slice(0, 7)} onChange={(e) => e.target.value && setAnchor(`${e.target.value}-01`)} style={dateInputStyle} />}
             {period === "year" && (
               <input type="number" value={anchor.slice(0, 4)} min={2000} max={Number(todayIso.slice(0, 4))} onChange={(e) => e.target.value.length === 4 && setAnchor(`${e.target.value}-01-01`)} style={{ ...dateInputStyle, width: 90 }} />
             )}
-            <Button type="button" variant="ghost" disabled={!canGoNext} onClick={() => setAnchor(shiftAnchor(period, anchor, 1))} aria-label="Next period">›</Button>
+            <Button type="button" variant="ghost" style={arrowButtonStyle} disabled={!canGoNext} onClick={() => setAnchor(shiftAnchor(period, anchor, 1))} aria-label="Next period">›</Button>
           </div>
         ) : (
-          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-            <label style={{ fontSize: 12.5, color: "#475569", fontWeight: 600 }}>From</label>
+          <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "nowrap", flexShrink: 0 }}>
+            <label style={{ fontSize: 12, color: "#475569", fontWeight: 600 }}>From</label>
             <input type="date" value={customFrom} max={customTo || todayIso} onChange={(e) => setCustomFrom(e.target.value)} style={dateInputStyle} />
-            <label style={{ fontSize: 12.5, color: "#475569", fontWeight: 600 }}>To</label>
+            <label style={{ fontSize: 12, color: "#475569", fontWeight: 600 }}>To</label>
             <input type="date" value={customTo} min={customFrom || undefined} onChange={(e) => setCustomTo(e.target.value)} style={dateInputStyle} />
           </div>
         )}
 
-        <span style={{ marginLeft: "auto", fontSize: 12.5, color: "#64748b", fontWeight: 600 }}>
+        <span style={{ marginLeft: "auto", paddingLeft: 8, fontSize: 12, color: "#64748b", fontWeight: 600, whiteSpace: "nowrap", flexShrink: 0 }}>
           {rangeError ? <span style={{ color: "#dc2626" }}>{rangeError}</span> : <>Showing {range.label}{summary && summary.days > 1 ? ` · ${summary.days} days` : ""}</>}
         </span>
       </div>

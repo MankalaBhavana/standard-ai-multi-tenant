@@ -247,9 +247,12 @@ export function BarChart({
 
   const max = Math.max(1, ...data.map((d) => d.value));
   const gridLines = [0.25, 0.5, 0.75];
+  // Many narrow bars (e.g. a month of days): a horizontal label would be cut to "1…", so stand it on end and give it room.
+  const dense = data.length > 8;
+  const labelRoom = dense ? Math.min(54, 14 + Math.max(...data.map((d) => d.label.length)) * 5.5) : 0;
 
   return (
-    <div style={{ position: "relative", height, paddingBottom: "10px", borderBottom: "1px solid #e2e8f0" }}>
+    <div style={{ position: "relative", height: height + labelRoom, paddingBottom: "10px", borderBottom: "1px solid #e2e8f0" }}>
       <div style={{ position: "absolute", inset: "0 0 10px 0", pointerEvents: "none" }}>
         {gridLines.map((g) => (
           <div key={g} style={{ position: "absolute", left: 0, right: 0, bottom: `${g * 100}%`, borderTop: "1px dashed #eef1f5" }} />
@@ -278,9 +281,15 @@ export function BarChart({
                 }}
                 title={`${d.label}: ${formatValue(d.value)}`}
               />
-              <div style={{ fontSize: "10.5px", color: "#64748b", marginTop: "6px", fontWeight: 500, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: "100%" }}>
-                {d.label}
-              </div>
+              {dense ? (
+                <div style={{ height: labelRoom, marginTop: "6px", fontSize: "11px", color: "#334155", fontWeight: 600, whiteSpace: "nowrap", writingMode: "vertical-rl", transform: "rotate(180deg)", textAlign: "right" }}>
+                  {d.label}
+                </div>
+              ) : (
+                <div style={{ fontSize: "11px", color: "#334155", marginTop: "6px", fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: "100%" }}>
+                  {d.label}
+                </div>
+              )}
             </div>
           );
         })}
