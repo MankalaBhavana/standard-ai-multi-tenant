@@ -991,6 +991,8 @@ class Hospitals(Base):
     last_backup_file: Mapped[Optional[str]] = mapped_column(Text)
     # JSON list of module keys this hospital may use (set by the platform admin). NULL = every module.
     enabled_modules: Mapped[Optional[str]] = mapped_column(Text)
+    # Optional Patient UHID format (see uhid_format.py). NULL = the default PAT-YYYYMMDD-0001.
+    uhid_format: Mapped[Optional[str]] = mapped_column(Text)
     last_backup_bytes: Mapped[Optional[int]] = mapped_column(Integer)
 
 

@@ -18578,10 +18578,10 @@ label,
 .pp-panel h2 { margin: 18px 0 6px; font-size: 15px; letter-spacing: .02em; color: #0f2136; }
 .pp-card p, .pp-panel p { margin: 0; }
 .pp-brand { display: flex; align-items: center; gap: 10px; }
-.pp-brand strong { display: block; font-size: 16px; line-height: 1.1; }
+.pp-brand strong { display: block; font-size: 19px; line-height: 1.1; }
 .pp-brand small { font-size: 11px; color: #3e484f; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
 .pp-logo { width: 34px; height: 34px; border-radius: 9px; background: #0f2136; color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 700; }
-.pp-brand-logo { width: 38px; height: 38px; object-fit: contain; border-radius: 8px; flex: 0 0 auto; display: block; }
+.pp-brand-logo { width: 68px; height: 68px; object-fit: contain; border-radius: 8px; flex: 0 0 auto; display: block; }
 .pp-choices { display: flex; flex-direction: column; gap: 10px; }
 .pp-choice { display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; border: 1px solid #d5dfe8; border-radius: 10px; cursor: pointer; background: #fff; transition: border-color .15s, background .15s; }
 .pp-choice input[type="radio"] { margin-top: 3px; width: 16px; height: 16px; accent-color: #0b5ed7; flex: 0 0 auto; }
@@ -19227,3 +19227,86 @@ label.pp-sv-opt:has(input:focus-visible) { outline: 2px solid #0298d1; outline-o
 
 /* Queue Management > Vitals dialog: faint example text so it reads as a hint, not a value */
 .opq-vitals-field::placeholder { color: #94a3b8; opacity: 0.5; }
+
+@media (max-width: 520px) { .pp-brand-logo { width: 52px; height: 52px; } .pp-brand strong { font-size: 17px; } }
+
+/* ---- Overview dashboard header: one clean layout (overrides the older stacked rules above) ----
+   Left: greeting, subtitle, live clock. Right: date, print, PDF, then the profile chip.
+   Controls never wrap their text; the groups wrap as whole blocks when space runs out. */
+.hosp-dashboard > .hosp-dashboard-top {
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 14px 24px !important;
+  padding: 18px 22px !important;
+}
+.hosp-dashboard > .hosp-dashboard-top > div:first-child {
+  flex: 1 1 340px !important;
+  min-width: 0 !important;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+.hosp-dashboard > .hosp-dashboard-top .hosp-dashboard-page-title { margin: 0 !important; line-height: 1.25; }
+.hosp-dashboard > .hosp-dashboard-top .hosp-dashboard-page-subtitle { margin: 0 !important; }
+.hosp-dashboard > .hosp-dashboard-top .hosp-live-telemetry-pill {
+  margin-top: 8px;
+  width: auto !important;
+  max-width: 100%;
+  white-space: nowrap;
+  text-align: left;
+  justify-content: flex-start;
+}
+.hosp-dashboard > .hosp-dashboard-top .hosp-live-telemetry-text { white-space: nowrap; text-align: left; }
+.hosp-dashboard > .hosp-dashboard-top > .hosp-dashboard-top-actions {
+  flex: 0 1 auto !important;
+  width: auto !important;
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  justify-content: flex-end !important;
+  gap: 10px !important;
+  overflow: visible !important;
+}
+.hosp-dashboard > .hosp-dashboard-top .hosp-dashboard-icon-btn,
+.hosp-dashboard > .hosp-dashboard-top .hosp-dashboard-date-pill,
+.hosp-dashboard > .hosp-dashboard-top .hosp-dashboard-pill {
+  flex: 0 0 auto !important;
+  white-space: nowrap !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 8px;
+  min-height: 42px;
+  padding: 0 16px !important;
+}
+.hosp-dashboard > .hosp-dashboard-top .hosp-dashboard-icon-btn span { white-space: nowrap; text-align: center; }
+.hosp-dashboard > .hosp-dashboard-top .hosp-dashboard-profile-wrap {
+  flex: 0 1 auto;
+  margin-left: 6px;
+  padding-left: 16px;
+  border-left: 1px solid #D5DEE7;
+}
+.hosp-dashboard > .hosp-dashboard-top .hosp-dashboard-user {
+  flex: 0 1 auto !important;
+  max-width: 280px;
+  min-height: 46px;
+  gap: 10px;
+  justify-content: flex-start !important;
+  text-align: left;
+}
+.hosp-dashboard > .hosp-dashboard-top .hosp-dashboard-user > div { min-width: 0; }
+.hosp-dashboard > .hosp-dashboard-top .hosp-dashboard-user-name,
+.hosp-dashboard > .hosp-dashboard-top .hosp-dashboard-user-role {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 760px) {
+  .hosp-dashboard > .hosp-dashboard-top > .hosp-dashboard-top-actions { width: 100% !important; justify-content: flex-start !important; }
+  .hosp-dashboard > .hosp-dashboard-top .hosp-dashboard-profile-wrap { margin-left: 0; padding-left: 0; border-left: 0; width: 100%; }
+  .hosp-dashboard > .hosp-dashboard-top .hosp-dashboard-user { max-width: none; width: 100%; }
+}

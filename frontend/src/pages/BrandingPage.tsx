@@ -190,7 +190,7 @@ export default function BrandingPage({ setNotice }: Props) {
         <div
           key={idx}
           style={{
-            font: `${idx === 0 ? 800 : 600} ${idx === 0 ? titleFontSizePt : Math.max(titleFontSizePt - 3, 9.5)}pt Arial, sans-serif`,
+            font: `800 ${idx === 0 ? titleFontSizePt : Math.max(titleFontSizePt - 3, 9.5)}pt Arial, sans-serif`,
             color: idx === 0 ? "#000" : "#334155",
             textTransform: "uppercase",
             lineHeight: 1.25,

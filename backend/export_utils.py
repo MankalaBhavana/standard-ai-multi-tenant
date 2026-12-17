@@ -134,7 +134,7 @@ def draw_pdf_brand_header(pdf, left_margin: float, top_y: float, title_width: fl
         for i, line in enumerate(raw_lines):
             pdf.set_xy(text_x, start_y + i * line_h)
             sub_font = font_size if i == 0 else max(font_size - 3, 9.0)
-            pdf.set_font("Helvetica", "B" if i == 0 else "", sub_font)
+            pdf.set_font("Helvetica", "B", sub_font)
             pdf.cell(text_w, line_h, _latin(line), align=pdf_align)
     elif not drawn:
         logo_path = None if (b and b.get("hospital_title") and not b.get("logo_file")) else _frontend_logo_path()

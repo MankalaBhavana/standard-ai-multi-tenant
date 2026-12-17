@@ -373,11 +373,12 @@ function PortalApp() {
     } catch (e) { if (e instanceof PatientApiError && e.status === 401) expired(); }
   };
 
+  const activeHospital = profile.hospitals.find((h) => h.hospital_id === profile.active_hospital_id) || profile.hospitals[0];
   const nav: [View["name"], string][] = [["dashboard", "Dashboard"], ["prescriptions", "My Prescriptions"], ["surveys", "Surveys"], ["account", "Account"]];
   return (
     <div className="pp-app">
       <header className="pp-top">
-        <div className="pp-brand"><BrandLogo className="pp-brand-logo" /><div><strong>HospAI</strong><small>Patient Portal</small></div></div>
+        <div className="pp-brand"><BrandLogo className="pp-brand-logo" /><div><strong>{activeHospital?.hospital_name || "HospAI"}</strong><small>Patient Portal</small></div></div>
         {profile.hospitals.length > 0 && (
           <label className="pp-hospital">
             <span>Hospital</span>

@@ -726,10 +726,18 @@ def generate_patient_id(db, hospital_id=None):
     today = current_ist_datetime().strftime("%Y%m%d")
     with get_connection(db) as conn:
         cursor = conn.cursor()
+        # A hospital can have its own UHID format (set by the platform admin); none set = the default below.
+        cursor.execute("SELECT uhid_format FROM hospitals WHERE id = ?", (scoped_hospital_id,))
+        found = cursor.fetchone()
+        custom_format = ((found["uhid_format"] if hasattr(found, "keys") else found[0]) if found else None) or None
         cursor.execute(
             "SELECT patient_id FROM patients WHERE hospital_id = ?",
             (scoped_hospital_id,),
         )
+        if custom_format:
+            import uhid_format
+            ids = [(row["patient_id"] if hasattr(row, "keys") else row[0]) for row in cursor.fetchall()]
+            return uhid_format.next_id(custom_format, ids, current_ist_datetime())
         used_numbers = set()
         for row in cursor.fetchall():
             value = row["patient_id"] if hasattr(row, "keys") else row[0]

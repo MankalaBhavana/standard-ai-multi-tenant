@@ -71,17 +71,55 @@ export default function PlatformHospitalsPanel({ isRoot, onUnauthorized }: Props
     try { await action(); setMessage({ kind: "ok", text: success }); await after?.(); } catch (error) { fail(error, "Request failed."); }
   };
 
+  const [uhidFormat, setUhidFormat] = useState("");
+  const uhidPreview = (() => {
+    let fmt = uhidFormat.trim();
+    if (!fmt) return { text: `${previewDefault()} (default)`, error: "" };
+    // A typed example such as AWHC0001 means: prefix AWHC, running number of that width starting at that number.
+    let startAt = 1;
+    if (!/\{#{4,8}/.test(fmt)) {
+      const typed = /^(.*?)(\d{4,8})$/.exec(fmt);
+      if (typed) { startAt = Number(typed[2]); fmt = `${typed[1]}{${"#".repeat(typed[2].length)}}`; }
+    }
+    const parts = fmt.split(/(\{[^{}]*\})/).filter(Boolean);
+    const now = new Date();
+    const pad = (n: number, w = 2) => String(n).padStart(w, "0");
+    const dateTokens: Record<string, string> = { YYYYMMDD: `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}`, YYYY: String(now.getFullYear()), YY: pad(now.getFullYear() % 100), MM: pad(now.getMonth() + 1), DD: pad(now.getDate()) };
+    let out = "", seqAt = -1, seqCount = 0;
+    for (let i = 0; i < parts.length; i++) {
+      const part = parts[i];
+      if (part.startsWith("{")) {
+        const name = part.slice(1, -1);
+        if (dateTokens[name]) out += dateTokens[name];
+        else if (/^#{4,8}(:\d{1,8})?$/.test(name)) {
+          const width = name.split(":")[0].length;
+          const start = name.includes(":") ? Number(name.split(":")[1]) : startAt;
+          if (start >= 10 ** width) return { text: "", error: `The start number does not fit in ${width} digits` };
+          seqAt = i; seqCount++; out += String(start).padStart(width, "0");
+        }
+        else return { text: "", error: `Unknown token ${part}` };
+      } else if (/^[A-Za-z0-9\-_/.]+$/.test(part)) out += part;
+      else return { text: "", error: "Only letters, digits and - _ / . are allowed" };
+    }
+    if (seqCount !== 1) return { text: "", error: "Add a running number at the end, e.g. HOSP0001" };
+    if (seqAt !== parts.length - 1) return { text: "", error: "The running number must be last" };
+    if (out.length > 30) return { text: "", error: "Longer than 30 characters" };
+    return { text: out, error: "" };
+  })();
+
   const createHospital = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = event.currentTarget;
     const username = field(form, "admin_username");
     const body: Record<string, unknown> = { hospital_code: field(form, "hospital_code").toLowerCase(), name: field(form, "hospital_name") || undefined };
+    const uhidFmt = uhidFormat.trim();
+    if (uhidFmt) body.uhid_format = uhidFmt;  // blank = the default PAT-YYYYMMDD-0001
     if (username) {
       body.admin = { username, password: (form.elements.namedItem("admin_password") as HTMLInputElement).value,
         full_name: field(form, "admin_full_name"), email: field(form, "admin_email") };
     }
     if (newMode === "choose") body.modules = [...newSelected];
-    void run(() => platformFetch("/api/platform/hospitals", { method: "POST", body }), "Hospital created.", async () => { form.reset(); setNewMode("all"); setNewSelected(new Set(catalog.map((m) => m.key))); await load(); });
+    void run(() => platformFetch("/api/platform/hospitals", { method: "POST", body }), "Hospital created.", async () => { form.reset(); setNewMode("all"); setNewSelected(new Set(catalog.map((m) => m.key))); setUhidFormat(""); await load(); });
   };
 
   const toggle = (h: HospitalRow) => {
@@ -241,6 +279,16 @@ export default function PlatformHospitalsPanel({ isRoot, onUnauthorized }: Props
           <Label>Hospital code<Input name="hospital_code" placeholder="city-general" required /></Label>
           <Label>Hospital name<Input name="hospital_name" placeholder="City General Hospital" /></Label>
         </div>
+        <p className="muted" style={{ margin: "1rem 0 0.5rem" }}>Patient UHID format (optional)</p>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 240px), 1fr))", gap: "0.75rem 1rem", alignItems: "start" }}>
+          <Label>UHID format
+            <Input name="uhid_format" value={uhidFormat} onChange={(e) => setUhidFormat(e.target.value)} placeholder="e.g. HOSP0001" autoComplete="off" maxLength={60} spellCheck={false} />
+          </Label>
+          <div style={{ fontSize: 13, paddingTop: 4 }}>
+            <div className="muted">Preview</div>
+            <div className="pc-mono" style={{ fontWeight: 700, color: uhidPreview.error ? "#a8263a" : undefined }}>{uhidPreview.error || uhidPreview.text}</div>
+          </div>
+        </div>
         <p className="muted" style={{ margin: "1rem 0 0.5rem" }}>First Super Admin (optional — can be added later)</p>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 240px), 1fr))", gap: "0.75rem 1rem" }}>
           <Label>Username<Input name="admin_username" autoComplete="off" /></Label>
@@ -258,4 +306,9 @@ export default function PlatformHospitalsPanel({ isRoot, onUnauthorized }: Props
       </form>
     </div>
   );
+}
+
+function previewDefault(): string {
+  const now = new Date();
+  return `PAT-${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}${String(now.getDate()).padStart(2, "0")}-0001`;
 }

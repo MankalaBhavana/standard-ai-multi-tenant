@@ -16,6 +16,7 @@ import database
 import tenancy
 import tenant_backup
 import tenant_provision
+import uhid_format
 from common import client_ip
 from database import db_session, get_control_db
 from deps import require_platform_admin, require_platform_root, validate_hospital_code
@@ -193,6 +194,10 @@ def platform_hospitals_create(request: Request, payload: dict = Body(...), db: S
     two simultaneous requests cannot build two databases."""
     code = validate_hospital_code(payload.get("hospital_code", ""))
     name = (payload.get("name") or "").strip() or code.replace("-", " ").title()
+    try:
+        uhid_fmt = uhid_format.validate(payload.get("uhid_format"))  # blank = the default PAT-YYYYMMDD-0001
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail={"success": False, "message": str(exc)})
     first_admin = payload.get("admin") if isinstance(payload.get("admin"), dict) else None
     if first_admin:
         error = security.validate_password(first_admin.get("password", ""))
@@ -229,6 +234,10 @@ def platform_hospitals_create(request: Request, payload: dict = Body(...), db: S
                     db.execute(text("UPDATE hospitals SET enabled_modules = :m WHERE id = :i"), {"m": stored_modules, "i": hospital_id})
                     db.commit()
                     _sync_tenant_row(hospital_id, "UPDATE hospitals SET enabled_modules = :m WHERE id = :i", {"m": stored_modules, "i": hospital_id})
+                if uhid_fmt:
+                    db.execute(text("UPDATE hospitals SET uhid_format = :f WHERE id = :i"), {"f": uhid_fmt, "i": hospital_id})
+                    db.commit()
+                    _sync_tenant_row(hospital_id, "UPDATE hospitals SET uhid_format = :f WHERE id = :i", {"f": uhid_fmt, "i": hospital_id})
                 admin_result = None
                 if first_admin:
                     with db_session(hospital_id=hospital_id) as hdb:
@@ -252,7 +261,7 @@ def platform_hospitals_create(request: Request, payload: dict = Body(...), db: S
         finally:
             lock_conn.execute(text("SELECT pg_advisory_unlock(hashtext(:c))"), {"c": "create-hospital:" + code})
     ps.audit(admin, "hospital.create", hospital_code=code, ip=client_ip(request),
-             details={"database": built["db_name"], "first_admin": (first_admin or {}).get("username")})
+             details={"database": built["db_name"], "first_admin": (first_admin or {}).get("username"), "uhid_format": uhid_fmt or "default"})
     return {"created": True, "hospital_id": hospital_id, "hospital": row_to_dict(security.get_hospital_by_code(db, code)), "admin": admin_result}
 
 
