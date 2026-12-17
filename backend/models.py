@@ -1,5 +1,6 @@
 from sqlalchemy import Boolean, CheckConstraint, Date, DateTime, Double, ForeignKeyConstraint, Index, Integer, LargeBinary, PrimaryKeyConstraint, REAL, Text, UniqueConstraint, text
 from typing import Optional
+from sqlalchemy.dialects.postgresql import ARRAY
 import datetime
 
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
@@ -934,6 +935,8 @@ class GoodsReceipts(Base):
     status: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("'draft'::text"))
     grn_no: Mapped[Optional[str]] = mapped_column(Text)
     purchase_order_id: Mapped[Optional[int]] = mapped_column(Integer)
+    # Every purchase order received on this GRN (purchase_order_id is the first). NULL on older receipts.
+    purchase_order_ids: Mapped[Optional[list[int]]] = mapped_column(ARRAY(Integer))
     received_date: Mapped[Optional[datetime.date]] = mapped_column(Date)
     supplier_invoice_no: Mapped[Optional[str]] = mapped_column(Text)
     created_at: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime, server_default=text('CURRENT_TIMESTAMP'))
@@ -1812,6 +1815,7 @@ class PharmacyPurchases(Base):
     created_at: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime, server_default=text('CURRENT_TIMESTAMP'))
     stock_source: Mapped[Optional[str]] = mapped_column(Text, server_default=text("'CASH'::text"))
     pr_id: Mapped[Optional[int]] = mapped_column(Integer)
+    unit_type: Mapped[Optional[str]] = mapped_column(Text)
 
 
 class PharmacyReturns(Base):
@@ -2484,6 +2488,7 @@ class PurchaseRequestItems(Base):
     notes: Mapped[Optional[str]] = mapped_column(Text)
 
     pr: Mapped['PurchaseRequests'] = relationship('PurchaseRequests', back_populates='purchase_request_items')
+    unit_type: Mapped[Optional[str]] = mapped_column(Text)
 
 
 class Sessions(Base):

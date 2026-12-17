@@ -103,7 +103,9 @@ export default function DashboardPage(props: Props) {
 
 
 function formatCurrency(amount?: number) {
-  return new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(amount || 0);
+  const value = Math.round((amount || 0) * 100) / 100;
+  const fraction = Number.isInteger(value) ? 0 : 2;
+  return new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", minimumFractionDigits: fraction, maximumFractionDigits: fraction }).format(value);
 }
 
 function formatAmount(amount?: number) {
@@ -610,7 +612,7 @@ function ExecutiveDashboard({
         {
           title: "Dashboard Summary",
           headers: ["Metric", "Value", "Remarks"],
-          rows: dashboardSummaryData.map(r => [r.metric, typeof r.value === "number" ? formatNumber(r.value) : r.value, r.remarks]),
+          rows: dashboardSummaryData.map(r => [r.metric, typeof r.value === "number" ? formatAmount(r.value).replace("₹", "") : r.value, r.remarks]),
         },
         {
           title: dashboardDateIsToday ? "Today's Operations" : `Operations for ${currentDateLabel}`,

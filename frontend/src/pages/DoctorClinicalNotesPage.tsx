@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { Dispatch, SetStateAction } from "react";
 import { Button, Select, Textarea, Input, Label, ConfirmDialog } from "../components/ui";
 import { doctorsInDepartment, useDoctorDirectory } from "../lib/doctorDirectory";
@@ -120,7 +120,22 @@ export default function DoctorClinicalNotesPage({ setNotice, scopedDoctor, isNur
   const [editingId, setEditingId] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
   const [medicines, setMedicines] = useState<RxMedicine[]>([{ ...EMPTY_MED }]);
-  const [catalog, setCatalog] = useState<string[]>([]);
+  // Medicine-name suggestions: medicines in pharmacy stock matching what is typed in a row (same search the Doctor
+  // Prescription page uses). A medicine that is not in stock can still be typed freely.
+  type StockMed = { medicine_name: string; generic_name?: string | null; strength?: string | null; available_qty?: number | null };
+  const [stockSuggest, setStockSuggest] = useState<{ row: number; items: StockMed[] }>({ row: -1, items: [] });
+  const suggestTimer = useRef<number | undefined>(undefined);
+  const searchStock = (row: number, text: string) => {
+    window.clearTimeout(suggestTimer.current);
+    const term = text.trim();
+    if (!term) { setStockSuggest({ row, items: [] }); return; }
+    suggestTimer.current = window.setTimeout(() => {
+      apiFetch<{ medicines?: StockMed[] }>(`/api/prescriptions/medicine-search?q=${encodeURIComponent(term)}`)
+        .then((res) => setStockSuggest({ row, items: Array.isArray(res?.medicines) ? res.medicines : [] }))
+        .catch(() => setStockSuggest({ row, items: [] }));
+    }, 200);
+  };
+  useEffect(() => () => window.clearTimeout(suggestTimer.current), []);
   const [freqOptions, setFreqOptions] = useState<string[]>(getStoredFrequencies);
   const saveFreqOptions = (next: string[]) => {
     setFreqOptions(next);
@@ -158,11 +173,6 @@ export default function DoctorClinicalNotesPage({ setNotice, scopedDoctor, isNur
   };
 
   useEffect(() => { void loadPatients(); }, []);
-  useEffect(() => {
-    apiFetch<{ medicines?: { medicine_name?: string; brand_name?: string }[] }>("/api/pharmacy/medicines")
-      .then((res) => setCatalog(Array.from(new Set((res?.medicines || []).map((m) => String(m.medicine_name || m.brand_name || "").trim()).filter(Boolean)))))
-      .catch(() => setCatalog([]));
-  }, []);
   const loadTransfers = async (admissionId: number) => {
     try {
       const data = await apiFetch<{ transfers?: typeof transfers }>(`/api/admissions/${admissionId}/doctor-transfers`);
@@ -376,7 +386,6 @@ export default function DoctorClinicalNotesPage({ setNotice, scopedDoctor, isNur
                       )}
                     </div>
                     <p style={{ margin: "2px 0 8px", fontSize: 12.5, color: "#64748b" }}>Optional. Saving raises a medication order for pharmacy to issue to this patient's ward.</p>
-                    <datalist id="clinical-med-catalog">{catalog.map((n) => <option key={n} value={n} />)}</datalist>
                     <div className="doctor-rx-table-wrap" style={{ minHeight: 0, overflowX: "auto" }}>
                       <table className="doctor-rx-table">
                         <thead>
@@ -394,7 +403,17 @@ export default function DoctorClinicalNotesPage({ setNotice, scopedDoctor, isNur
                           {medicines.map((m, i) => (
                             <tr key={i}>
                               <td style={{ textAlign: "center", fontWeight: 700, color: "#64748b" }}>{i + 1}</td>
-                              <td><input type="text" className="table-input" list="clinical-med-catalog" placeholder="Medicine name..." value={m.medicine_name} onChange={(e) => updateMed(i, { medicine_name: e.target.value })} disabled={saving || !canWrite} /></td>
+                              <td>
+                                <input type="text" className="table-input" list={`clinical-med-list-${i}`} autoComplete="off" placeholder="Medicine name..." value={m.medicine_name}
+                                  onChange={(e) => { updateMed(i, { medicine_name: e.target.value }); searchStock(i, e.target.value); }} disabled={saving || !canWrite} />
+                                <datalist id={`clinical-med-list-${i}`}>
+                                  {(stockSuggest.row === i ? stockSuggest.items : []).map((sm) => (
+                                    <option key={sm.medicine_name} value={sm.medicine_name}>
+                                      {`${[sm.generic_name, sm.strength].filter(Boolean).join(" · ") || "In stock"} — ${Math.round(Number(sm.available_qty || 0))} available`}
+                                    </option>
+                                  ))}
+                                </datalist>
+                              </td>
                               <td><input type="text" className="table-input" placeholder="Dosage" value={m.dosage} onChange={(e) => updateMed(i, { dosage: e.target.value })} disabled={saving || !canWrite} /></td>
                               <td style={{ position: "relative" }}>
                                 <FrequencyCombobox

@@ -171,7 +171,9 @@ const QUICK_ACTIONS: Record<Persona, { label: string; icon: string; page: string
 };
 
 function formatCurrency(amount?: number) {
-  return new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(amount || 0);
+  const value = Math.round((amount || 0) * 100) / 100;
+  const fraction = Number.isInteger(value) ? 0 : 2;
+  return new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", minimumFractionDigits: fraction, maximumFractionDigits: fraction }).format(value);
 }
 
 function formatNumber(amount?: number) {

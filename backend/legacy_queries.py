@@ -5823,8 +5823,8 @@ def create_pharmacy_purchase(db, data):
             """
             INSERT INTO pharmacy_purchases (
                 supplier_id, medicine_name, quantity, unit_cost, total_cost, status,
-                expected_date, received_date, stock_applied
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)
+                expected_date, received_date, stock_applied, unit_type
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
             """,
             (
                 data.get("supplier_id"),
@@ -5835,6 +5835,7 @@ def create_pharmacy_purchase(db, data):
                 status,
                 data.get("expected_date"),
                 data.get("received_date"),
+                (str(data.get("unit_type") or "").strip()[:60] or None),
             ),
         )
         purchase_id = cursor.lastrowid
@@ -5945,13 +5946,30 @@ def create_goods_receipt(db, data):
                     return existing["id"], existing["grn_no"]
                 raise ValueError("This idempotency key was already used with different request content.")
 
+        # One GRN can receive several purchase orders at once; they must all be from the supplier on the GRN.
+        po_ids = []
+        for raw_id in list(data.get("purchase_order_ids") or []) + ([data["purchase_order_id"]] if data.get("purchase_order_id") else []):
+            try:
+                po_id = int(raw_id)
+            except (TypeError, ValueError):
+                raise ValueError("Purchase order id is invalid.")
+            if po_id not in po_ids:
+                po_ids.append(po_id)
+        for po_id in po_ids:
+            cursor.execute("SELECT id, supplier_id FROM pharmacy_purchases WHERE id = ?", (po_id,))
+            po_row = cursor.fetchone()
+            if not po_row:
+                raise ValueError(f"Purchase order PO-{po_id} was not found.")
+            if po_row["supplier_id"] and data.get("supplier_id") and int(po_row["supplier_id"]) != int(data["supplier_id"]):
+                raise ValueError(f"PO-{po_id} belongs to a different supplier. Only orders from the same supplier can be received together.")
+
         grn_no = f"GRN-{datetime.now().strftime('%Y%m%d%H%M%S%f')}"
         cursor.execute(
             """
-            INSERT INTO goods_receipts (grn_no, purchase_order_id, received_date, supplier_invoice_no, status, stock_source, idempotency_key, idempotency_payload_hash, supplier_id)
-            VALUES (?, ?, ?, ?, 'draft', ?, ?, ?, ?)
+            INSERT INTO goods_receipts (grn_no, purchase_order_id, purchase_order_ids, received_date, supplier_invoice_no, status, stock_source, idempotency_key, idempotency_payload_hash, supplier_id)
+            VALUES (?, ?, ?, ?, ?, 'draft', ?, ?, ?, ?)
             """,
-            (grn_no, data.get("purchase_order_id"), data.get("received_date"), data.get("supplier_invoice_no"), stock_source, idempotency_key, payload_hash, data.get("supplier_id")),
+            (grn_no, po_ids[0] if po_ids else None, po_ids or None, data.get("received_date"), data.get("supplier_invoice_no"), stock_source, idempotency_key, payload_hash, data.get("supplier_id")),
         )
         grn_id = cursor.lastrowid
         for item in data.get("items", []):
@@ -6118,8 +6136,11 @@ def verify_goods_receipt(db, grn_id, actor=None):
             if accepted:
                 record_stock_movement(cursor, batch_id, item_source, "receipt", accepted, ref_table="goods_receipts", ref_id=grn_id, actor=actor)
         cursor.execute("UPDATE goods_receipts SET status = 'verified' WHERE id = ?", (grn_id,))
-        if grn["purchase_order_id"]:
-            cursor.execute("UPDATE pharmacy_purchases SET status = 'received' WHERE id = ?", (grn["purchase_order_id"],))
+        linked_po_ids = list(grn["purchase_order_ids"] or []) if "purchase_order_ids" in grn.keys() else []
+        if grn["purchase_order_id"] and grn["purchase_order_id"] not in linked_po_ids:
+            linked_po_ids.append(grn["purchase_order_id"])
+        for po_id in linked_po_ids:  # every order received on this GRN
+            cursor.execute("UPDATE pharmacy_purchases SET status = 'received' WHERE id = ?", (po_id,))
         conn.commit()
         return True
 
@@ -7417,29 +7438,29 @@ def get_pharmacy_summary(db):
         out_of_stock = cursor.fetchone()["value"]
         cursor.execute("SELECT COUNT(*) AS value FROM pharmacy_inventory WHERE qty_damaged > 0")
         damaged = cursor.fetchone()["value"]
-        cursor.execute("SELECT COALESCE(SUM(amount), 0) AS value FROM pharmacy_sales WHERE DATE(sold_at) = CURRENT_DATE")
-        sales_today = float(cursor.fetchone()["value"] or 0)
-        cursor.execute("SELECT COALESCE(SUM(amount), 0) AS value FROM pharmacy_sales WHERE DATE(sold_at) = CURRENT_DATE - INTERVAL '1 day'")
-        sales_yesterday = float(cursor.fetchone()["value"] or 0)
-        cursor.execute("SELECT COALESCE(SUM(amount), 0) AS value FROM pharmacy_sales")
-        sales_total = float(cursor.fetchone()["value"] or 0)
+        cursor.execute("SELECT COALESCE(SUM(ps0.amount * COALESCE(bf.bill_factor, 1)), 0) AS value FROM pharmacy_sales ps0 LEFT JOIN (SELECT i.id AS inv_id, i.total_amount / NULLIF((SELECT SUM(x.amount) FROM pharmacy_sales x WHERE x.invoice_id = i.id), 0) AS bill_factor FROM invoices i) bf ON bf.inv_id = ps0.invoice_id WHERE DATE(ps0.sold_at) = CURRENT_DATE")
+        sales_today = round(float(cursor.fetchone()["value"] or 0), 2)
+        cursor.execute("SELECT COALESCE(SUM(ps0.amount * COALESCE(bf.bill_factor, 1)), 0) AS value FROM pharmacy_sales ps0 LEFT JOIN (SELECT i.id AS inv_id, i.total_amount / NULLIF((SELECT SUM(x.amount) FROM pharmacy_sales x WHERE x.invoice_id = i.id), 0) AS bill_factor FROM invoices i) bf ON bf.inv_id = ps0.invoice_id WHERE DATE(ps0.sold_at) = CURRENT_DATE - INTERVAL '1 day'")
+        sales_yesterday = round(float(cursor.fetchone()["value"] or 0), 2)
+        cursor.execute("SELECT COALESCE(SUM(ps0.amount * COALESCE(bf.bill_factor, 1)), 0) AS value FROM pharmacy_sales ps0 LEFT JOIN (SELECT i.id AS inv_id, i.total_amount / NULLIF((SELECT SUM(x.amount) FROM pharmacy_sales x WHERE x.invoice_id = i.id), 0) AS bill_factor FROM invoices i) bf ON bf.inv_id = ps0.invoice_id")
+        sales_total = round(float(cursor.fetchone()["value"] or 0), 2)
 
         # OPD Sales today & count
-        cursor.execute("SELECT COALESCE(SUM(amount), 0) AS val, COUNT(*) AS cnt FROM pharmacy_sales WHERE DATE(sold_at) = CURRENT_DATE AND (billing_type IN ('OPD_IMMEDIATE', 'CASH_OPD') OR billing_type IS NULL)")
+        cursor.execute("SELECT COALESCE(SUM(ps0.amount * COALESCE(bf.bill_factor, 1)), 0) AS val, COUNT(*) AS cnt FROM pharmacy_sales ps0 LEFT JOIN (SELECT i.id AS inv_id, i.total_amount / NULLIF((SELECT SUM(x.amount) FROM pharmacy_sales x WHERE x.invoice_id = i.id), 0) AS bill_factor FROM invoices i) bf ON bf.inv_id = ps0.invoice_id WHERE DATE(ps0.sold_at) = CURRENT_DATE AND (ps0.billing_type IN ('OPD_IMMEDIATE', 'CASH_OPD') OR ps0.billing_type IS NULL)")
         opd_row = cursor.fetchone()
-        opd_sales_today = float(opd_row["val"] or 0)
+        opd_sales_today = round(float(opd_row["val"] or 0), 2)
         opd_prescriptions_count = int(opd_row["cnt"] or 0)
 
         # IPD Consumption today & count
-        cursor.execute("SELECT COALESCE(SUM(amount), 0) AS val, COUNT(*) AS cnt FROM pharmacy_sales WHERE DATE(sold_at) = CURRENT_DATE AND billing_type = 'IPD_RUNNING'")
+        cursor.execute("SELECT COALESCE(SUM(ps0.amount * COALESCE(bf.bill_factor, 1)), 0) AS val, COUNT(*) AS cnt FROM pharmacy_sales ps0 LEFT JOIN (SELECT i.id AS inv_id, i.total_amount / NULLIF((SELECT SUM(x.amount) FROM pharmacy_sales x WHERE x.invoice_id = i.id), 0) AS bill_factor FROM invoices i) bf ON bf.inv_id = ps0.invoice_id WHERE DATE(ps0.sold_at) = CURRENT_DATE AND ps0.billing_type = 'IPD_RUNNING'")
         ipd_row = cursor.fetchone()
-        ipd_consumption_today = float(ipd_row["val"] or 0)
+        ipd_consumption_today = round(float(ipd_row["val"] or 0), 2)
         ipd_indents_count = int(ipd_row["cnt"] or 0)
 
         # Emergency Sales today & count
-        cursor.execute("SELECT COALESCE(SUM(amount), 0) AS val, COUNT(*) AS cnt FROM pharmacy_sales WHERE DATE(sold_at) = CURRENT_DATE AND (billing_type IN ('EMERGENCY', 'EMERGENCY_IMMEDIATE', 'EMERGENCY_ACCOUNT') OR UPPER(COALESCE(payment_mode, '')) = 'EMERGENCY')")
+        cursor.execute("SELECT COALESCE(SUM(ps0.amount * COALESCE(bf.bill_factor, 1)), 0) AS val, COUNT(*) AS cnt FROM pharmacy_sales ps0 LEFT JOIN (SELECT i.id AS inv_id, i.total_amount / NULLIF((SELECT SUM(x.amount) FROM pharmacy_sales x WHERE x.invoice_id = i.id), 0) AS bill_factor FROM invoices i) bf ON bf.inv_id = ps0.invoice_id WHERE DATE(ps0.sold_at) = CURRENT_DATE AND (ps0.billing_type IN ('EMERGENCY', 'EMERGENCY_IMMEDIATE', 'EMERGENCY_ACCOUNT') OR UPPER(COALESCE(ps0.payment_mode, '')) = 'EMERGENCY')")
         em_row = cursor.fetchone()
-        emergency_sales_today = float(em_row["val"] or 0)
+        emergency_sales_today = round(float(em_row["val"] or 0), 2)
         emergency_count = int(em_row["cnt"] or 0)
 
         # Net every revenue figure above against returns -- a return refunds
@@ -7803,8 +7824,8 @@ def create_purchase_request(db, data, username):
             cursor.execute(
                 """
                 INSERT INTO purchase_request_items (
-                    pr_id, medicine_id, medicine_name, current_stock, min_level, required_qty, estimated_unit_cost, notes
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    pr_id, medicine_id, medicine_name, current_stock, min_level, required_qty, estimated_unit_cost, notes, unit_type
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     pr_id,
@@ -7815,6 +7836,7 @@ def create_purchase_request(db, data, username):
                     int(qty),
                     float(item.get("estimated_unit_cost", 0) or 0),
                     item.get("notes"),
+                    (str(item.get("unit_type") or "").strip()[:60] or None),
                 ),
             )
         conn.commit()
@@ -7877,10 +7899,10 @@ def approve_purchase_request(db, pr_id, username, supplier_id=None):
             cursor.execute(
                 """
                 INSERT INTO pharmacy_purchases (
-                    supplier_id, medicine_name, quantity, unit_cost, total_cost, status, stock_applied, pr_id
-                ) VALUES (?, ?, ?, ?, ?, 'ordered', 0, ?)
+                    supplier_id, medicine_name, quantity, unit_cost, total_cost, status, stock_applied, pr_id, unit_type
+                ) VALUES (?, ?, ?, ?, ?, 'ordered', 0, ?, ?)
                 """,
-                (target_supplier_id, item["medicine_name"], qty, unit_cost, qty * unit_cost, pr_id),
+                (target_supplier_id, item["medicine_name"], qty, unit_cost, qty * unit_cost, pr_id, item.get("unit_type") if hasattr(item, "get") else None),
             )
             created_po_ids.append(cursor.lastrowid)
 

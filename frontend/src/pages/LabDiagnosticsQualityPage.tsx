@@ -93,6 +93,18 @@ export default function LabDiagnosticsQualityPage({ setNotice }: Props) {
     [lots]
   );
 
+  /** One row per equipment: operating status, its QC standing (open hold > latest QC run > not run) and last QC. */
+  const equipmentQcRows = useMemo(() => equipment.map((e) => {
+    const holds = qcHolds.filter((h) => h.equipment_id === e.id);
+    const last = qcRuns
+      .filter((r) => r.equipment_id === e.id)
+      .sort((a, b) => new Date(b.run_at).getTime() - new Date(a.run_at).getTime())[0];
+    let qcLabel = "QC not run", qcClass = "diag-badge-muted";
+    if (holds.length > 0) { qcLabel = "On hold"; qcClass = "diag-badge-critical"; }
+    else if (last) { qcLabel = last.outcome === "passed" ? "QC passed" : last.outcome === "failed" ? "QC failed" : `QC ${last.outcome.replace(/_/g, " ")}`; qcClass = qcOutcomeBadgeClass(last.outcome); }
+    return { e, holds: holds.length, last, qcLabel, qcClass };
+  }), [equipment, qcHolds, qcRuns]);
+
   const openMaintenanceLog = async (e: Equipment) => {
     try {
       const d = await apiFetch<{ logs: MaintenanceLog[] }>(`/api/diag/equipment/${e.id}/maintenance`);
@@ -202,6 +214,30 @@ export default function LabDiagnosticsQualityPage({ setNotice }: Props) {
                 </tbody>
               </table>
             </div>
+          </div>
+        </div>
+      )}
+
+      {tab === "qc" && (
+        <div className="diag-card" style={{ marginBottom: 16 }}>
+          <div className="diag-card-header"><h3>Equipment status</h3><span className="muted">{equipment.length} equipment</span></div>
+          <div className="table-wrap">
+            <table className="diag-data-table">
+              <thead><tr><th>Equipment</th><th>Type</th><th>Operating status</th><th>QC status</th><th>Last QC</th><th>Open holds</th></tr></thead>
+              <tbody>
+                {equipmentQcRows.map(({ e, holds, last, qcLabel, qcClass }) => (
+                  <tr key={e.id}>
+                    <td><strong>{e.name}</strong><div className="muted" style={{ fontSize: 12 }}>{e.asset_id}{e.location ? ` · ${e.location}` : ""}</div></td>
+                    <td>{e.type || "-"}</td>
+                    <td><span className={`diag-badge ${equipmentStatusBadgeClass(e.operational_status)}`}>{e.operational_status.replace(/_/g, " ")}</span></td>
+                    <td><span className={`diag-badge ${qcClass}`}>{qcLabel}</span></td>
+                    <td>{last ? new Date(last.run_at).toLocaleString() : "-"}</td>
+                    <td>{holds > 0 ? <span className="diag-badge diag-badge-critical">{holds}</span> : "0"}</td>
+                  </tr>
+                ))}
+                {equipment.length === 0 && <tr><td colSpan={6} className="diag-empty">No equipment added yet.</td></tr>}
+              </tbody>
+            </table>
           </div>
         </div>
       )}

@@ -68,6 +68,7 @@ type PurchaseRequest = {
 type PurchaseOrder = {
   id: number;
   medicine_name: string;
+  unit_type?: string | null;
   quantity: number;
   unit_cost: number;
   total_cost: number;
@@ -114,6 +115,19 @@ const emptyGrnItem = (): GoodsReceiptItem => ({
   selling_price: "",
   gst_rate: "",
   unit_type: "Tablet",
+});
+
+/** The GRN line a purchase order turns into: the medicine, ordered quantity and cost, ready for batch/expiry to be added. */
+const grnItemFromPurchaseOrder = (po: PurchaseOrder, fallbackUnit?: string | null): GoodsReceiptItem => ({
+  ...emptyGrnItem(),
+  medicine_name: po.medicine_name,
+  // The unit / form chosen on the purchase request; else the medicine master's form; else Tablet.
+  unit_type: (po.unit_type && po.unit_type.trim()) || fallbackUnit || "Tablet",
+  received_qty: po.quantity || "",
+  unit_cost: po.unit_cost ? po.unit_cost : "",
+  mrp: po.unit_cost ? Math.round(po.unit_cost * 1.25) : "",
+  selling_price: po.unit_cost ? Math.round(po.unit_cost * 1.25) : "",
+  gst_rate: "",
 });
 
 // Taxable value after discount, GST on top -- matches how supplier invoices total a line.
@@ -197,11 +211,12 @@ export default function PharmacyPurchasesGrn({ setNotice, onNavigate }: Props) {
   type PrItemLine = {
     medicine_name: string;
     quantity: number | "";
+    unit_type: string;
     notes?: string;
   };
   const [newPrModalOpen, setNewPrModalOpen] = useState(false);
   const [prItems, setPrItems] = useState<PrItemLine[]>([
-    { medicine_name: "", quantity: 50, notes: "" },
+    { medicine_name: "", quantity: 50, unit_type: "Tablet", notes: "" },
   ]);
   const [prUrgency, setPrUrgency] = useState<string>("normal");
   const [prNotes, setPrNotes] = useState<string>("");
@@ -209,7 +224,7 @@ export default function PharmacyPurchasesGrn({ setNotice, onNavigate }: Props) {
   const [submittingPr, setSubmittingPr] = useState(false);
 
   const handleAddPrItem = () => {
-    setPrItems((prev) => [...prev, { medicine_name: "", quantity: 50, notes: "" }]);
+    setPrItems((prev) => [...prev, { medicine_name: "", quantity: 50, unit_type: "Tablet", notes: "" }]);
   };
 
   const handleUpdatePrItem = (idx: number, field: keyof PrItemLine, val: any) => {
@@ -228,7 +243,7 @@ export default function PharmacyPurchasesGrn({ setNotice, onNavigate }: Props) {
   };
 
   const resetPrModal = () => {
-    setPrItems([{ medicine_name: "", quantity: 50, notes: "" }]);
+    setPrItems([{ medicine_name: "", quantity: 50, unit_type: "Tablet", notes: "" }]);
     setPrUrgency("normal");
     setPrNotes("");
     setPrSupplierId(null);
@@ -287,7 +302,8 @@ export default function PharmacyPurchasesGrn({ setNotice, onNavigate }: Props) {
   const [grnSupplierId, setGrnSupplierId] = useState<number | null>(null);
   const [grnInvoiceNo, setGrnInvoiceNo] = useState("");
   const [grnInvoiceDate, setGrnInvoiceDate] = useState(new Date().toISOString().split("T")[0]);
-  const [grnPoId, setGrnPoId] = useState<number | null>(null);
+  const [grnPoIds, setGrnPoIds] = useState<number[]>([]);          // purchase orders received on this GRN
+  const [poPicked, setPoPicked] = useState<number[]>([]);           // orders ticked on the Purchase Orders tab
   const [grnStockSource, setGrnStockSource] = useState<"CASH" | "INSURANCE">("CASH");
   const [medicinesMaster, setMedicinesMaster] = useState<MedicineMaster[]>([]);
 
@@ -461,7 +477,7 @@ export default function PharmacyPurchasesGrn({ setNotice, onNavigate }: Props) {
         setNewPrModalOpen(true);
         const medName = localStorage.getItem("open_new_pr_medicine") || sessionStorage.getItem("open_new_pr_medicine");
         if (medName) {
-          setPrItems([{ medicine_name: medName, quantity: 50, notes: "" }]);
+          setPrItems([{ medicine_name: medName, quantity: 50, unit_type: suggestUnitType(medName) || "Tablet", notes: "" }]);
         }
         clearOpenPrFlags();
       }
@@ -560,7 +576,8 @@ export default function PharmacyPurchasesGrn({ setNotice, onNavigate }: Props) {
         supplier_id: grnSupplierId,
         supplier_invoice_no: grnInvoiceNo,
         received_date: grnInvoiceDate,
-        purchase_order_id: grnPoId,
+        purchase_order_id: grnPoIds[0] ?? null,
+        purchase_order_ids: grnPoIds,
         stock_source: grnStockSource,
         items: grnItems.map((it) => {
           // Free goods enter stock too; damaged units are held out of available stock.
@@ -596,7 +613,7 @@ export default function PharmacyPurchasesGrn({ setNotice, onNavigate }: Props) {
 
       setNotice({ type: "success", message: `GRN ${res.grn_no} created as Draft. Ready for verification.` });
       setGrnInvoiceNo("");
-      setGrnPoId(null);
+      setGrnPoIds([]);
       setGrnItems([emptyGrnItem()]);
       setOcrFileName("");
       void loadData();
@@ -606,6 +623,48 @@ export default function PharmacyPurchasesGrn({ setNotice, onNavigate }: Props) {
     } finally {
       setSubmittingGrn(false);
     }
+  };
+
+  /** Tick / untick a purchase order on the GRN: its medicine line is added or removed (if its batch is still untouched). */
+  const togglePurchaseOrder = (po: PurchaseOrder, on: boolean) => {
+    if (on) {
+      const first = purchaseOrders.find((p) => p.id === grnPoIds[0]);
+      const supplier = first?.supplier_id || grnSupplierId;
+      if (supplier && po.supplier_id && supplier !== po.supplier_id) {
+        setNotice({ type: "warning", message: `PO-${po.id} is from ${po.supplier_name || "another supplier"}. Only orders from the same supplier can be received together.` });
+        return;
+      }
+      if (po.supplier_id) setGrnSupplierId(po.supplier_id);
+      setGrnPoIds((prev) => (prev.includes(po.id) ? prev : [...prev, po.id]));
+      setGrnItems((prev) => {
+        const kept = prev.filter((it) => it.medicine_name.trim());
+        const already = kept.some((it) => it.medicine_name.trim().toLowerCase() === po.medicine_name.trim().toLowerCase());
+        return already ? kept : [...kept, grnItemFromPurchaseOrder(po, suggestUnitType(po.medicine_name))];
+      });
+    } else {
+      setGrnPoIds((prev) => prev.filter((id) => id !== po.id));
+      setGrnItems((prev) => {
+        const kept = prev.filter((it) => !(it.medicine_name === po.medicine_name && !it.batch_no.trim()));
+        return kept.length ? kept : [emptyGrnItem()];
+      });
+    }
+  };
+
+  /** Receive several orders in one GRN (they must share a supplier): one line per order, then open the GRN form. */
+  const receivePurchaseOrders = (ids: number[]) => {
+    const chosen = purchaseOrders.filter((p) => ids.includes(p.id) && p.status !== "received");
+    if (chosen.length === 0) return;
+    const suppliers = new Set(chosen.map((p) => p.supplier_id || 0));
+    if (suppliers.size > 1) {
+      setNotice({ type: "warning", message: "The selected orders are from different suppliers. Select orders from one supplier to receive them together." });
+      return;
+    }
+    const supplierId = chosen[0].supplier_id;
+    if (supplierId) setGrnSupplierId(supplierId);
+    setGrnPoIds(chosen.map((p) => p.id));
+    setGrnItems(chosen.map((p) => grnItemFromPurchaseOrder(p, suggestUnitType(p.medicine_name))));
+    setPoPicked([]);
+    setActiveTab("grn");
   };
 
   // Verify GRN (The ONLY event that increases physical inventory!)
@@ -631,6 +690,7 @@ export default function PharmacyPurchasesGrn({ setNotice, onNavigate }: Props) {
       .map((it) => ({
         medicine_name: it.medicine_name.trim(),
         quantity: typeof it.quantity === "number" && it.quantity > 0 ? it.quantity : 1,
+        unit_type: it.unit_type,
         notes: it.notes?.trim() || undefined,
       }))
       .filter((it) => it.medicine_name.length > 0);
@@ -653,6 +713,7 @@ export default function PharmacyPurchasesGrn({ setNotice, onNavigate }: Props) {
             medicine_name: it.medicine_name,
             required_qty: it.quantity,
             quantity: it.quantity,
+            unit_type: it.unit_type,
             notes: it.notes,
           })),
         }),
@@ -959,31 +1020,27 @@ export default function PharmacyPurchasesGrn({ setNotice, onNavigate }: Props) {
               </select>
             </div>
 
-            <div>
+            <div style={{ gridColumn: "1 / -1" }}>
               <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#475569", marginBottom: "4px" }}>
-                Link to Purchase Order (optional):
+                Link to Purchase Orders (optional) — tick every order that arrived in this delivery:
               </label>
-              <select
-                className="ui-input"
-                style={{ width: "100%", padding: "0.45rem", borderRadius: "6px", border: "1px solid #cbd5e1" }}
-                value={grnPoId || ""}
-                onChange={(e) => {
-                  const id = parseInt(e.target.value) || null;
-                  setGrnPoId(id);
-                  const po = purchaseOrders.find((p) => p.id === id);
-                  if (po && !grnSupplierId && po.supplier_id) setGrnSupplierId(po.supplier_id);
-                }}
-              >
-                <option value="">Not linked to an order</option>
-                {purchaseOrders.filter((p) => p.status === "ordered").map((p) => (
-                  <option key={p.id} value={p.id}>
-                    PO-{p.id} -- {p.medicine_name} (Qty {p.quantity}{p.supplier_name ? `, ${p.supplier_name}` : ""})
-                  </option>
-                ))}
-              </select>
-              {grnPoId && (
+              {(() => {
+                const open = purchaseOrders.filter((p) => p.status === "ordered");
+                if (open.length === 0) return <p className="muted" style={{ margin: 0, fontSize: "0.8rem" }}>No open purchase orders.</p>;
+                return (
+                  <div style={{ border: "1px solid #cbd5e1", borderRadius: 6, padding: "6px 10px", display: "flex", flexDirection: "column", gap: 4, background: "#fff" }}>
+                    {open.map((p) => (
+                      <label key={p.id} style={{ display: "flex", flexDirection: "row", alignItems: "center", gap: 10, fontSize: "0.85rem", cursor: "pointer", fontWeight: 500 }}>
+                        <input type="checkbox" style={{ width: 16, height: 16, flex: "0 0 auto" }} checked={grnPoIds.includes(p.id)} onChange={(e) => togglePurchaseOrder(p, e.target.checked)} />
+                        <span>PO-{p.id} — {p.medicine_name} (Qty {p.quantity}{p.supplier_name ? `, ${p.supplier_name}` : ""})</span>
+                      </label>
+                    ))}
+                  </div>
+                );
+              })()}
+              {grnPoIds.length > 0 && (
                 <p style={{ margin: "4px 0 0 0", fontSize: "0.75rem", color: "#1B3B5A" }}>
-                  This GRN will mark PO-{grnPoId} as received once verified.
+                  This GRN will mark {grnPoIds.map((id) => `PO-${id}`).join(", ")} as received once verified. The medicine, quantity and cost are filled in below; add the batch, manufacturer and expiry for each line.
                 </p>
               )}
             </div>
@@ -1529,11 +1586,26 @@ export default function PharmacyPurchasesGrn({ setNotice, onNavigate }: Props) {
             </span>
           </div>
 
+          {purchaseOrders.some((p) => p.status !== "received") && (
+            <div style={{ display: "flex", alignItems: "center", gap: 12, margin: "0 0 10px", flexWrap: "wrap" }}>
+              <Button type="button" className="primary" disabled={poPicked.length === 0}
+                style={{ padding: "5px 14px", fontSize: "0.82rem", background: "#1B3B5A", borderColor: "#1B3B5A" }}
+                onClick={() => receivePurchaseOrders(poPicked)}>
+                Receive selected ({poPicked.length}) in one GRN →
+              </Button>
+              <span className="muted" style={{ fontSize: "0.8rem" }}>Tick the orders that arrived together. They must be from the same supplier.</span>
+            </div>
+          )}
           {purchaseOrders.length > 0 ? (
             <div className="table-wrap">
               <table className="pharmacy-data-table" style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.875rem" }}>
               <thead>
                 <tr style={{ borderBottom: "2px solid #e2e8f0", textAlign: "left", color: "#64748b" }}>
+                  <th style={{ padding: "0.5rem", width: 32 }}>
+                    <input type="checkbox" aria-label="Select all open orders" style={{ width: 16, height: 16 }}
+                      checked={purchaseOrders.filter((p) => p.status !== "received").length > 0 && purchaseOrders.filter((p) => p.status !== "received").every((p) => poPicked.includes(p.id))}
+                      onChange={(e) => setPoPicked(e.target.checked ? purchaseOrders.filter((p) => p.status !== "received").map((p) => p.id) : [])} />
+                  </th>
                   <th style={{ padding: "0.5rem" }}>PO ID</th>
                   <th style={{ padding: "0.5rem" }}>Medicine</th>
                   <th style={{ padding: "0.5rem" }}>Supplier Name</th>
@@ -1551,8 +1623,14 @@ export default function PharmacyPurchasesGrn({ setNotice, onNavigate }: Props) {
                   const isReceived = po.status === "received";
                   return (
                     <tr key={po.id} style={{ borderBottom: "1px solid #f1f5f9" }}>
+                      <td style={{ padding: "0.5rem" }}>
+                        {!isReceived && (
+                          <input type="checkbox" aria-label={`Select PO-${po.id}`} style={{ width: 16, height: 16 }} checked={poPicked.includes(po.id)}
+                            onChange={(e) => setPoPicked((prev) => (e.target.checked ? [...prev, po.id] : prev.filter((id) => id !== po.id)))} />
+                        )}
+                      </td>
                       <td style={{ padding: "0.5rem", fontWeight: 700, color: "#1B3B5A" }}>PO-{po.id}</td>
-                      <td style={{ padding: "0.5rem", fontWeight: 600 }}>{po.medicine_name}</td>
+                      <td style={{ padding: "0.5rem", fontWeight: 600 }}>{po.medicine_name}{po.unit_type ? <div className="muted" style={{ fontWeight: 400, fontSize: "0.75rem" }}>{po.unit_type}</div> : null}</td>
                       <td style={{ padding: "0.5rem" }}>
                         {sName ? (
                           <span style={{ fontWeight: 600, color: "#1e293b" }}>{sName}</span>
@@ -1630,19 +1708,7 @@ export default function PharmacyPurchasesGrn({ setNotice, onNavigate }: Props) {
                               className="primary"
                               style={{ padding: "3px 10px", fontSize: "0.78rem", background: "#1B3B5A", borderColor: "#1B3B5A" }}
                               onClick={() => {
-                                setGrnPoId(po.id);
-                                if (po.supplier_id) setGrnSupplierId(po.supplier_id);
-                                setGrnItems([{
-                                  ...emptyGrnItem(),
-                                  medicine_name: po.medicine_name,
-                                  received_qty: po.quantity || "",
-                                  unit_cost: po.unit_cost ? po.unit_cost : "",
-                                  mrp: po.unit_cost ? Math.round(po.unit_cost * 1.25) : "",
-                                  selling_price: po.unit_cost ? Math.round(po.unit_cost * 1.25) : "",
-                                  gst_rate: "",
-                                  unit_type: "Tablet",
-                                }]);
-                                setActiveTab("grn");
+                                receivePurchaseOrders([po.id]);
                               }}
                             >
                               Receive (GRN) →
@@ -1809,6 +1875,7 @@ export default function PharmacyPurchasesGrn({ setNotice, onNavigate }: Props) {
                       <th style={{ padding: "0.5rem 0.6rem", width: "32px", textAlign: "center" }}>#</th>
                       <th style={{ padding: "0.5rem 0.6rem" }}>Medicine Name *</th>
                       <th style={{ padding: "0.5rem 0.6rem", width: "100px", textAlign: "center" }}>Required Qty *</th>
+                      <th style={{ padding: "0.5rem 0.6rem", width: "150px" }}>Unit / Form</th>
                       <th style={{ padding: "0.5rem 0.6rem", width: "160px" }}>Item Notes / Specs</th>
                       <th style={{ padding: "0.5rem 0.6rem", width: "36px", textAlign: "center" }}></th>
                     </tr>
@@ -1826,7 +1893,11 @@ export default function PharmacyPurchasesGrn({ setNotice, onNavigate }: Props) {
                             className="ui-input"
                             style={{ width: "100%", padding: "5px 8px" }}
                             value={item.medicine_name}
-                            onChange={(e) => handleUpdatePrItem(idx, "medicine_name", e.target.value)}
+                            onChange={(e) => {
+                              handleUpdatePrItem(idx, "medicine_name", e.target.value);
+                              const form = suggestUnitType(e.target.value);
+                              if (form) handleUpdatePrItem(idx, "unit_type", form);
+                            }}
                             placeholder="e.g. Amoxicillin 500mg, Paracetamol..."
                           />
                         </td>
@@ -1846,6 +1917,16 @@ export default function PharmacyPurchasesGrn({ setNotice, onNavigate }: Props) {
                               )
                             }
                           />
+                        </td>
+                        <td style={{ padding: "0.45rem 0.5rem" }}>
+                          <select
+                            className="ui-input"
+                            style={{ width: "100%", padding: "5px 6px" }}
+                            value={item.unit_type}
+                            onChange={(e) => handleUpdatePrItem(idx, "unit_type", e.target.value)}
+                          >
+                            {UNIT_TYPES.map((u) => <option key={u} value={u}>{u}</option>)}
+                          </select>
                         </td>
                         <td style={{ padding: "0.45rem 0.5rem" }}>
                           <input

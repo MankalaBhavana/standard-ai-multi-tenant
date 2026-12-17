@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from "react";
-import { brandTitle, escapeBrandText } from "../lib/branding";
+import { brandTitle, escapeBrandText, getBranding } from "../lib/branding";
 import type { Dispatch, SetStateAction } from "react";
 import type { Notice } from "../types";
 import { apiFetch, reportError } from "../lib/api";
@@ -405,11 +405,17 @@ export default function InpatientAdmissionPage({ setNotice, onNavigate }: Props)
       return;
     }
     const rec = admittedRecord;
+    // The hospital's own logo when one is configured, otherwise the default HospAI logo (absolute URL: the print frame is a blob page).
+    const slipLogo = getBranding()?.logo?.data_uri || `${window.location.origin}${import.meta.env.BASE_URL || "/"}logo.png`;
     const slipHtml = `
       <div data-hospai-shared-print-shell style="font-family: Arial, sans-serif; max-width: 520px; margin: 20px auto; padding: 24px; border: 2px solid #1B3B5A; border-radius: 10px;">
-        <div style="text-align: center; border-bottom: 2px solid #1B3B5A; padding-bottom: 12px; margin-bottom: 16px;">
-          <h2 style="margin: 0; color: #16324a;">${escapeBrandText(brandTitle())}</h2>
-          <div style="font-size: 11px; color: #64748b; margin-top: 3px;">Inpatient Admission & Bed Allocation Slip</div>
+        <div style="display: flex; align-items: center; gap: 14px; border-bottom: 2px solid #1B3B5A; padding-bottom: 12px; margin-bottom: 16px;">
+          <img src="${slipLogo}" alt="" style="width: 56px; height: 56px; object-fit: contain; flex: 0 0 auto; display: block;" />
+          <div style="flex: 1; text-align: center;">
+            <h2 style="margin: 0; color: #16324a;">${escapeBrandText(brandTitle())}</h2>
+            <div style="font-size: 11px; color: #64748b; margin-top: 3px;">Inpatient Admission & Bed Allocation Slip</div>
+          </div>
+          <div style="width: 56px; flex: 0 0 auto;" aria-hidden="true"></div>
         </div>
         <div style="font-size: 13.5px; line-height: 1.8; color: #1e293b;">
           <div style="background: #f0fdf4; border: 1.5px solid #86efac; padding: 10px 14px; border-radius: 8px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center;">
