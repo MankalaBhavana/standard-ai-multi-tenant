@@ -603,6 +603,29 @@ def patient_name(hospital_id: int, hospital_patient_id: str) -> Optional[str]:
     return " ".join(x for x in (rows[0].get("name"), rows[0].get("middle_name"), rows[0].get("last_name")) if x) or None
 
 
+def patient_details(hospital_id: int, hospital_patient_id: str) -> Optional[dict]:
+    """The patient's own registration details, read-only. Keyed by the verified membership, never by the request."""
+    from database import db_session
+    with db_session(hospital_id=hospital_id) as hdb:
+        rows = _rows(hdb, """
+            SELECT patient_id, name, middle_name, last_name, dob, age, gender, blood_group, marital_status, nationality,
+                   phone, phone_country_code, email, address, allergies, allergy_status, weight, height,
+                   emergency_contact, emergency_relation, emergency_mobile, emergency_country_code
+            FROM patients WHERE patient_id = :p AND hospital_id = :h""", {"p": hospital_patient_id, "h": hospital_id})
+    if not rows:
+        return None
+    r = rows[0]
+    full = " ".join(x for x in (r.get("name"), r.get("middle_name"), r.get("last_name")) if x)
+    return {
+        "patient_id": r["patient_id"], "name": full or None, "dob": r.get("dob"), "age": r.get("age"), "gender": r.get("gender"),
+        "blood_group": r.get("blood_group"), "marital_status": r.get("marital_status"), "nationality": r.get("nationality"),
+        "phone": " ".join(x for x in (r.get("phone_country_code"), r.get("phone")) if x) or None, "email": r.get("email"),
+        "address": r.get("address"), "allergies": r.get("allergies"), "weight": r.get("weight"), "height": r.get("height"),
+        "emergency_name": r.get("emergency_contact"), "emergency_relation": r.get("emergency_relation"),
+        "emergency_phone": " ".join(x for x in (r.get("emergency_country_code"), r.get("emergency_mobile")) if x) or None,
+    }
+
+
 def hospital_branding(hospital_id: int) -> dict:
     """The hospital's letterhead (title, logo as data URI) in the same shape the staff app's /api/branding/public uses,
     so the portal renders the identical prescription sheet."""
@@ -673,3 +696,60 @@ def recent_activity(db: Session, account_id: int, limit: int = 8) -> list[dict]:
         WHERE patient_account_id = :a AND outcome = 'allowed' AND action IN ('login','logout','prescription.view','prescription.pdf','password.changed','hospital.switch','activation.completed')
         ORDER BY id DESC LIMIT :n"""), {"a": account_id, "n": limit}).fetchall()
     return [dict(r._mapping) for r in rows]
+
+
+
+# ------------------------------------------------------------- surveys --
+# Feedback surveys the hospital has queued for this patient (Patient Reach AI > Survey Management). The patient answers
+# them here and the response is stored exactly like a staff-recorded one, so it shows in Survey Reports (channel
+# "Patient portal"). Ownership is always the verified membership's patient id, never anything from the request.
+
+def list_surveys(hospital_id: int, hospital_patient_id: str) -> list[dict]:
+    from database import db_session
+    with db_session(hospital_id=hospital_id) as hdb:
+        return _rows(hdb, """
+            SELECT r.id, t.name AS survey_name, t.survey_type, r.status, r.doctor_name, r.department, r.created_at,
+                   r.completed_at, resp.overall_rating::float AS overall_rating
+            FROM reach_survey_requests r
+            JOIN reach_survey_templates t ON t.id = r.template_id
+            LEFT JOIN reach_survey_responses resp ON resp.request_id = r.id
+            WHERE r.hospital_id = :h AND r.patient_id = :p AND r.delivery_channel = 'PATIENT_PORTAL' AND r.status IN ('NOT_SENT', 'PENDING', 'COMPLETED')
+            ORDER BY (r.status = 'COMPLETED'), r.created_at DESC, r.id DESC LIMIT 100""",
+                     {"h": hospital_id, "p": hospital_patient_id})
+
+
+def get_survey(hospital_id: int, hospital_patient_id: str, request_id: int) -> Optional[dict]:
+    """A survey that is still open for this patient, with its questions; anything else is None (-> 404)."""
+    import patient_reach as pr
+    from database import db_session
+    with db_session(hospital_id=hospital_id) as hdb:
+        req = _rows(hdb, """
+            SELECT r.id, r.template_id, r.status, r.doctor_name, r.department, t.name AS survey_name, t.description
+            FROM reach_survey_requests r JOIN reach_survey_templates t ON t.id = r.template_id
+            WHERE r.id = :i AND r.patient_id = :p AND r.hospital_id = :h AND r.delivery_channel = 'PATIENT_PORTAL'""",
+                    {"i": int(request_id), "p": hospital_patient_id, "h": hospital_id})
+        if not req:
+            return None
+        req = req[0]
+        req["questions"] = [{"id": q["id"], "question_text": q["question_text"], "question_type": q["question_type"],
+                             "options": q["options"], "is_required": q["is_required"]}
+                            for q in pr.template_questions(hdb, req["template_id"])]
+    return req
+
+
+def submit_survey(hospital_id: int, hospital_patient_id: str, request_id: int, payload: dict) -> dict:
+    import patient_reach as pr
+    from database import db_session
+    with db_session(hospital_id=hospital_id) as hdb:
+        owned = _rows(hdb, "SELECT id, status FROM reach_survey_requests WHERE id = :i AND patient_id = :p AND hospital_id = :h",
+                      {"i": int(request_id), "p": hospital_patient_id, "h": hospital_id})
+        if not owned:
+            raise ValueError("Survey not found.")
+        if owned[0]["status"] == "COMPLETED":
+            raise ValueError("You have already answered this survey. Thank you!")
+        if owned[0]["status"] == "CANCELLED":
+            raise ValueError("This survey is no longer available.")
+        return pr.create_survey_response(hdb, hospital_id, {
+            "request_id": int(request_id), "overall_rating": payload.get("overall_rating"), "comments": payload.get("comments"),
+            "answers": payload.get("answers") or [], "channel": "PATIENT_PORTAL",
+        }, "patient-portal")

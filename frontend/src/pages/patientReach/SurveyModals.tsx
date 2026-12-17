@@ -256,18 +256,23 @@ export function NewSurveyRequestModal({
   const { templates: waTemplates } = useWhatsAppTemplates(setNotice, true);
   const [templateId, setTemplateId] = useState<number | "">("");
   const [waTemplateId, setWaTemplateId] = useState<number | "">("");
+  const [delivery, setDelivery] = useState<"WHATSAPP" | "PATIENT_PORTAL">("WHATSAPP");
   const [selected, setSelected] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (!open) return;
     setSelected(presetPatient ? [presetPatient.patient_id] : []);
+    // No survey is preselected unless the request starts from a specific patient.
+    if (!presetPatient) setTemplateId("");
+    setDelivery("WHATSAPP");
   }, [open, presetPatient?.patient_id]);
 
   useEffect(() => {
-    if (templateId !== "" || templates.length === 0) return;
-    const wanted = presetPatient ? (presetPatient.is_inpatient ? "IPD" : "OPD") : null;
-    setTemplateId((templates.find((t) => t.survey_type === wanted) || templates[0]).id);
+    if (!presetPatient || templateId !== "" || templates.length === 0) return;
+    const wanted = presetPatient.is_inpatient ? "IPD" : "OPD";
+    const match = templates.find((t) => t.survey_type === wanted);
+    if (match) setTemplateId(match.id);
   }, [templates, templateId, presetPatient]);
 
   useEffect(() => {
@@ -285,7 +290,8 @@ export function NewSurveyRequestModal({
         body: JSON.stringify({
           template_id: templateId,
           patient_ids: selected,
-          whatsapp_template_id: waTemplateId || null,
+          delivery_channel: delivery,
+          whatsapp_template_id: delivery === "WHATSAPP" ? waTemplateId || null : null,
           ...(single && presetPatient && context ? context : {}),
         }),
       });
@@ -297,8 +303,10 @@ export function NewSurveyRequestModal({
         if (sendNow && existing) onCreated(existing);
         else onCreated(null);
       } else {
-        setNotice({ type: "success", message: `${res.created.length} survey${res.created.length === 1 ? "" : "s"} queued.${skippedMsg}` });
-        onCreated(sendNow && res.created.length === 1 ? res.created[0] : null);
+        setNotice({ type: "success", message: delivery === "PATIENT_PORTAL"
+          ? `${res.created.length} survey${res.created.length === 1 ? "" : "s"} sent to the patient portal.${skippedMsg}`
+          : `${res.created.length} survey${res.created.length === 1 ? "" : "s"} queued.${skippedMsg}` });
+        onCreated(delivery === "WHATSAPP" && sendNow && res.created.length === 1 ? res.created[0] : null);
       }
       onClose();
     } catch (err) {
@@ -311,22 +319,30 @@ export function NewSurveyRequestModal({
   const tpl = templates.find((t) => t.id === templateId);
   const canSubmit = !!templateId && selected.length > 0 && !saving;
   return (
-    <Modal open={open} onClose={onClose} title="New Survey Request" description="Queue a feedback survey for one or more patients, then send it on WhatsApp." className="ui-modal-wide">
+    <Modal open={open} onClose={onClose} title="New Survey Request" description="Send a feedback survey to one or more patients on WhatsApp or through the patient portal." className="ui-modal-wide">
       <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
         <div className="resp-grid-2" style={{ gap: "12px" }}>
           <Field label="Survey">
             <select value={templateId} onChange={(e) => setTemplateId(e.target.value ? Number(e.target.value) : "")} style={S.input}>
-              {templates.length === 0 && <option value="">No active surveys - create one in Survey Templates</option>}
+              <option value="">{templates.length === 0 ? "No active surveys - create one in Survey Templates" : "Select a survey…"}</option>
               {templates.map((t) => <option key={t.id} value={t.id}>{t.name} ({t.question_count} questions)</option>)}
             </select>
           </Field>
+          <Field label="Send via">
+            <select value={delivery} onChange={(e) => setDelivery(e.target.value as "WHATSAPP" | "PATIENT_PORTAL")} style={S.input}>
+              <option value="WHATSAPP">WhatsApp</option>
+              <option value="PATIENT_PORTAL">Patient portal</option>
+            </select>
+          </Field>
+        </div>
+        {delivery === "WHATSAPP" && (
           <Field label="WhatsApp template">
             <select value={waTemplateId} onChange={(e) => setWaTemplateId(e.target.value ? Number(e.target.value) : "")} style={S.input}>
               <option value="">Choose when sending</option>
               {waTemplates.map((t) => <option key={t.id} value={t.id}>{t.name} · {WHATSAPP_CATEGORY_LABELS[t.category]}</option>)}
             </select>
           </Field>
-        </div>
+        )}
         {tpl?.description && <div style={{ fontSize: "12px", color: "#64748b", marginTop: "-6px" }}>{tpl.description}</div>}
         {presetPatient ? (
           <div style={{ ...S.subCard, padding: "12px 14px", background: "#f8fafc", fontSize: "13px" }}>
@@ -339,14 +355,16 @@ export function NewSurveyRequestModal({
           </Field>
         )}
         <div style={{ fontSize: "12px", color: "#64748b" }}>
-          Patients who already have this survey queued or awaiting a reply are skipped. Messages are sent one at a time from WhatsApp; queued surveys appear as <strong>Not Sent</strong> until you send them.
+          {delivery === "PATIENT_PORTAL"
+            ? <>Patients who already have this survey awaiting a reply are skipped. The survey appears under <strong>Surveys</strong> in the patient's portal; their answers come back into Survey Reports.</>
+            : <>Patients who already have this survey queued or awaiting a reply are skipped. Messages are sent one at a time from WhatsApp; queued surveys appear as <strong>Not Sent</strong> until you send them.</>}
         </div>
         <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px", flexWrap: "wrap" }}>
           <button type="button" style={S.btn} onClick={onClose}>Cancel</button>
           <button type="button" style={disabledStyle(S.btnPrimary, !canSubmit)} disabled={!canSubmit} onClick={() => void submit(false)}>
-            {saving ? "Saving…" : `Queue Survey${selected.length > 1 ? `s (${selected.length})` : ""}`}
+            {saving ? "Saving…" : delivery === "PATIENT_PORTAL" ? `Send to Patient Portal${selected.length > 1 ? ` (${selected.length})` : ""}` : `Queue Survey${selected.length > 1 ? `s (${selected.length})` : ""}`}
           </button>
-          {selected.length === 1 && (
+          {selected.length === 1 && delivery === "WHATSAPP" && (
             <button type="button" style={disabledStyle(S.btnWhatsApp, !canSubmit)} disabled={!canSubmit} onClick={() => void submit(true)}>
               Queue &amp; Send on WhatsApp
             </button>

@@ -76,7 +76,6 @@ export default function OpQueuePage({ setNotice, onOpenPatient, scopedDoctor }: 
   const [vitalsPatient, setVitalsPatient] = useState<QueueItem | null>(null);
   const [vitalsForm, setVitalsForm] = useState({ bp: "", pulse: "", temperature: "", weight: "", height: "", spo2: "" });
   const [vitalsComplaint, setVitalsComplaint] = useState("");
-  const [vitalsLoading, setVitalsLoading] = useState(false);
   const [vitalsSaving, setVitalsSaving] = useState(false);
   const [rxPatient, setRxPatient] = useState<QueueItem | null>(null);
   const [rxRecord, setRxRecord] = useState<any | null>(null);
@@ -95,20 +94,7 @@ export default function OpQueuePage({ setNotice, onOpenPatient, scopedDoctor }: 
     setVitalsPatient(patient);
     setVitalsForm({ bp: "", pulse: "", temperature: "", weight: "", height: "", spo2: "" });
     setVitalsComplaint(patient.symptoms || "");
-    if (!patient.uhid) return;
-    setVitalsLoading(true);
-    try {
-      const res = await apiFetch<{ vitals?: any[] }>(`/api/patients/${encodeURIComponent(patient.uhid)}/vitals`);
-      const latest = res?.vitals?.[0];
-      if (latest) {
-        const str = (v: unknown) => (v === null || v === undefined ? "" : String(v));
-        setVitalsForm({ bp: str(latest.bp), pulse: str(latest.pulse), temperature: str(latest.temperature), weight: str(latest.weight), height: str(latest.height), spo2: str(latest.spo2) });
-      }
-    } catch {
-      /* no earlier vitals -- leave the form empty */
-    } finally {
-      setVitalsLoading(false);
-    }
+    // Always start blank: these are the vitals taken now, not a copy of an earlier visit.
   };
 
   const saveVitals = async () => {
@@ -156,7 +142,7 @@ export default function OpQueuePage({ setNotice, onOpenPatient, scopedDoctor }: 
         /* cross-origin stylesheet -- skip */
       }
     }
-    printViaIframe(`<!doctype html><html><head><meta charset="utf-8"><title>Prescription</title><style>${css}</style><style>body{margin:0;background:#fff}.doctor-rx-sheet{box-shadow:none!important;margin:0 auto!important}</style></head><body>${sheet.outerHTML}</body></html>`);
+    printViaIframe(`<!doctype html><html><head><meta charset="utf-8"><title>Prescription</title><style>${css}</style><style>@page{size:A4 portrait;margin:0}body{margin:0;background:#fff}.doctor-rx-sheet{width:100%!important;max-width:100%!important;min-height:calc(100vh - 2px)!important;box-sizing:border-box!important;margin:0!important;padding:16px 24px 6px!important;box-shadow:none!important;border:none!important;overflow:visible!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}.rx-sheet-meta-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:5px 24px!important}.rx-sheet-header{flex-wrap:nowrap!important}</style></head><body data-hospai-shared-print-shell>${sheet.outerHTML}</body></html>`);
   };
 
   const openPrescription = async (patient: QueueItem) => {
@@ -1066,7 +1052,6 @@ export default function OpQueuePage({ setNotice, onOpenPatient, scopedDoctor }: 
       <Modal open={!!vitalsPatient} onClose={() => setVitalsPatient(null)} title={vitalsPatient ? `Vitals — ${vitalsPatient.name} (${vitalsPatient.uhid})` : "Vitals"}>
         {vitalsPatient && (
           <div>
-            {vitalsLoading && <div style={{ fontSize: 12.5, color: "#64748b", marginBottom: 8 }}>Loading latest vitals…</div>}
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 12 }}>
               {([
                 ["bp", "Blood Pressure", "e.g. 120/80"],
@@ -1080,6 +1065,7 @@ export default function OpQueuePage({ setNotice, onOpenPatient, scopedDoctor }: 
                   {label}
                   <input
                     type="text"
+                    className="opq-vitals-field"
                     style={{ padding: "8px 10px", border: "1px solid #D5DEE7", borderRadius: 6, fontSize: 13 }}
                     value={vitalsForm[key]}
                     placeholder={ph}
@@ -1096,6 +1082,7 @@ export default function OpQueuePage({ setNotice, onOpenPatient, scopedDoctor }: 
                 value={vitalsComplaint}
                 onChange={(e) => setVitalsComplaint(e.target.value)}
                 placeholder="e.g. Fever for 3 days, body ache, dry cough"
+                className="opq-vitals-field"
                 style={{ display: "block", width: "100%", marginTop: 4, padding: "8px 10px", border: "1px solid #D5DEE7", borderRadius: 6, fontSize: 13, fontFamily: "inherit", boxSizing: "border-box", resize: "vertical" }}
               />
             </label>
@@ -1139,10 +1126,12 @@ export default function OpQueuePage({ setNotice, onOpenPatient, scopedDoctor }: 
                   pulse: rxVitals.pulse ? `${rxVitals.pulse} bpm` : "",
                   temp: rxVitals.temperature ? `${rxVitals.temperature} °F` : "",
                   weight: rxVitals.weight ? `${rxVitals.weight} kg` : "",
+                  height: rxVitals.height ? `${rxVitals.height} cm` : "",
                   spo2: rxVitals.spo2 ? `${rxVitals.spo2}%` : "",
                 } : undefined}
                 labs={{ fbs: rxRecord.lab_fbs, ppbs: rxRecord.lab_ppbs, hba1c: rxRecord.lab_hba1c, tchol: rxRecord.lab_tchol, ldl: rxRecord.lab_ldl, tgl: rxRecord.lab_tgl, vitd: rxRecord.lab_vitd }}
                 medicines={Array.isArray(rxRecord.medicines) ? rxRecord.medicines : []}
+                chiefComplaint={rxRecord.symptoms || rxRecord.chief_complaint || ""}
                 labTests={rxRecord.lab_tests}
                 advice={rxRecord.advice}
                 followUpDate={rxRecord.follow_up_date}

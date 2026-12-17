@@ -20,8 +20,9 @@ type RxDetail = RxSummary & {
 };
 type RxPayload = { hospital: Hospital; prescription: RxDetail; branding: BrandingConfig };
 type Hospital = { id: number; name: string; title?: string; code?: string; footer?: string };
-type Dashboard = { profile: Profile; hospital: Hospital; recent_prescriptions: RxSummary[]; recent_activity: { action: string; created_at: string }[]; notifications: { type: string; message: string; prescription_id: number }[] };
-type View = { name: "dashboard" } | { name: "prescriptions" } | { name: "prescription"; id: number } | { name: "account" };
+type PatientInfo = { patient_id: string; name?: string | null; dob?: string | null; age?: number | string | null; gender?: string | null; blood_group?: string | null; marital_status?: string | null; nationality?: string | null; phone?: string | null; email?: string | null; address?: string | null; allergies?: string | null; weight?: number | string | null; height?: number | string | null; emergency_name?: string | null; emergency_relation?: string | null; emergency_phone?: string | null };
+type Dashboard = { profile: Profile; hospital: Hospital; patient?: PatientInfo | null; recent_prescriptions: RxSummary[]; recent_activity: { action: string; created_at: string }[]; notifications: { type: string; message: string; prescription_id: number }[] };
+type View = { name: "dashboard" } | { name: "prescriptions" } | { name: "prescription"; id: number } | { name: "surveys" } | { name: "survey"; id: number } | { name: "account" };
 
 const fmtDate = (v?: string | null) => (v ? new Date(v).toLocaleDateString(undefined, { day: "2-digit", month: "short", year: "numeric" }) : "-");
 const fmtTime = (v?: string | null) => (v ? new Date(v).toLocaleString(undefined, { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "-");
@@ -372,7 +373,7 @@ function PortalApp() {
     } catch (e) { if (e instanceof PatientApiError && e.status === 401) expired(); }
   };
 
-  const nav: [View["name"], string][] = [["dashboard", "Dashboard"], ["prescriptions", "My Prescriptions"], ["account", "Account"]];
+  const nav: [View["name"], string][] = [["dashboard", "Dashboard"], ["prescriptions", "My Prescriptions"], ["surveys", "Surveys"], ["account", "Account"]];
   return (
     <div className="pp-app">
       <header className="pp-top">
@@ -389,7 +390,7 @@ function PortalApp() {
       </header>
       <nav className="pp-nav" aria-label="Patient portal">
         {nav.map(([name, label]) => (
-          <button key={name} aria-current={view.name === name || (name === "prescriptions" && view.name === "prescription") ? "page" : undefined} onClick={() => setView({ name } as View)}>{label}</button>
+          <button key={name} aria-current={view.name === name || (name === "prescriptions" && view.name === "prescription") || (name === "surveys" && view.name === "survey") ? "page" : undefined} onClick={() => setView({ name } as View)}>{label}</button>
         ))}
       </nav>
       <main className="pp-main">
@@ -399,6 +400,8 @@ function PortalApp() {
         ) : view.name === "dashboard" ? <DashboardView key={profile.active_hospital_id} onOpen={(id) => setView({ name: "prescription", id })} onList={() => setView({ name: "prescriptions" })} onExpired={expired} />
           : view.name === "prescriptions" ? <PrescriptionList key={profile.active_hospital_id} onOpen={(id) => setView({ name: "prescription", id })} onExpired={expired} />
           : view.name === "prescription" ? <PrescriptionView key={`${profile.active_hospital_id}-${view.id}`} id={view.id} onBack={() => setView({ name: "prescriptions" })} onExpired={expired} />
+          : view.name === "surveys" ? <SurveyList key={profile.active_hospital_id} onOpen={(id) => setView({ name: "survey", id })} onExpired={expired} />
+          : view.name === "survey" ? <SurveyForm key={`${profile.active_hospital_id}-${view.id}`} id={view.id} onDone={() => setView({ name: "surveys" })} onExpired={expired} />
           : <AccountView profile={profile} onExpired={expired} />}
       </main>
     </div>
@@ -493,6 +496,7 @@ function DashboardView({ onOpen, onList, onExpired }: { onOpen: (id: number) => 
         <div className="pp-hosps"><span className="muted">Your hospitals</span>
           <div>{data.profile.hospitals.map((h) => <span key={h.hospital_id} className={`pp-chip${h.hospital_id === data.profile.active_hospital_id ? " pp-active" : ""}`}>{h.hospital_name}</span>)}</div></div>
       </section>
+      {data.patient && <PatientDetails p={data.patient} />}
       {data.notifications.length > 0 && (
         <section className="pp-panel"><h2>Notifications</h2>
           <ul className="pp-list">{data.notifications.map((n, i) => <li key={i}><button className="pp-link" onClick={() => onOpen(n.prescription_id)}>{n.message}</button></li>)}</ul></section>
@@ -507,6 +511,29 @@ function DashboardView({ onOpen, onList, onExpired }: { onOpen: (id: number) => 
           : <ul className="pp-list">{data.recent_activity.map((a, i) => <li key={i}>{ACTIVITY[a.action] || a.action}<span className="muted"> · {fmtTime(a.created_at)}</span></li>)}</ul>}
       </section>
     </>
+  );
+}
+
+function PatientDetails({ p }: { p: PatientInfo }) {
+  const val = (v?: string | number | null) => (v === null || v === undefined ? "" : String(v).trim());
+  const ageGender = [p.age ? `${p.age} yrs` : "", p.gender || ""].filter(Boolean).join(" · ");
+  const body = [p.weight ? `${p.weight} kg` : "", p.height ? `${p.height} cm` : ""].filter(Boolean).join(" · ");
+  const emergency = [p.emergency_name, p.emergency_relation ? `(${p.emergency_relation})` : "", p.emergency_phone].filter(Boolean).join(" ");
+  const rows: [string, string][] = [
+    ["Patient ID (UHID)", val(p.patient_id)], ["Name", val(p.name)], ["Age / Gender", val(ageGender)],
+    ["Date of birth", p.dob ? fmtDate(p.dob) : ""], ["Blood group", val(p.blood_group)], ["Weight / Height", val(body)],
+    ["Mobile", val(p.phone)], ["Email", val(p.email)], ["Marital status", val(p.marital_status)],
+    ["Nationality", val(p.nationality)], ["Allergies", val(p.allergies)], ["Emergency contact", val(emergency)],
+  ];
+  return (
+    <section className="pp-panel">
+      <h2 style={{ marginTop: 0 }}>My details</h2>
+      <dl className="pp-details">
+        {rows.filter(([, v]) => v !== "").map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
+        {val(p.address) !== "" && <div className="pp-details-wide"><dt>Address</dt><dd>{val(p.address)}</dd></div>}
+      </dl>
+      <p className="muted" style={{ marginTop: 10, fontSize: 13 }}>Something not right? Please ask the hospital front desk to update your details.</p>
+    </section>
   );
 }
 
@@ -594,5 +621,156 @@ function AccountView({ profile, onExpired }: { profile: Profile; onExpired: () =
         </form>
       </section>
     </>
+  );
+}
+
+
+// ------------------------------------------------------------- surveys --
+
+type SurveySummary = { id: number; survey_name: string; survey_type?: string; status: string; doctor_name?: string; department?: string; created_at?: string; completed_at?: string; overall_rating?: number | null };
+type SurveyQuestion = { id: number; question_text: string; question_type: "RATING" | "SINGLE_CHOICE" | "MULTI_CHOICE" | "YES_NO" | "TEXT" | string; options: string[]; is_required: boolean };
+type SurveyDetail = { id: number; survey_name: string; description?: string | null; doctor_name?: string; department?: string; questions: SurveyQuestion[] };
+type SurveyAnswer = { rating_value?: number; answer_text?: string; answer_options?: string[] };
+
+function SurveyList({ onOpen, onExpired }: { onOpen: (id: number) => void; onExpired: () => void }) {
+  const { data, error } = useLoad<{ surveys: SurveySummary[] }>("/surveys", onExpired);
+  if (error) return <p className="pp-error" role="alert">{error}</p>;
+  if (!data) return <p className="muted">Loading…</p>;
+  const open = data.surveys.filter((s) => s.status !== "COMPLETED");
+  const done = data.surveys.filter((s) => s.status === "COMPLETED");
+  return (
+    <section className="pp-panel">
+      <div className="pp-sv-head">
+        <h1>Surveys</h1>
+        <p className="muted">Your hospital would like your feedback. It takes about a minute.</p>
+      </div>
+      <h2>Waiting for your feedback ({open.length})</h2>
+      {open.length === 0 ? <p className="muted">No surveys waiting. Thank you!</p> : open.map((s) => (
+        <div key={s.id} className="pp-sv-item">
+          <div><strong>{s.survey_name}</strong><small>{[s.doctor_name, s.department].filter(Boolean).join(" · ") || "Hospital visit"} · {fmtDate(s.created_at)}</small></div>
+          <button className="pp-btn pp-primary" onClick={() => onOpen(s.id)}>Answer survey</button>
+        </div>
+      ))}
+      {done.length > 0 && <h2>Answered ({done.length})</h2>}
+      {done.map((s) => (
+        <div key={s.id} className="pp-sv-item">
+          <div><strong>{s.survey_name}</strong><small>Answered {fmtDate(s.completed_at)}{s.overall_rating ? ` · You rated ${s.overall_rating}/5` : ""}</small></div>
+          <span className="pp-sv-done">Completed</span>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+const RATING_WORDS = ["", "Poor", "Fair", "Good", "Very good", "Excellent"];
+
+function RatingStars({ value, onChange, label }: { value?: number; onChange: (n: number) => void; label: string }) {
+  return (
+    <div role="radiogroup" aria-label={label} className="pp-sv-stars">
+      {[1, 2, 3, 4, 5].map((n) => (
+        <button key={n} type="button" role="radio" aria-checked={value === n} aria-label={`${n} of 5`} onClick={() => onChange(n)}
+          className={`pp-sv-star${value && n <= value ? " on" : ""}`}>★</button>
+      ))}
+      {value ? <span className="pp-sv-rate-label">{RATING_WORDS[value]}</span> : null}
+    </div>
+  );
+}
+
+function SurveyForm({ id, onDone, onExpired }: { id: number; onDone: () => void; onExpired: () => void }) {
+  const { data, error } = useLoad<{ survey: SurveyDetail }>(`/surveys/${id}`, onExpired);
+  const [answers, setAnswers] = useState<Record<number, SurveyAnswer>>({});
+  const [overall, setOverall] = useState<number | undefined>();
+  const [comments, setComments] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [thanks, setThanks] = useState(false);
+  if (thanks) return (
+    <section className="pp-panel pp-sv-thanks">
+      <div className="pp-sv-tick" aria-hidden="true">✓</div>
+      <h1>Thank you!</h1>
+      <p className="muted">Your feedback has been sent to the hospital.</p>
+      <button className="pp-btn pp-primary" onClick={onDone}>Back to surveys</button>
+    </section>
+  );
+  if (error) return <><button className="pp-link" onClick={onDone}>← Back</button><p className="pp-error" role="alert">{error}</p></>;
+  if (!data) return <p className="muted">Loading…</p>;
+  const survey = data.survey;
+  const set = (qid: number, patch: SurveyAnswer) => setAnswers((prev) => ({ ...prev, [qid]: { ...prev[qid], ...patch } }));
+  const isAnswered = (q: SurveyQuestion) => { const a = answers[q.id]; return !!a && (a.rating_value != null || !!a.answer_text?.trim() || !!a.answer_options?.length); };
+  const required = survey.questions.filter((q) => q.is_required);
+  const doneCount = required.filter(isAnswered).length + (overall ? 1 : 0);
+  const totalCount = required.length + 1;
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setFormError(null);
+    if (!overall) { setFormError("Please give an overall rating."); return; }
+    const missing = survey.questions.findIndex((q) => q.is_required && !isAnswered(q));
+    if (missing >= 0) { setFormError(`Please answer question ${missing + 1}.`); return; }
+    setBusy(true);
+    try {
+      await patientFetch(`/surveys/${id}/respond`, { method: "POST", body: {
+        overall_rating: overall, comments: comments.trim() || undefined,
+        answers: survey.questions.map((q) => ({ question_id: q.id, ...answers[q.id] })),
+      } });
+      setThanks(true);
+    } catch (err) {
+      if (err instanceof PatientApiError && err.status === 401) onExpired(); else setFormError(errText(err));
+    } finally { setBusy(false); }
+  };
+  return (
+    <section className="pp-panel">
+      <div className="pp-sv-head">
+        <button type="button" className="pp-link" onClick={onDone} style={{ alignSelf: "flex-start" }}>← Back to surveys</button>
+        <h1>{survey.survey_name}</h1>
+        {survey.description && <p className="muted">{survey.description}</p>}
+        {(survey.doctor_name || survey.department) && (
+          <div className="pp-sv-meta">
+            {survey.doctor_name && <span className="pp-sv-chip">Dr. {survey.doctor_name}</span>}
+            {survey.department && <span className="pp-sv-chip">{survey.department}</span>}
+          </div>
+        )}
+      </div>
+      <form onSubmit={submit} className="pp-sv-form" noValidate>
+        <fieldset className="pp-sv-q pp-sv-q--hero">
+          <legend>Overall, how was your experience?<span className="pp-sv-req" aria-hidden="true">*</span></legend>
+          <RatingStars value={overall} onChange={setOverall} label="Overall rating" />
+        </fieldset>
+        {survey.questions.map((q, i) => {
+          const a = answers[q.id] || {};
+          const opts = q.question_type === "YES_NO" && q.options.length === 0 ? ["Yes", "No"] : q.options;
+          const compact = q.question_type === "YES_NO";
+          return (
+            <fieldset key={q.id} className="pp-sv-q">
+              <legend><span className="pp-sv-num">{i + 1}</span><span>{q.question_text}{q.is_required && <span className="pp-sv-req" aria-hidden="true">*</span>}</span></legend>
+              {q.question_type === "RATING" ? <RatingStars value={a.rating_value} onChange={(n) => set(q.id, { rating_value: n })} label={q.question_text} />
+                : q.question_type === "MULTI_CHOICE" ? (
+                  <div className="pp-sv-opts">{opts.map((o) => (
+                    <label key={o} className="pp-sv-opt">
+                      <input type="checkbox" checked={(a.answer_options || []).includes(o)}
+                        onChange={(e) => set(q.id, { answer_options: e.target.checked ? [...(a.answer_options || []), o] : (a.answer_options || []).filter((x) => x !== o) })} />
+                      <span>{o}</span>
+                    </label>))}</div>)
+                : q.question_type === "SINGLE_CHOICE" || q.question_type === "YES_NO" ? (
+                  <div className={`pp-sv-opts${compact ? " pp-sv-opts--row" : ""}`}>{opts.map((o) => (
+                    <label key={o} className="pp-sv-opt">
+                      <input type="radio" name={`q${q.id}`} checked={a.answer_text === o} onChange={() => set(q.id, { answer_text: o })} />
+                      <span>{o}</span>
+                    </label>))}</div>)
+                : <textarea rows={3} maxLength={2000} placeholder="Type your answer here" value={a.answer_text || ""} onChange={(e) => set(q.id, { answer_text: e.target.value })} />}
+            </fieldset>
+          );
+        })}
+        <fieldset className="pp-sv-q">
+          <legend><span>Anything else you would like to tell us? <span className="muted" style={{ fontWeight: 400 }}>(optional)</span></span></legend>
+          <textarea rows={3} maxLength={2000} placeholder="Your comments" value={comments} onChange={(e) => setComments(e.target.value)} aria-label="Additional comments" />
+        </fieldset>
+        <div className="pp-sv-actions">
+          <div className="pp-sv-progress">{doneCount} of {totalCount} required answered</div>
+          <div className="pp-sv-bar" aria-hidden="true"><span style={{ width: `${Math.round((doneCount / totalCount) * 100)}%` }} /></div>
+          {formError && <p className="pp-error" role="alert">{formError}</p>}
+          <button className="pp-btn pp-primary" type="submit" disabled={busy}>{busy ? "Sending…" : "Submit feedback"}</button>
+        </div>
+      </form>
+    </section>
   );
 }

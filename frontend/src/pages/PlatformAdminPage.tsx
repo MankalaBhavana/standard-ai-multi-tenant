@@ -454,10 +454,18 @@ export default function PlatformAdminPage() {
                 <form className="auth-form" onSubmit={(event) => {
                   event.preventDefault();
                   const form = event.currentTarget;
-                  const ids = Array.from(form.querySelectorAll<HTMLInputElement>('input[name="hospital_id"]:checked')).map((el) => Number(el.value));
-                  void run(() => platformFetch(`/api/platform/organizations/${o.id}/admins`, { method: "POST", body: {
-                    username: field(form, "username"), password: (form.elements.namedItem("password") as HTMLInputElement).value,
-                    full_name: field(form, "full_name"), email: field(form, "email"), hospital_ids: ids } }), "Group admin created.", async () => { form.reset(); await loadOrgs(); });
+                  const checked = Array.from(form.querySelectorAll<HTMLInputElement>('input[name="hospital_id"]:checked'));
+                  const ids = checked.map((el) => Number(el.value));
+                  const toAttach = checked.filter((el) => el.dataset.unassigned === "1").map((el) => el.dataset.code || "");
+                  void run(async () => {
+                    // Hospitals not yet in this organization are attached first, so they can be granted in the same step.
+                    for (const code of toAttach) {
+                      await platformFetch(`/api/platform/organizations/${o.id}/hospitals`, { method: "POST", body: { hospital_code: code } });
+                    }
+                    await platformFetch(`/api/platform/organizations/${o.id}/admins`, { method: "POST", body: {
+                      username: field(form, "username"), password: (form.elements.namedItem("password") as HTMLInputElement).value,
+                      full_name: field(form, "full_name"), email: field(form, "email"), hospital_ids: ids } });
+                  }, "Group admin created.", async () => { form.reset(); await loadOrgs(); });
                 }}>
                   <h4>Add group admin</h4>
                   <Label>Username<Input name="username" required autoComplete="off" /></Label>
@@ -466,9 +474,12 @@ export default function PlatformAdminPage() {
                   <Label>Email<Input name="email" type="email" /></Label>
                   <fieldset className="pc-checklist">
                     <legend>Hospitals they can open and manage</legend>
-                    {o.hospitals.length === 0 && <span className="muted">Add hospitals to this organization first.</span>}
+                    {o.hospitals.length === 0 && unassigned.length === 0 && <span className="muted">No hospitals available.</span>}
                     {o.hospitals.map((h) => (
                       <label key={h.id}><input type="checkbox" name="hospital_id" value={h.id} defaultChecked /> {h.name} <span className="muted">({h.code})</span></label>
+                    ))}
+                    {unassigned.map((h) => (
+                      <label key={`u${h.id}`}><input type="checkbox" name="hospital_id" value={h.id} data-unassigned="1" data-code={h.code} /> {h.name} <span className="muted">({h.code}) — will be added to this organization</span></label>
                     ))}
                   </fieldset>
                   <Button type="submit" variant="primary">Create group admin</Button>

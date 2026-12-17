@@ -486,6 +486,7 @@ def patient_dashboard(response: Response, patient: dict = Depends(ready_patient)
             notifications.append({"type": "cancelled", "message": f"A prescription from {rx.get('doctor_name') or 'your doctor'} was cancelled", "prescription_id": rx["id"]})
     return {"profile": {**_profile(patient), "patient_name": pp.patient_name(active["hospital_id"], active["hospital_patient_id"])},
             "hospital": pp.hospital_details(db, active["hospital_id"]),
+            "patient": pp.patient_details(active["hospital_id"], active["hospital_patient_id"]),
             "recent_prescriptions": recent, "recent_activity": pp.recent_activity(db, patient["id"]), "notifications": notifications}
 
 
@@ -525,3 +526,47 @@ def patient_prescription_pdf(prescription_id: int, request: Request, patient: di
     name = f"prescription-{rx.get('prescription_no') or prescription_id}.pdf".replace("/", "-").replace("\\", "-")
     return StreamingResponse(io.BytesIO(pdf), media_type="application/pdf",
                              headers={"Content-Disposition": f'attachment; filename="{name}"', "Cache-Control": "no-store"})
+
+
+# ---------------------------------------------------------------- surveys --
+
+class SurveyAnswerBody(BaseModel):
+    question_id: int
+    rating_value: Optional[float] = None
+    answer_text: Optional[str] = None
+    answer_options: Optional[list[str]] = None
+
+
+class SurveySubmitBody(BaseModel):
+    overall_rating: Optional[float] = None
+    comments: Optional[str] = None
+    answers: list[SurveyAnswerBody] = []
+
+
+@router.get("/surveys")
+def patient_surveys(response: Response, patient: dict = Depends(ready_patient)):
+    _no_store(response)
+    active = _active(patient)
+    return {"surveys": pp.list_surveys(active["hospital_id"], active["hospital_patient_id"])}
+
+
+@router.get("/surveys/{request_id}")
+def patient_survey_detail(request_id: int, response: Response, patient: dict = Depends(ready_patient)):
+    _no_store(response)
+    active = _active(patient)
+    survey = pp.get_survey(active["hospital_id"], active["hospital_patient_id"], request_id)
+    if not survey or survey["status"] not in ("NOT_SENT", "PENDING"):
+        raise HTTPException(status_code=404, detail="Survey not found or already answered.")
+    return {"survey": survey}
+
+
+@router.post("/surveys/{request_id}/respond")
+def patient_survey_respond(request_id: int, request: Request, payload: SurveySubmitBody, response: Response, patient: dict = Depends(ready_patient)):
+    _no_store(response)
+    active = _active(patient)
+    try:
+        result = pp.submit_survey(active["hospital_id"], active["hospital_patient_id"], request_id, payload.model_dump())
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    pp.audit("survey.submit", account_id=patient["id"], hospital_id=active["hospital_id"], actor="patient", ip=client_ip(request), details={"survey_request_id": request_id})
+    return {"success": True, **result}

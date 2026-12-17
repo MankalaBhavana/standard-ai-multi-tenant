@@ -20,7 +20,7 @@ CHOICE_TYPES = ("SINGLE_CHOICE", "MULTI_CHOICE")
 WHATSAPP_CATEGORIES = ("SURVEY", "DISCHARGE", "FOLLOW_UP", "REMINDER", "GENERAL")
 REQUEST_STATUSES = ("NOT_SENT", "PENDING", "COMPLETED", "CANCELLED")
 OPEN_STATUSES = ("NOT_SENT", "PENDING")
-CHANNELS = ("WHATSAPP", "PHONE", "IN_PERSON")
+CHANNELS = ("WHATSAPP", "PHONE", "IN_PERSON", "PATIENT_PORTAL")
 YES_NO_OPTIONS = ["Yes", "No"]
 
 _SEED_LOCK_KEY = 748291510
@@ -497,7 +497,7 @@ _REQUEST_SELECT = """
            COALESCE(NULLIF(r.phone, ''), NULLIF(p.phone, ''), p.family_mobile) AS phone,
            CASE WHEN NULLIF(p.phone, '') IS NOT NULL THEN p.phone_country_code ELSE p.family_country_code END AS patient_phone_country_code,
            r.encounter_type, r.encounter_id, r.encounter_label, r.doctor_name, r.department,
-           r.whatsapp_template_id, r.message, r.status, r.send_count, r.sent_at, r.sent_by,
+           r.whatsapp_template_id, r.delivery_channel, r.message, r.status, r.send_count, r.sent_at, r.sent_by,
            r.completed_at, r.cancelled_at, r.created_by, r.created_at,
            resp.id AS response_id, resp.overall_rating::float AS overall_rating, resp.comments,
            resp.channel, resp.submitted_at, resp.recorded_by,
@@ -622,7 +622,11 @@ def create_survey_requests(db: Session, hospital_id: int, payload: dict, usernam
         raise ValueError("Select at least one patient.")
     if len(patient_ids) > 500:
         raise ValueError("You can queue at most 500 patients at a time.")
-    wa_id = _parse_int(payload.get("whatsapp_template_id"), "WhatsApp template")
+    delivery = _clean(payload.get("delivery_channel") or "WHATSAPP").upper()
+    if delivery not in ("WHATSAPP", "PATIENT_PORTAL"):
+        raise ValueError("Delivery must be WhatsApp or Patient portal.")
+    portal = delivery == "PATIENT_PORTAL"
+    wa_id = None if portal else _parse_int(payload.get("whatsapp_template_id"), "WhatsApp template")
     if wa_id and not _row(db, "SELECT id FROM reach_whatsapp_templates WHERE id = :id AND hospital_id = :hid AND NOT is_deleted",
                           {"id": wa_id, "hid": hospital_id}):
         raise ValueError("WhatsApp template not found.")
@@ -639,9 +643,13 @@ def create_survey_requests(db: Session, hospital_id: int, payload: dict, usernam
             continue
         new_id = db.execute(text("""
             INSERT INTO reach_survey_requests (hospital_id, template_id, patient_id, encounter_type, encounter_id, encounter_label,
-                                               doctor_name, department, phone, whatsapp_template_id, message, created_by)
-            VALUES (:hid, :tid, :pid, :etype, :eid, :elabel, :doctor, :dept, :phone, :wa, :msg, :user) RETURNING id
+                                               doctor_name, department, phone, whatsapp_template_id, message, created_by,
+                                               delivery_channel, status, sent_at, sent_by, send_count)
+            VALUES (:hid, :tid, :pid, :etype, :eid, :elabel, :doctor, :dept, :phone, :wa, :msg, :user,
+                    :delivery, :status, CASE WHEN :portal THEN CURRENT_TIMESTAMP END, CASE WHEN :portal THEN :user END,
+                    CASE WHEN :portal THEN 1 ELSE 0 END) RETURNING id
         """), {
+            "delivery": delivery, "portal": portal, "status": "PENDING" if portal else "NOT_SENT",
             "hid": hospital_id, "tid": tpl["id"], "pid": pid,
             "etype": (_clean(payload.get("encounter_type"), 20) or None) if single else None,
             "eid": _parse_int(payload.get("encounter_id"), "Encounter") if single else None,

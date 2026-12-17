@@ -11,7 +11,7 @@ export type SurveyType = "IPD" | "OPD" | "EMERGENCY" | "GENERAL";
 export type TemplateStatus = "DRAFT" | "ACTIVE" | "INACTIVE";
 export type RequestStatus = "NOT_SENT" | "PENDING" | "COMPLETED" | "CANCELLED";
 export type WhatsAppCategory = "SURVEY" | "DISCHARGE" | "FOLLOW_UP" | "REMINDER" | "GENERAL";
-export type Channel = "WHATSAPP" | "PHONE" | "IN_PERSON";
+export type Channel = "WHATSAPP" | "PHONE" | "IN_PERSON" | "PATIENT_PORTAL";
 
 export type SurveyQuestion = {
   id?: number;
@@ -145,6 +145,7 @@ export const CHANNEL_LABELS: Record<Channel, string> = {
   WHATSAPP: "WhatsApp reply",
   PHONE: "Phone call",
   IN_PERSON: "In person",
+  PATIENT_PORTAL: "Patient portal",
 };
 
 export const STATUS_META: Record<RequestStatus, { label: string; bg: string; color: string }> = {
