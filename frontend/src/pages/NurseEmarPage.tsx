@@ -357,8 +357,8 @@ export default function NurseEmarPage({ setNotice }: Props) {
   return (
     <div className="diag-page">
       <NurseAssignmentsPanel setNotice={setNotice} onAssignmentsChange={handleAssignments} />
-      <div className="diag-worklist-shell">
-        <div className="diag-card">
+      <div className="diag-worklist-shell" style={selected ? { gridTemplateColumns: "minmax(0, 1fr)" } : undefined}>
+        {!selected && <div className="diag-card">
           <div className="diag-card-header"><h3>Admitted patients</h3></div>
           <Input placeholder="Search patient, UHID, ward or bed" value={search} onChange={(e) => setSearch(e.target.value)} />
           {hasMyPatients && (
@@ -379,7 +379,7 @@ export default function NurseEmarPage({ setNotice }: Props) {
               </div>
             ))}
           </div>
-        </div>
+        </div>}
 
         <div className="diag-card">
           {!selected && <p className="muted">Select an admitted patient to view their medication schedule (eMAR).</p>}
@@ -393,6 +393,7 @@ export default function NurseEmarPage({ setNotice }: Props) {
                     <span>{selected.ward} / Bed {selected.bed_no}</span>
                   </div>
                 </div>
+                <Button size="sm" variant="secondary" onClick={() => { setSelected(null); setSearch(""); }}>← Change patient</Button>
               </div>
 
               <div className="diag-form-actions" style={{ marginBottom: "0.75rem" }}>

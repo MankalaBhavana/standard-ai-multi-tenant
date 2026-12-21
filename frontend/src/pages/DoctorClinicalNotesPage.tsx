@@ -151,7 +151,7 @@ export default function DoctorClinicalNotesPage({ setNotice, scopedDoctor, isNur
       const data = await apiFetch<{ patients?: AssignedPatient[] }>("/api/doctor-notes/my-patients");
       const list = data.patients || [];
       setPatients(list);
-      setSelectedId((current) => (current && list.some((p) => p.admission_id === current) ? current : list[0]?.admission_id ?? null));
+      setSelectedId((current) => (current && list.some((p) => p.admission_id === current) ? current : null));
     } catch (error) {
       reportError(setNotice, error as { message?: string; status?: number }, "Unable to load your admitted patients.");
     } finally {
@@ -309,8 +309,8 @@ export default function DoctorClinicalNotesPage({ setNotice, scopedDoctor, isNur
         )}
       </div>
 
-      <div className="dcn-workbench">
-        <div style={{ background: "#fff", border: "1px solid #e2e8f0", borderRadius: 14, padding: 14 }}>
+      <div className="dcn-workbench" style={selected ? { gridTemplateColumns: "minmax(0, 1fr)" } : undefined}>
+        {!selected && <div style={{ background: "#fff", border: "1px solid #e2e8f0", borderRadius: 14, padding: 14 }}>
           <div style={{ fontSize: 12, fontWeight: 800, color: "#334155", textTransform: "uppercase", marginBottom: 8 }}>
             {scopedDoctor ? `My admitted patients (${patients.length})` : `Admitted patients (${patients.length})`}
           </div>
@@ -344,7 +344,7 @@ export default function DoctorClinicalNotesPage({ setNotice, scopedDoctor, isNur
               );
             })}
           </div>
-        </div>
+        </div>}
 
         <div style={{ display: "grid", gap: 16, minWidth: 0 }}>
           {!selected && <div style={{ background: "#fff", border: "1px solid #e2e8f0", borderRadius: 14, padding: 24, color: "#94a3b8" }}>Select a patient to record or review clinical notes.</div>}
@@ -359,7 +359,10 @@ export default function DoctorClinicalNotesPage({ setNotice, scopedDoctor, isNur
                     </div>
                     {selected.reason && <div style={{ fontSize: 12.5, color: "#334155", marginTop: 2 }}>Reason for admission: {selected.reason}</div>}
                   </div>
-                  {editingId && <span style={{ fontSize: 12, fontWeight: 700, color: "#b45309" }}>Editing an earlier note</span>}
+                  <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+                    {editingId && <span style={{ fontSize: 12, fontWeight: 700, color: "#b45309" }}>Editing an earlier note</span>}
+                    <Button type="button" variant="secondary" onClick={() => { setSelectedId(null); setSearch(""); }}>← Change patient</Button>
+                  </div>
                 </div>
 
                 <div style={{ display: "grid", gap: 12 }}>

@@ -8908,6 +8908,12 @@ def settle_inpatient_discharge(db, data, username):
         paid_amount = 0.0
         due_amount = insurer_due
         invoice_status = "due" if insurer_due > 0 else "paid"
+    elif data.get("pay_later"):
+        # Discharge now, collect later from Patient Bills & Payments: the balance stays on the invoice as due.
+        due_amount = paid_amount
+        paid_amount = 0.0
+        invoice_status = "due" if due_amount > 0 else "paid"
+    pay_later = bool(data.get("pay_later")) and not bill_to_insurer
 
     now_str = datetime.now().strftime("%Y%m%d%H%M%S")
     invoice_no = f"INV-DIS-{now_str}"
@@ -9058,6 +9064,8 @@ def settle_inpatient_discharge(db, data, username):
         "claim_id": claim_id,
         "preview": preview,
         "total_amount": total_amount,
+        "pay_later": pay_later,
+        "due_amount": due_amount,
         "paid_amount": paid_amount,
         "discount": discount,
         "advance_paid": advance_paid,

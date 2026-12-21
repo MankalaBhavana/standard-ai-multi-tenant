@@ -89,6 +89,7 @@ export default function InpatientPatientsPage({ setNotice, onNavigate }: Props) 
     return_excess: true,
     refund_method: "",
     payment_mode: "",
+    pay_choice: "" as "" | "now" | "later",
     notes: "Discharged in stable condition",
   });
   const [submittingDischarge, setSubmittingDischarge] = useState(false);
@@ -169,6 +170,7 @@ export default function InpatientPatientsPage({ setNotice, onNavigate }: Props) 
       refund_method: "",
       // An insured stay is billed to the insurer; nothing is collected from the patient by default.
       payment_mode: bed.payer_type === "insurance" ? "insurance" : "",
+      pay_choice: (bed.payer_type === "insurance" ? "now" : "") as "" | "now" | "later",
       notes: "Discharged in stable condition",
     });
     setLoadingDischargePreview(true);
@@ -187,7 +189,11 @@ export default function InpatientPatientsPage({ setNotice, onNavigate }: Props) 
     if (dischargePreview) {
       const adv = advanceFigures(dischargePreview, dischargeForm.discount);
       const toCollect = Math.max(0, dischargePreview.grand_total - (Number(dischargeForm.discount) || 0) - adv.applied);
-      if (toCollect > 0 && !dischargeForm.payment_mode) {
+      if (toCollect > 0 && dischargeForm.payment_mode !== "insurance" && !dischargeForm.pay_choice) {
+        setNotice({ type: "warning", message: "Choose whether to pay here or at Patient Bills & Payments." });
+        return;
+      }
+      if (toCollect > 0 && dischargeForm.pay_choice === "now" && !dischargeForm.payment_mode) {
         setNotice({ type: "warning", message: "Please select a payment mode for the balance collected now." });
         return;
       }
@@ -206,7 +212,8 @@ export default function InpatientPatientsPage({ setNotice, onNavigate }: Props) 
             discount: Number(dischargeForm.discount) || 0,
             return_excess: dischargeForm.return_excess,
             refund_method: dischargeForm.refund_method,
-            payment_mode: dischargeForm.payment_mode,
+            payment_mode: dischargeForm.pay_choice === "later" && dischargeForm.payment_mode !== "insurance" ? "" : dischargeForm.payment_mode,
+            pay_later: dischargeForm.pay_choice === "later" && dischargeForm.payment_mode !== "insurance",
             notes: dischargeForm.notes,
           }),
         }
@@ -216,7 +223,7 @@ export default function InpatientPatientsPage({ setNotice, onNavigate }: Props) 
         type: "success",
         message: res.billed_to_insurer
           ? `${bed.patient_name} discharged from ${bed.ward} / ${bed.room_no} / ${bed.bed_no}. Invoice ${res.invoice_no} for ₹${res.total_amount.toFixed(2)} billed to ${res.insurer_name || "the insurer"} (₹${Number(res.insurer_due || 0).toFixed(2)} due from the insurer, nothing collected now).${advanceNote}`
-          : `${bed.patient_name} discharged from ${bed.ward} / ${bed.room_no} / ${bed.bed_no}. Invoice ${res.invoice_no} generated for ₹${res.total_amount.toFixed(2)} (₹${res.paid_amount.toFixed(2)} collected now).${advanceNote}`,
+          : `${bed.patient_name} discharged from ${bed.ward} / ${bed.room_no} / ${bed.bed_no}. Invoice ${res.invoice_no} generated for ₹${res.total_amount.toFixed(2)} (${res.paid_amount > 0 || !(res as { pay_later?: boolean }).pay_later ? `₹${res.paid_amount.toFixed(2)} collected now` : "balance to be paid in Patient Bills & Payments"}).${advanceNote}`,
       });
       setViewPatient(null);
       setDischargeStep("view");
@@ -482,7 +489,18 @@ export default function InpatientPatientsPage({ setNotice, onNavigate }: Props) 
                   );
                 })()}
 
-                <div>
+<div className="dc-pay-choice">
+                  <Label>How will the balance be paid?</Label>
+                  <label className={`dc-pay-opt${dischargeForm.pay_choice === "now" ? " is-on" : ""}`}>
+                    <input type="radio" name="discharge-pay-choice" checked={dischargeForm.pay_choice === "now"} onChange={() => setDischargeForm((p) => ({ ...p, pay_choice: "now" }))} />
+                    <span><strong>Pay here</strong><small>Collect the payment now</small></span>
+                  </label>
+                  <label className={`dc-pay-opt${dischargeForm.pay_choice === "later" ? " is-on" : ""}`}>
+                    <input type="radio" name="discharge-pay-choice" checked={dischargeForm.pay_choice === "later"} onChange={() => setDischargeForm((p) => ({ ...p, pay_choice: "later", payment_mode: p.payment_mode === "insurance" ? "insurance" : "" }))} />
+                    <span><strong>Pay at Patient Bills &amp; Payments</strong><small>Discharge now, the bill stays due</small></span>
+                  </label>
+                </div>
+                {dischargeForm.pay_choice === "now" && <div>
                   <Label>{dischargeForm.payment_mode === "insurance" ? "Payment mode" : "Payment mode for balance collected now"}</Label>
                   <Select value={dischargeForm.payment_mode} onChange={(e) => setDischargeForm((p) => ({ ...p, payment_mode: e.target.value }))}>
                     <option value="">Select payment mode</option>
@@ -497,7 +515,7 @@ export default function InpatientPatientsPage({ setNotice, onNavigate }: Props) 
                     <option value="bank_transfer">Bank Transfer</option>
                     <option value="cheque">Cheque</option>
                   </Select>
-                </div>
+                </div>}
 
                 <div>
                   <Label>Discharge notes</Label>
@@ -512,6 +530,8 @@ export default function InpatientPatientsPage({ setNotice, onNavigate }: Props) 
                       <strong>₹{Math.max(0, dischargePreview.grand_total - (Number(dischargeForm.discount) || 0) - advanceFigures(dischargePreview, dischargeForm.discount).applied).toFixed(2)}</strong>.
                       Nothing is collected from the patient now; a claim is raised and the insurer's payment is recorded later in Insurance Claims.
                     </>
+                  ) : dischargeForm.pay_choice === "later" ? (
+                    <>Balance to pay later at Patient Bills &amp; Payments: <strong>₹{Math.max(0, dischargePreview.grand_total - (Number(dischargeForm.discount) || 0) - advanceFigures(dischargePreview, dischargeForm.discount).applied).toFixed(2)}</strong>. Nothing is collected now.</>
                   ) : (
                     <>Amount to collect now: <strong>₹{Math.max(0, dischargePreview.grand_total - (Number(dischargeForm.discount) || 0) - advanceFigures(dischargePreview, dischargeForm.discount).applied).toFixed(2)}</strong>.</>
                   )}{" "}
