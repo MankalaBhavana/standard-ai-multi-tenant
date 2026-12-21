@@ -124,6 +124,11 @@ const PORTAL_SECTIONS: [string, string, string][] = [
   ["bills", "Bills", "Every bill with its items and payments, printable by the patient."],
   ["surveys", "Surveys", "Feedback surveys sent to the patient portal."],
   ["details", "My details", "The patient's registration details on the dashboard."],
+  ["lab_reports", "Lab & imaging reports", "Tests ordered for the patient with their progress and report status."],
+  ["appointments", "Appointments & visits", "Past and upcoming appointments with doctor, department and status."],
+  ["vitals", "Vitals", "BP, pulse, temperature, SpO2, weight and height recorded for the patient."],
+  ["pharmacy", "Pharmacy purchases", "Medicines dispensed to the patient with quantity and amount."],
+  ["discharge", "Admissions & discharge", "Inpatient stays with admit / discharge dates, ward, bed and doctor."],
 ];
 const PORTAL_DETAIL_FIELDS: [string, string][] = [
   ["age_gender", "Age / Gender"], ["dob", "Date of birth"], ["blood_group", "Blood group"], ["body", "Weight / Height"],

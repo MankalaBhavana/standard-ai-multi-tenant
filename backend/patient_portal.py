@@ -760,7 +760,8 @@ def submit_survey(hospital_id: int, hospital_patient_id: str, request_id: int, p
 # a hidden section / field is never sent to the browser at all (not merely hidden by the page).
 
 DEFAULT_VISIBILITY = {
-    "sections": {"prescriptions": True, "bills": True, "surveys": True, "details": True},
+    "sections": {"prescriptions": True, "bills": True, "surveys": True, "details": True,
+                 "lab_reports": False, "appointments": False, "vitals": False, "pharmacy": False, "discharge": False},
     "detail_fields": {"age_gender": True, "dob": True, "blood_group": True, "body": True, "phone": True, "email": True,
                       "marital_status": True, "nationality": True, "allergies": True, "emergency": True},
     "bill_options": {"items": True, "payments": True},
@@ -820,6 +821,56 @@ def filter_details(details: Optional[dict], vis: dict) -> Optional[dict]:
             for k in keys:
                 out[k] = None
     return out
+
+
+# Optional record lists a hospital can choose to share with patients (all off until the hospital switches them on).
+RECORD_KINDS = {
+    "lab_reports": ("Lab & Imaging Reports", ["Date", "Order", "Test", "Department", "Status", "Report"],
+        """SELECT o.created_at, o.order_no, oi.service_name, oi.department_type, oi.progress_status,
+                  COALESCE((SELECT r.status FROM diag_reports r WHERE r.order_item_id = oi.id ORDER BY r.version DESC LIMIT 1), 'Pending')
+           FROM diag_orders o JOIN diag_order_items oi ON oi.order_id = o.id
+           WHERE o.patient_id = :p AND oi.cancelled_at IS NULL ORDER BY o.created_at DESC, oi.id LIMIT 300"""),
+    "appointments": ("Appointments & Visits", ["Date", "Token", "Visit type", "Department", "Doctor", "Status"],
+        """SELECT appointment_date, COALESCE(CAST(token_no AS TEXT), '—'), visit_type, COALESCE(department, '—'), COALESCE(doctor_name, '—'), status
+           FROM appointments WHERE patient_id = :p ORDER BY appointment_date DESC LIMIT 300"""),
+    "vitals": ("Vitals", ["Recorded at", "BP", "Pulse (bpm)", "Temp (°F)", "SpO2 (%)", "Weight (kg)", "Height (cm)"],
+        """SELECT COALESCE(recorded_at, record_time, created_at), COALESCE(bp, '—'), pulse, temperature, spo2, weight, height
+           FROM patient_vitals WHERE patient_id = :p ORDER BY COALESCE(recorded_at, record_time, created_at) DESC LIMIT 300"""),
+    "pharmacy": ("Pharmacy Purchases", ["Date", "Medicine", "Qty", "Amount", "GST / Tax", "Total"],
+        """SELECT ps.sold_at, ps.medicine_name, ps.quantity, ps.amount,
+                  ROUND(CAST(CASE WHEN i.subtotal > 0 AND i.tax > 0 THEN (ps.amount / i.subtotal) * i.tax ELSE COALESCE(i.tax, 0) END AS NUMERIC), 2),
+                  ROUND(CAST(ps.amount + CASE WHEN i.subtotal > 0 AND i.tax > 0 THEN (ps.amount / i.subtotal) * i.tax ELSE COALESCE(i.tax, 0) END AS NUMERIC), 2)
+           FROM pharmacy_sales ps LEFT JOIN invoices i ON i.id = ps.invoice_id
+           WHERE ps.patient_id = :p ORDER BY ps.sold_at DESC LIMIT 300"""),
+    "discharge": ("Admissions & Discharge", ["Admission", "Admitted", "Discharged", "Ward / Bed", "Doctor"],
+        """SELECT 'ADM-' || a.id, a.admission_date, COALESCE(CAST(a.discharge_date AS TEXT), 'Admitted'),
+                  COALESCE(ba.ward, '') || CASE WHEN ba.bed_no IS NOT NULL THEN ' / ' || ba.bed_no ELSE '' END, COALESCE(ba.assigned_doctor, '')
+           FROM admissions a
+           LEFT JOIN LATERAL (SELECT ward, bed_no, assigned_doctor FROM bed_allocations WHERE admission_id = a.id
+                              ORDER BY (status = 'active') DESC, allocated_at DESC LIMIT 1) ba ON TRUE
+           WHERE a.patient_id = :p AND COALESCE(a.notes, '') != 'Initial registration' ORDER BY a.admission_date DESC LIMIT 300"""),
+}
+
+
+def list_records(hospital_id: int, hospital_patient_id: str, kind: str) -> dict:
+    from database import db_session
+    title, columns, sql = RECORD_KINDS[kind]
+    with db_session(hospital_id=hospital_id) as hdb:
+        rows = hdb.execute(text(sql), {"p": hospital_patient_id}).fetchall()
+
+    def fmt(v):
+        if v is None:
+            return ""
+        if hasattr(v, "hour"):
+            return v.isoformat(sep=" ", timespec="minutes")
+        if hasattr(v, "isoformat"):
+            return v.isoformat()
+        if isinstance(v, float):
+            return round(v, 2)
+        if hasattr(v, "as_tuple"):  # Decimal
+            return float(v)
+        return v
+    return {"title": title, "columns": columns, "rows": [[fmt(c) for c in r] for r in rows]}
 
 
 def list_bills(hospital_id: int, hospital_patient_id: str, vis: dict) -> dict:

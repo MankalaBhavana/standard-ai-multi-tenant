@@ -505,6 +505,17 @@ def patient_visibility(response: Response, patient: dict = Depends(ready_patient
     return {"visibility": pp.get_visibility(_active(patient)["hospital_id"])}
 
 
+@router.get("/records/{kind}")
+def patient_records(kind: str, response: Response, patient: dict = Depends(ready_patient), db: Session = Depends(get_control_db)):
+    _no_store(response)
+    if kind not in pp.RECORD_KINDS:
+        raise HTTPException(status_code=404, detail="Unknown record type.")
+    active = _active(patient)
+    _require_section(active, kind)
+    data = pp.list_records(active["hospital_id"], active["hospital_patient_id"], kind)
+    return {"hospital": pp.hospital_details(db, active["hospital_id"]), **data}
+
+
 @router.get("/bills")
 def patient_bills(response: Response, patient: dict = Depends(ready_patient), db: Session = Depends(get_control_db)):
     _no_store(response)

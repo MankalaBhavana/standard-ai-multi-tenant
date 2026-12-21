@@ -24,11 +24,11 @@ type RxPayload = { hospital: Hospital; prescription: RxDetail; branding: Brandin
 type Hospital = { id: number; name: string; title?: string; code?: string; footer?: string };
 type PatientInfo = { patient_id: string; name?: string | null; dob?: string | null; age?: number | string | null; gender?: string | null; blood_group?: string | null; marital_status?: string | null; nationality?: string | null; phone?: string | null; email?: string | null; address?: string | null; allergies?: string | null; weight?: number | string | null; height?: number | string | null; emergency_name?: string | null; emergency_relation?: string | null; emergency_phone?: string | null };
 type Dashboard = { profile: Profile; hospital: Hospital; patient?: PatientInfo | null; recent_prescriptions: RxSummary[]; recent_activity: { action: string; created_at: string }[]; notifications: { type: string; message: string; prescription_id: number }[] };
-type Visibility = { sections: Record<"prescriptions" | "bills" | "surveys" | "details", boolean>; detail_fields: Record<string, boolean>; bill_options: Record<string, boolean> };
+type Visibility = { sections: Record<string, boolean>; detail_fields: Record<string, boolean>; bill_options: Record<string, boolean> };
 type PortalBill = { id: number; invoice_no: string; module: string; date: string; created_at?: string; total_amount: number; paid_amount: number; due_amount: number; payment_status?: string; items: { name: string; quantity: number; amount: number }[]; payments: { receipt_no?: string; payment_mode?: string; reference?: string; amount: number; created_at?: string }[]; [k: string]: any };
 type BillsPayload = { hospital: Hospital; branding: BrandingConfig; bills: PortalBill[]; patient: { patient_id: string; name?: string; age?: number; gender?: string; phone?: string } | null };
-const ALL_VISIBLE: Visibility = { sections: { prescriptions: true, bills: true, surveys: true, details: true }, detail_fields: {}, bill_options: {} };
-type View = { name: "bills" } | { name: "dashboard" } | { name: "prescriptions" } | { name: "prescription"; id: number } | { name: "surveys" } | { name: "survey"; id: number } | { name: "account" };
+const ALL_VISIBLE: Visibility = { sections: { prescriptions: true, bills: true, surveys: true, details: true, lab_reports: false, appointments: false, vitals: false, pharmacy: false, discharge: false }, detail_fields: {}, bill_options: {} };
+type View = { name: "bills" } | { name: "dashboard" } | { name: "prescriptions" } | { name: "prescription"; id: number } | { name: "surveys" } | { name: "survey"; id: number } | { name: "account" } | { name: "records"; kind: string };
 
 const fmtDate = (v?: string | null) => (v ? new Date(v).toLocaleDateString(undefined, { day: "2-digit", month: "short", year: "numeric" }) : "-");
 const fmtTime = (v?: string | null) => (v ? new Date(v).toLocaleString(undefined, { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "-");
@@ -387,16 +387,24 @@ function PortalApp() {
   };
 
   const activeHospital = profile.hospitals.find((h) => h.hospital_id === profile.active_hospital_id) || profile.hospitals[0];
+  // Care journey first (visits -> vitals -> prescriptions -> tests -> medicines -> stays), then money and feedback, then the account.
+  const recordTab = (k: string) => RECORD_NAV.filter(([key]) => key === k && visibility.sections[k]).map(([key, label]) => [`records:${key}` as any, label] as [View["name"], string]);
   const nav: [View["name"], string][] = [
     ["dashboard", "Dashboard"],
+    ...recordTab("appointments"),
+    ...recordTab("vitals"),
     ...(visibility.sections.prescriptions ? [["prescriptions", "My Prescriptions"] as [View["name"], string]] : []),
+    ...recordTab("lab_reports"),
+    ...recordTab("pharmacy"),
+    ...recordTab("discharge"),
     ...(visibility.sections.bills ? [["bills", "My Bills"] as [View["name"], string]] : []),
     ...(visibility.sections.surveys ? [["surveys", "Surveys"] as [View["name"], string]] : []),
     ["account", "Account"],
   ];
   const hiddenView = (view.name === "prescriptions" || view.name === "prescription") ? !visibility.sections.prescriptions
     : view.name === "bills" ? !visibility.sections.bills
-    : (view.name === "surveys" || view.name === "survey") ? !visibility.sections.surveys : false;
+    : (view.name === "surveys" || view.name === "survey") ? !visibility.sections.surveys
+    : view.name === "records" ? !visibility.sections[view.kind] : false;
   return (
     <div className="pp-app">
       <header className="pp-top">
@@ -413,7 +421,7 @@ function PortalApp() {
       </header>
       <nav className="pp-nav" aria-label="Patient portal">
         {nav.map(([name, label]) => (
-          <button key={name} aria-current={view.name === name || (name === "prescriptions" && view.name === "prescription") || (name === "surveys" && view.name === "survey") ? "page" : undefined} onClick={() => setView({ name } as View)}>{label}</button>
+          <button key={name} aria-current={(view.name === "records" && name === (`records:${view.kind}` as any)) || view.name === name || (name === "prescriptions" && view.name === "prescription") || (name === "surveys" && view.name === "survey") ? "page" : undefined} onClick={() => setView((String(name).startsWith("records:") ? { name: "records", kind: String(name).slice(8) } : { name }) as View)}>{label}</button>
         ))}
       </nav>
       <main className="pp-main">
@@ -422,7 +430,8 @@ function PortalApp() {
           <section className="pp-panel"><h2>No hospital access yet</h2><p>Your account is not linked to any hospital right now. Please contact your hospital to have access activated.</p></section>
         ) : hiddenView ? (
           <section className="pp-panel"><h2>Not available</h2><p>Your hospital has not enabled this section in the Patient Portal.</p></section>
-        ) : view.name === "bills" ? <BillsView key={profile.active_hospital_id} onExpired={expired} />
+        ) : view.name === "records" ? <RecordsView key={`${profile.active_hospital_id}-${view.kind}`} kind={view.kind} onExpired={expired} />
+          : view.name === "bills" ? <BillsView key={profile.active_hospital_id} onExpired={expired} />
           : view.name === "dashboard" ? <DashboardView key={`${profile.active_hospital_id}-${JSON.stringify(visibility.sections)}`} visibility={visibility} onOpen={(id) => setView({ name: "prescription", id })} onList={() => setView({ name: "prescriptions" })} onExpired={expired} />
           : view.name === "prescriptions" ? <PrescriptionList key={profile.active_hospital_id} onOpen={(id) => setView({ name: "prescription", id })} onExpired={expired} />
           : view.name === "prescription" ? <PrescriptionView key={`${profile.active_hospital_id}-${view.id}`} id={view.id} onBack={() => setView({ name: "prescriptions" })} onExpired={expired} />
@@ -828,6 +837,44 @@ function printPortalBills(data: BillsPayload, bills: PortalBill[]) {
     .pl{display:flex;align-items:center;gap:14px;border-bottom:2px solid #000;padding-bottom:10px;margin-bottom:14px}
     .pl img{height:64px;max-width:200px;object-fit:contain}.pl b{font-size:20px;font-family:Arial,sans-serif}</style></head>
     <body><div class="pl" data-hospai-shared-print-shell>${logo ? `<img src="${esc(logo)}" alt=""/>` : ""}<b>${esc(title || "")}</b></div>${inner}</body></html>`);
+}
+
+const RECORD_NAV: [string, string][] = [["lab_reports", "Lab Reports"], ["appointments", "Appointments"], ["vitals", "Vitals"], ["pharmacy", "Pharmacy"], ["discharge", "Admissions"]];
+
+function RecordsView({ kind, onExpired }: { kind: string; onExpired: () => void }) {
+  const { data, error } = useLoad<{ hospital: Hospital; title: string; columns: string[]; rows: (string | number)[][] }>(`/records/${kind}`, onExpired);
+  if (error) return <p className="pp-error" role="alert">{error}</p>;
+  if (!data) return <p className="muted">Loading…</p>;
+  const isMoney = (c: string) => /^(amount|gst|total)/i.test(c);
+  // Pharmacy purchases: a "Total <date>" row after the last purchase of each day (Qty, Amount, GST and Total summed).
+  const shown: { row: (string | number)[]; total: boolean }[] = [];
+  if (kind === "pharmacy") {
+    let acc = data.columns.map(() => 0);
+    data.rows.forEach((row, i) => {
+      const day = String(row[0] || "").slice(0, 10);
+      shown.push({ row, total: false });
+      row.forEach((v, ci) => { if ((isMoney(data.columns[ci]) || /^qty/i.test(data.columns[ci])) && typeof v === "number") acc[ci] += v; });
+      const next = i + 1 < data.rows.length ? String(data.rows[i + 1][0] || "").slice(0, 10) : null;
+      if (next !== day) {
+        shown.push({ total: true, row: data.columns.map((c, ci) => (ci === 0 ? `Total ${day}` : isMoney(c) || /^qty/i.test(c) ? Math.round(acc[ci] * 100) / 100 : "")) });
+        acc = data.columns.map(() => 0);
+      }
+    });
+  } else data.rows.forEach((row) => shown.push({ row, total: false }));
+  return (
+    <section className="pp-panel">
+      <h1>{data.title}</h1>
+      <p className="muted">From {data.hospital.title || data.hospital.name}.</p>
+      {data.rows.length === 0 ? <p className="muted">No records yet.</p> : (
+        <div style={{ overflowX: "auto" }}>
+          <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 14 }}>
+            <thead><tr>{data.columns.map((c) => <th key={c} style={{ textAlign: isMoney(c) ? "right" : "left", padding: "8px 10px", borderBottom: "2px solid #e2e8f0", whiteSpace: "nowrap" }}>{c}</th>)}</tr></thead>
+            <tbody>{shown.map(({ row: r, total }, i) => <tr key={i} style={total ? { background: "#f1f5f9" } : undefined}>{r.map((v, j) => <td key={j} style={{ padding: "8px 10px", borderBottom: "1px solid #f1f5f9", textAlign: isMoney(data.columns[j]) ? "right" : "left", fontWeight: total || /^total/i.test(data.columns[j]) ? 700 : 400 }}>{v === "" ? "—" : /^(amount|gst|total)/i.test(data.columns[j]) && typeof v === "number" ? rupees(v) : v}</td>)}</tr>)}</tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
 }
 
 function BillsView({ onExpired }: { onExpired: () => void }) {
