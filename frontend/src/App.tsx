@@ -13,8 +13,9 @@ import SessionTimeoutWarning from "./components/SessionTimeoutWarning";
 import ConfirmDialog from "./components/ui/ConfirmDialog";
 import { Button, Container } from "./components/ui";
 import AddPatientPage from "./pages/AddPatientPage";
+import PatientRegistrationHub from "./pages/PatientRegistrationHub";
 import AdminPage from "./pages/AdminPage";
-import OpPage from "./pages/OpPage";
+import MasterSetupPage from "./pages/MasterSetupPage";
 import OpQueuePage from "./pages/OpQueuePage";
 import DashboardPage from "./pages/DashboardPage";
 import AnalysisPage from "./pages/AnalysisPage";
@@ -443,7 +444,7 @@ const PAGE_SUBTITLES: Record<string, string> = {
   "reach-survey-templates": "Create survey questions and answer options.",
   "reach-whatsapp-templates": "Reusable WhatsApp messages for surveys, reminders and follow-ups.",
   "reach-survey-reports": "Detailed patient feedback reports and exports.",
-  "op-desk": "Manage doctors and outpatient schedules.",
+  "op-desk": "Master setup: doctor scheduling and the services price list.",
   "doctor-prescription": "Create branded prescriptions with medicines, lab tests, advice, and follow-up.",
   "ip-admission": "Admit patient and request bed allocation.",
   "bed-management": "Monitor and allocate hospital beds.",
@@ -1668,6 +1669,7 @@ function App() {
         )}
 
         {page === "add" && (
+          <PatientRegistrationHub setNotice={setNotice} canBill={hasPermission("billing.write")}>
           <AddPatientPage
             key={pageKeys[page] || 0}
             ocrLanguage={ocrLanguage}
@@ -1677,6 +1679,7 @@ function App() {
             onDocumentSaved={refreshPatientData}
             onNavigate={navigateToPage}
           />
+          </PatientRegistrationHub>
         )}
 
         {page === "pre-booking" && (
@@ -1696,7 +1699,7 @@ function App() {
             scopedDoctor={scopedDoctor}
           />
         )}
-        {page === "op-desk" && hasPermission("patients.read") && <OpPage key={pageKeys[page] || 0} setNotice={setNotice} canEdit={hasPermission("patients.write")} />}
+        {page === "op-desk" && hasPermission("patients.read") && <MasterSetupPage key={pageKeys[page] || 0} setNotice={setNotice} canEdit={hasPermission("patients.write")} />}
         {page === "doctor-prescription" && (
           <DoctorPrescriptionPage
             key={pageKeys[page] || 0}

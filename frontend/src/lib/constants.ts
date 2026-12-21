@@ -34,7 +34,7 @@ export const NAV_ITEMS: NavItem[] = [
   { id: "analytics", label: "Analysis", group: "overview", module: "analytics", permission: "reports.read", deniedHint: "You do not have permission to access this module." },
 
   // 2. OP Management
-  { id: "op-desk", label: "Doctor Scheduling", group: "op-management", module: "doctor-scheduling", permission: "patients.read", deniedHint: "You do not have permission to access this module." },
+  { id: "op-desk", label: "Master Setup", group: "op-management", module: "doctor-scheduling", permission: "patients.read", deniedHint: "You do not have permission to access this module." },
   { id: "pre-booking", label: "Pre-booking", group: "op-management", module: "pre-booking", permission: "patients.read", deniedHint: "You do not have permission to access Pre-booking." },
   { id: "add", label: "Patient Registration", group: "op-management", module: "patient-registration", permission: "patients.write", deniedHint: "You do not have permission to access this module." },
   { id: "op-queue-management", label: "Queue Management", group: "op-management", module: "queue-management", permission: "patients.read", deniedHint: "You do not have permission to access this module." },

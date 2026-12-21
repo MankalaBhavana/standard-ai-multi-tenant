@@ -753,3 +753,95 @@ def submit_survey(hospital_id: int, hospital_patient_id: str, request_id: int, p
             "request_id": int(request_id), "overall_rating": payload.get("overall_rating"), "comments": payload.get("comments"),
             "answers": payload.get("answers") or [], "channel": "PATIENT_PORTAL",
         }, "patient-portal")
+
+
+# ------------------------------------------------------------ visibility --
+# The hospital decides what its patients see in the portal. Everything is visible until an admin switches it off, and
+# a hidden section / field is never sent to the browser at all (not merely hidden by the page).
+
+DEFAULT_VISIBILITY = {
+    "sections": {"prescriptions": True, "bills": True, "surveys": True, "details": True},
+    "detail_fields": {"age_gender": True, "dob": True, "blood_group": True, "body": True, "phone": True, "email": True,
+                      "marital_status": True, "nationality": True, "allergies": True, "emergency": True},
+    "bill_options": {"items": True, "payments": True},
+}
+_DETAIL_FIELD_KEYS = {
+    "age_gender": ("age", "gender"), "dob": ("dob",), "blood_group": ("blood_group",), "body": ("weight", "height"),
+    "phone": ("phone",), "email": ("email",), "marital_status": ("marital_status",), "nationality": ("nationality",),
+    "allergies": ("allergies",), "emergency": ("emergency_name", "emergency_relation", "emergency_phone"),
+}
+
+
+def merge_visibility(stored: Optional[dict]) -> dict:
+    out = {group: dict(values) for group, values in DEFAULT_VISIBILITY.items()}
+    for group, values in (stored or {}).items():
+        if group in out and isinstance(values, dict):
+            for key, flag in values.items():
+                if key in out[group]:
+                    out[group][key] = bool(flag)
+    return out
+
+
+def read_visibility(db: Session, hospital_id: int) -> dict:
+    import json
+    row = db.execute(text("SELECT value FROM patient_portal_settings WHERE hospital_id = :h AND key = 'visibility'"), {"h": hospital_id}).first()
+    try:
+        return merge_visibility(json.loads(row[0]) if row else None)
+    except (ValueError, TypeError):
+        return merge_visibility(None)
+
+
+def get_visibility(hospital_id: int) -> dict:
+    from database import db_session
+    with db_session(hospital_id=hospital_id) as hdb:
+        return read_visibility(hdb, hospital_id)
+
+
+def save_visibility(db: Session, hospital_id: int, data: dict, username: Optional[str]) -> dict:
+    import json
+    merged = merge_visibility(data)
+    db.execute(text("""
+        INSERT INTO patient_portal_settings (hospital_id, key, value, updated_by, updated_at)
+        VALUES (:h, 'visibility', :v, :u, CURRENT_TIMESTAMP)
+        ON CONFLICT (hospital_id, key) DO UPDATE SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = CURRENT_TIMESTAMP"""),
+               {"h": hospital_id, "v": json.dumps(merged), "u": username})
+    db.commit()
+    return merged
+
+
+def filter_details(details: Optional[dict], vis: dict) -> Optional[dict]:
+    if not details:
+        return details
+    if not vis["sections"]["details"]:
+        return None
+    out = dict(details)
+    for field, keys in _DETAIL_FIELD_KEYS.items():
+        if not vis["detail_fields"].get(field, True):
+            for k in keys:
+                out[k] = None
+    return out
+
+
+def list_bills(hospital_id: int, hospital_patient_id: str, vis: dict) -> dict:
+    """Every bill of the verified patient with its items and payments, shaped like the staff 'Bills & Payments' bills."""
+    import billing_service as bs
+    from database import db_session
+    with db_session(hospital_id=hospital_id) as hdb:
+        data = bs.get_patient_bills_and_history(hdb, hospital_patient_id)
+    if (data.get("patient") or {}).get("patient_id") != hospital_patient_id:
+        return {"bills": [], "patient": None}
+    opts = vis["bill_options"]
+    bills = []
+    for b in data["bills"]:
+        keep = {k: b.get(k) for k in ("id", "invoice_no", "module", "date", "created_at", "total_amount", "paid_amount", "due_amount",
+                                      "payment_status", "subtotal", "discount", "tax", "doctor_name", "referral_source", "payment_mode")}
+        keep["items"] = b.get("items") if opts["items"] else []
+        keep["payments"] = [{k: p.get(k) for k in ("receipt_no", "payment_mode", "reference", "amount", "created_at")} for p in (b.get("payments") or [])] if opts["payments"] else []
+        bills.append(keep)
+    pat = data["patient"]
+    patient = {"patient_id": pat["patient_id"], "name": pat.get("name")}
+    if vis["detail_fields"]["age_gender"]:
+        patient.update(age=pat.get("age"), gender=pat.get("gender"))
+    if vis["detail_fields"]["phone"]:
+        patient["phone"] = pat.get("phone")
+    return {"bills": bills, "patient": patient}

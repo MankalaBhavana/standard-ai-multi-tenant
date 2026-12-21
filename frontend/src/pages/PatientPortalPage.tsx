@@ -4,9 +4,11 @@ import { PatientApiError, patientFetch } from "../lib/patientPortalApi";
 import PrescriptionSheet from "../components/PrescriptionSheet";
 import BrandLogo from "../components/BrandLogo";
 import type { PrescriptionSheetOpts } from "../components/PrescriptionSheet";
-import { downloadBlob } from "../lib/prescriptionPdf";
+import { downloadBlob, prescriptionSheetPdf } from "../lib/prescriptionPdf";
 import type { BrandingConfig } from "../lib/branding";
 import { copyText } from "../lib/copyText";
+import { billInvoiceBodyHtml, billInvoiceCombinedHtml, billLines, BILL_INVOICE_CSS } from "../lib/billInvoicePrint";
+import { printViaIframe } from "../lib/printViaIframe";
 
 type HospitalRef = { hospital_id: number; hospital_name: string; hospital_code: string };
 type Profile = { patient_login_id: string; must_change_password: boolean; hospitals: HospitalRef[]; active_hospital_id: number | null; session_ttl_seconds: number; patient_name?: string | null };
@@ -22,7 +24,11 @@ type RxPayload = { hospital: Hospital; prescription: RxDetail; branding: Brandin
 type Hospital = { id: number; name: string; title?: string; code?: string; footer?: string };
 type PatientInfo = { patient_id: string; name?: string | null; dob?: string | null; age?: number | string | null; gender?: string | null; blood_group?: string | null; marital_status?: string | null; nationality?: string | null; phone?: string | null; email?: string | null; address?: string | null; allergies?: string | null; weight?: number | string | null; height?: number | string | null; emergency_name?: string | null; emergency_relation?: string | null; emergency_phone?: string | null };
 type Dashboard = { profile: Profile; hospital: Hospital; patient?: PatientInfo | null; recent_prescriptions: RxSummary[]; recent_activity: { action: string; created_at: string }[]; notifications: { type: string; message: string; prescription_id: number }[] };
-type View = { name: "dashboard" } | { name: "prescriptions" } | { name: "prescription"; id: number } | { name: "surveys" } | { name: "survey"; id: number } | { name: "account" };
+type Visibility = { sections: Record<"prescriptions" | "bills" | "surveys" | "details", boolean>; detail_fields: Record<string, boolean>; bill_options: Record<string, boolean> };
+type PortalBill = { id: number; invoice_no: string; module: string; date: string; created_at?: string; total_amount: number; paid_amount: number; due_amount: number; payment_status?: string; items: { name: string; quantity: number; amount: number }[]; payments: { receipt_no?: string; payment_mode?: string; reference?: string; amount: number; created_at?: string }[]; [k: string]: any };
+type BillsPayload = { hospital: Hospital; branding: BrandingConfig; bills: PortalBill[]; patient: { patient_id: string; name?: string; age?: number; gender?: string; phone?: string } | null };
+const ALL_VISIBLE: Visibility = { sections: { prescriptions: true, bills: true, surveys: true, details: true }, detail_fields: {}, bill_options: {} };
+type View = { name: "bills" } | { name: "dashboard" } | { name: "prescriptions" } | { name: "prescription"; id: number } | { name: "surveys" } | { name: "survey"; id: number } | { name: "account" };
 
 const fmtDate = (v?: string | null) => (v ? new Date(v).toLocaleDateString(undefined, { day: "2-digit", month: "short", year: "numeric" }) : "-");
 const fmtTime = (v?: string | null) => (v ? new Date(v).toLocaleString(undefined, { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "-");
@@ -351,6 +357,7 @@ function PortalApp() {
   const [checking, setChecking] = useState(true);
   const [notice, setNotice] = useState<string | null>(null);
   const [view, setView] = useState<View>({ name: "dashboard" });
+  const [visibility, setVisibility] = useState<Visibility>(ALL_VISIBLE);
 
   useEffect(() => {
     patientFetch<Profile>("/me").then(setProfile).catch(() => setProfile(null)).finally(() => setChecking(false));
@@ -361,6 +368,12 @@ function PortalApp() {
     try { await patientFetch("/auth/logout", { method: "POST" }); } catch { /* the cookie is cleared by the server when reachable */ }
     setProfile(null); setView({ name: "dashboard" }); setNotice(null);
   };
+
+  const activeHospitalId = profile?.active_hospital_id ?? null;
+  useEffect(() => {
+    if (!profile) return;
+    patientFetch<{ visibility: Visibility }>("/visibility").then((r) => setVisibility(r.visibility)).catch(() => setVisibility(ALL_VISIBLE));
+  }, [profile?.patient_login_id, activeHospitalId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (checking) return <Shell><p className="muted">Loading…</p></Shell>;
   if (!profile) return <LoginForm notice={notice} onSignedIn={(p) => { setNotice(null); setProfile(p); setView({ name: "dashboard" }); }} />;
@@ -374,7 +387,16 @@ function PortalApp() {
   };
 
   const activeHospital = profile.hospitals.find((h) => h.hospital_id === profile.active_hospital_id) || profile.hospitals[0];
-  const nav: [View["name"], string][] = [["dashboard", "Dashboard"], ["prescriptions", "My Prescriptions"], ["surveys", "Surveys"], ["account", "Account"]];
+  const nav: [View["name"], string][] = [
+    ["dashboard", "Dashboard"],
+    ...(visibility.sections.prescriptions ? [["prescriptions", "My Prescriptions"] as [View["name"], string]] : []),
+    ...(visibility.sections.bills ? [["bills", "My Bills"] as [View["name"], string]] : []),
+    ...(visibility.sections.surveys ? [["surveys", "Surveys"] as [View["name"], string]] : []),
+    ["account", "Account"],
+  ];
+  const hiddenView = (view.name === "prescriptions" || view.name === "prescription") ? !visibility.sections.prescriptions
+    : view.name === "bills" ? !visibility.sections.bills
+    : (view.name === "surveys" || view.name === "survey") ? !visibility.sections.surveys : false;
   return (
     <div className="pp-app">
       <header className="pp-top">
@@ -398,7 +420,10 @@ function PortalApp() {
         {profile.must_change_password && <p className="pp-error" role="alert">You must change your password before you can view your records.</p>}
         {profile.hospitals.length === 0 && view.name !== "account" ? (
           <section className="pp-panel"><h2>No hospital access yet</h2><p>Your account is not linked to any hospital right now. Please contact your hospital to have access activated.</p></section>
-        ) : view.name === "dashboard" ? <DashboardView key={profile.active_hospital_id} onOpen={(id) => setView({ name: "prescription", id })} onList={() => setView({ name: "prescriptions" })} onExpired={expired} />
+        ) : hiddenView ? (
+          <section className="pp-panel"><h2>Not available</h2><p>Your hospital has not enabled this section in the Patient Portal.</p></section>
+        ) : view.name === "bills" ? <BillsView key={profile.active_hospital_id} onExpired={expired} />
+          : view.name === "dashboard" ? <DashboardView key={`${profile.active_hospital_id}-${JSON.stringify(visibility.sections)}`} visibility={visibility} onOpen={(id) => setView({ name: "prescription", id })} onList={() => setView({ name: "prescriptions" })} onExpired={expired} />
           : view.name === "prescriptions" ? <PrescriptionList key={profile.active_hospital_id} onOpen={(id) => setView({ name: "prescription", id })} onExpired={expired} />
           : view.name === "prescription" ? <PrescriptionView key={`${profile.active_hospital_id}-${view.id}`} id={view.id} onBack={() => setView({ name: "prescriptions" })} onExpired={expired} />
           : view.name === "surveys" ? <SurveyList key={profile.active_hospital_id} onOpen={(id) => setView({ name: "survey", id })} onExpired={expired} />
@@ -440,6 +465,18 @@ function sheetProps(rx: RxDetail): PrescriptionSheetOpts {
 const usableBrand = (b?: BrandingConfig | null) => (b && b.configured ? b : null);
 
 async function downloadRxPdf(id: number, prescriptionNo?: string | null): Promise<void> {
+  // Render the very sheet the patient sees on screen (the doctor's A4 layout) into the PDF.
+  const detailRes = await fetch(`/api/patient-portal/prescriptions/${id}`, { credentials: "same-origin" });
+  if (detailRes.status === 401) throw new PatientApiError("Session expired", 401);
+  if (detailRes.ok) {
+    try {
+      const data = (await detailRes.json()) as RxPayload;
+      const blob = await prescriptionSheetPdf(sheetProps(data.prescription), usableBrand(data.branding));
+      const safe = (data.prescription.prescription_no || String(id)).replace(/[/\\]/g, "-");
+      downloadBlob(blob, `prescription-${safe}.pdf`);
+      return;
+    } catch { /* fall back to the server-generated PDF below */ }
+  }
   const res = await fetch(`/api/patient-portal/prescriptions/${id}/pdf`, { credentials: "same-origin" });
   if (!res.ok) {
     let msg = `Download failed (${res.status})`;
@@ -484,7 +521,7 @@ function RxCard({ rx, onOpen, hospital, onExpired }: { rx: RxSummary; onOpen: (i
   );
 }
 
-function DashboardView({ onOpen, onList, onExpired }: { onOpen: (id: number) => void; onList: () => void; onExpired: () => void }) {
+function DashboardView({ onOpen, onList, onExpired, visibility }: { onOpen: (id: number) => void; onList: () => void; onExpired: () => void; visibility: Visibility }) {
   const { data, error } = useLoad<Dashboard>("/dashboard", onExpired);
   if (error) return <p className="pp-error" role="alert">{error}</p>;
   if (!data) return <p className="muted">Loading…</p>;
@@ -498,15 +535,15 @@ function DashboardView({ onOpen, onList, onExpired }: { onOpen: (id: number) => 
           <div>{data.profile.hospitals.map((h) => <span key={h.hospital_id} className={`pp-chip${h.hospital_id === data.profile.active_hospital_id ? " pp-active" : ""}`}>{h.hospital_name}</span>)}</div></div>
       </section>
       {data.patient && <PatientDetails p={data.patient} />}
-      {data.notifications.length > 0 && (
+      {visibility.sections.prescriptions && data.notifications.length > 0 && (
         <section className="pp-panel"><h2>Notifications</h2>
           <ul className="pp-list">{data.notifications.map((n, i) => <li key={i}><button className="pp-link" onClick={() => onOpen(n.prescription_id)}>{n.message}</button></li>)}</ul></section>
       )}
-      <section className="pp-panel">
+      {visibility.sections.prescriptions && <section className="pp-panel">
         <div className="pp-row"><h2>Recent prescriptions</h2><button className="pp-link" onClick={onList}>See all</button></div>
         {data.recent_prescriptions.length === 0 ? <p className="muted">No prescriptions from {hospitalName} yet.</p>
           : data.recent_prescriptions.map((rx) => <RxCard key={rx.id} rx={rx} hospital={hospitalName} onOpen={onOpen} onExpired={onExpired} />)}
-      </section>
+      </section>}
       <section className="pp-panel"><h2>Recent activity</h2>
         {data.recent_activity.length === 0 ? <p className="muted">Nothing yet.</p>
           : <ul className="pp-list">{data.recent_activity.map((a, i) => <li key={i}>{ACTIVITY[a.action] || a.action}<span className="muted"> · {fmtTime(a.created_at)}</span></li>)}</ul>}
@@ -772,6 +809,79 @@ function SurveyForm({ id, onDone, onExpired }: { id: number; onDone: () => void;
           <button className="pp-btn pp-primary" type="submit" disabled={busy}>{busy ? "Sending…" : "Submit feedback"}</button>
         </div>
       </form>
+    </section>
+  );
+}
+
+// ---------------------------------------------------------------------- bills --
+
+const rupees = (n: number) => `₹${Number(n || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+/** Letterhead (logo + title) followed by the bill layout, printed through the browser. */
+function printPortalBills(data: BillsPayload, bills: PortalBill[]) {
+  const title = (data.branding?.configured && data.branding.hospital_title) || data.hospital.title || data.hospital.name;
+  const logo = data.branding?.logo?.data_uri || data.branding?.logo?.url || "";
+  const body = bills.length > 1 ? billInvoiceCombinedHtml(bills, data.patient) : null;
+  const inner = body ? body.replace(/^[\s\S]*<body[^>]*>/i, "").replace(/<\/body>[\s\S]*$/i, "") : billInvoiceBodyHtml(bills[0], data.patient);
+  const esc = (v: string) => v.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c] as string));
+  printViaIframe(`<html><head><title>Bills</title><style>${BILL_INVOICE_CSS}
+    .pl{display:flex;align-items:center;gap:14px;border-bottom:2px solid #000;padding-bottom:10px;margin-bottom:14px}
+    .pl img{height:64px;max-width:200px;object-fit:contain}.pl b{font-size:20px;font-family:Arial,sans-serif}</style></head>
+    <body><div class="pl" data-hospai-shared-print-shell>${logo ? `<img src="${esc(logo)}" alt=""/>` : ""}<b>${esc(title || "")}</b></div>${inner}</body></html>`);
+}
+
+function BillsView({ onExpired }: { onExpired: () => void }) {
+  const { data, error } = useLoad<BillsPayload>("/bills", onExpired);
+  const [open, setOpen] = useState<number | null>(null);
+  const [picked, setPicked] = useState<Set<number>>(new Set());
+  if (error) return <p className="pp-error" role="alert">{error}</p>;
+  if (!data) return <p className="muted">Loading…</p>;
+  const allPicked = data.bills.length > 0 && picked.size === data.bills.length;
+  const toggle = (id: number) => setPicked((prev) => { const next = new Set(prev); if (next.has(id)) next.delete(id); else next.add(id); return next; });
+  const printSelected = () => { const chosen = data.bills.filter((b) => picked.has(b.id)); if (chosen.length) printPortalBills(data, chosen); };
+  const due = data.bills.reduce((a, b) => a + Number(b.due_amount || 0), 0);
+  return (
+    <section className="pp-panel">
+      <div className="pp-row">
+        <h1>My Bills</h1>
+        {data.bills.length > 0 && (
+          <div className="pp-actions">
+            <button className="pp-btn pp-ghost" disabled={picked.size === 0} onClick={printSelected}>Print selected{picked.size ? ` (${picked.size})` : ""}</button>
+            <button className="pp-btn pp-ghost" onClick={() => printPortalBills(data, data.bills)}>Print all bills</button>
+          </div>
+        )}
+      </div>
+      <p className="muted">From {data.hospital.title || data.hospital.name}. {data.bills.length === 0 ? "" : due > 0 ? `Outstanding: ${rupees(due)}` : "No dues outstanding."}</p>
+      {data.bills.length > 1 && (
+        <label style={{ display: "flex", alignItems: "center", gap: 8, margin: "6px 0" }}>
+          <input type="checkbox" style={{ width: 18, height: 18 }} checked={allPicked} onChange={() => setPicked(allPicked ? new Set() : new Set(data.bills.map((b) => b.id)))} />
+          <span>Select all</span>
+        </label>
+      )}
+      {data.bills.length === 0 ? <p>No bills yet.</p> : data.bills.map((b) => (
+        <article key={b.id} className="pp-rx">
+          <div className="pp-row">
+            <label style={{ display: "flex", alignItems: "flex-start", gap: 10, flex: 1, cursor: "pointer" }}>
+              <input type="checkbox" style={{ width: 18, height: 18, marginTop: 4 }} checked={picked.has(b.id)} onChange={() => toggle(b.id)} aria-label={`Select bill ${b.invoice_no}`} />
+              <div><strong>{b.invoice_no}</strong><span className={`pp-badge ${Number(b.due_amount) > 0 ? "pp-bad" : "pp-ok"}`}>{Number(b.due_amount) > 0 ? "Due" : "Paid"}</span>
+              <div className="muted">{fmtDate(b.date)} · {b.module}</div>
+              <div style={{ marginTop: 4, fontWeight: 600 }}>{billLines(b).map((l) => `${l.name}${(l.quantity || 1) > 1 ? ` × ${l.quantity}` : ""}`).join(", ")}</div></div>
+            </label>
+            <div style={{ textAlign: "right" }}><strong>{rupees(b.total_amount)}</strong>{Number(b.due_amount) > 0 && <div className="muted">Due {rupees(b.due_amount)}</div>}</div>
+          </div>
+          <div className="pp-actions">
+            <button className="pp-link" onClick={() => setOpen(open === b.id ? null : b.id)}>{open === b.id ? "Hide details" : "View details"}</button>
+            <button className="pp-link" onClick={() => printPortalBills(data, [b])}>Print / save PDF</button>
+          </div>
+          {open === b.id && (
+            <div style={{ marginTop: 8 }}>
+              <ul className="pp-list">{billLines(b).map((i, k) => <li key={k}>{i.name}{(i.quantity || 1) > 1 ? ` × ${i.quantity}` : ""}<span className="muted"> · {rupees(i.amount)}</span></li>)}</ul>
+              <p className="muted">Paid {rupees(b.paid_amount)} · Balance {rupees(b.due_amount)}</p>
+              {b.payments.length > 0 && <ul className="pp-list">{b.payments.map((p, k) => <li key={k}>{rupees(p.amount)} by {(p.payment_mode || "").toUpperCase()}<span className="muted"> · {fmtTime(p.created_at)}</span></li>)}</ul>}
+            </div>
+          )}
+        </article>
+      ))}
     </section>
   );
 }

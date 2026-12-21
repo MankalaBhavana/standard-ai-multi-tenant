@@ -474,7 +474,8 @@ def patient_revoke_other_sessions(request: Request, patient: dict = Depends(curr
 def patient_dashboard(response: Response, patient: dict = Depends(ready_patient), db: Session = Depends(get_control_db)):
     _no_store(response)
     active = _active(patient)
-    recent = pp.list_prescriptions(active["hospital_id"], active["hospital_patient_id"], limit=5)
+    vis = pp.get_visibility(active["hospital_id"])
+    recent = pp.list_prescriptions(active["hospital_id"], active["hospital_patient_id"], limit=5) if vis["sections"]["prescriptions"] else []
     notifications = []
     from datetime import datetime, timedelta
     cutoff = datetime.now() - timedelta(days=7)
@@ -486,20 +487,45 @@ def patient_dashboard(response: Response, patient: dict = Depends(ready_patient)
             notifications.append({"type": "cancelled", "message": f"A prescription from {rx.get('doctor_name') or 'your doctor'} was cancelled", "prescription_id": rx["id"]})
     return {"profile": {**_profile(patient), "patient_name": pp.patient_name(active["hospital_id"], active["hospital_patient_id"])},
             "hospital": pp.hospital_details(db, active["hospital_id"]),
-            "patient": pp.patient_details(active["hospital_id"], active["hospital_patient_id"]),
+            "patient": pp.filter_details(pp.patient_details(active["hospital_id"], active["hospital_patient_id"]), vis),
+            "visibility": vis,
             "recent_prescriptions": recent, "recent_activity": pp.recent_activity(db, patient["id"]), "notifications": notifications}
+
+
+def _require_section(active: dict, section: str) -> dict:
+    vis = pp.get_visibility(active["hospital_id"])
+    if not vis["sections"].get(section, True):
+        raise HTTPException(status_code=403, detail="Your hospital has not enabled this section in the Patient Portal.")
+    return vis
+
+
+@router.get("/visibility")
+def patient_visibility(response: Response, patient: dict = Depends(ready_patient)):
+    _no_store(response)
+    return {"visibility": pp.get_visibility(_active(patient)["hospital_id"])}
+
+
+@router.get("/bills")
+def patient_bills(response: Response, patient: dict = Depends(ready_patient), db: Session = Depends(get_control_db)):
+    _no_store(response)
+    active = _active(patient)
+    vis = _require_section(active, "bills")
+    data = pp.list_bills(active["hospital_id"], active["hospital_patient_id"], vis)
+    return {"hospital": pp.hospital_details(db, active["hospital_id"]), "branding": pp.hospital_branding(active["hospital_id"]), **data}
 
 
 @router.get("/prescriptions")
 def patient_prescriptions(request: Request, response: Response, patient: dict = Depends(ready_patient), db: Session = Depends(get_control_db)):
     _no_store(response)
     active = _active(patient)
+    _require_section(active, "prescriptions")
     return {"hospital": pp.hospital_details(db, active["hospital_id"]),
             "prescriptions": pp.list_prescriptions(active["hospital_id"], active["hospital_patient_id"])}
 
 
 def _owned_prescription(patient: dict, prescription_id: int) -> dict:
     active = _active(patient)
+    _require_section(active, "prescriptions")
     rx = pp.get_prescription(active["hospital_id"], active["hospital_patient_id"], prescription_id)
     if not rx:  # not yours, not at this hospital, or not there: all the same answer
         raise HTTPException(status_code=404, detail="Prescription not found.")
@@ -547,6 +573,7 @@ class SurveySubmitBody(BaseModel):
 def patient_surveys(response: Response, patient: dict = Depends(ready_patient)):
     _no_store(response)
     active = _active(patient)
+    _require_section(active, "surveys")
     return {"surveys": pp.list_surveys(active["hospital_id"], active["hospital_patient_id"])}
 
 
@@ -554,6 +581,7 @@ def patient_surveys(response: Response, patient: dict = Depends(ready_patient)):
 def patient_survey_detail(request_id: int, response: Response, patient: dict = Depends(ready_patient)):
     _no_store(response)
     active = _active(patient)
+    _require_section(active, "surveys")
     survey = pp.get_survey(active["hospital_id"], active["hospital_patient_id"], request_id)
     if not survey or survey["status"] not in ("NOT_SENT", "PENDING"):
         raise HTTPException(status_code=404, detail="Survey not found or already answered.")
@@ -564,9 +592,33 @@ def patient_survey_detail(request_id: int, response: Response, patient: dict = D
 def patient_survey_respond(request_id: int, request: Request, payload: SurveySubmitBody, response: Response, patient: dict = Depends(ready_patient)):
     _no_store(response)
     active = _active(patient)
+    _require_section(active, "surveys")
     try:
         result = pp.submit_survey(active["hospital_id"], active["hospital_patient_id"], request_id, payload.model_dump())
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
     pp.audit("survey.submit", account_id=patient["id"], hospital_id=active["hospital_id"], actor="patient", ip=client_ip(request), details={"survey_request_id": request_id})
     return {"success": True, **result}
+
+
+# ------------------------------------------- staff: what patients may see --
+
+class VisibilityBody(BaseModel):
+    sections: Optional[dict] = None
+    detail_fields: Optional[dict] = None
+    bill_options: Optional[dict] = None
+
+
+@router.get("/staff/visibility")
+def staff_visibility_get(db: Session = Depends(get_db), user: dict = Depends(require_permissions("patients.read")),
+                         hospital_id: int = Depends(current_hospital_id)):
+    return {"visibility": pp.read_visibility(db, hospital_id)}
+
+
+@router.put("/staff/visibility")
+def staff_visibility_put(request: Request, payload: VisibilityBody, db: Session = Depends(get_db),
+                         user: dict = Depends(require_permissions("patients.write")),
+                         hospital_id: int = Depends(current_hospital_id)):
+    saved = pp.save_visibility(db, hospital_id, payload.model_dump(exclude_none=True), user.get("username"))
+    log_audit_event(db, user, client_ip(request), "update", "patient_portal_settings", str(hospital_id), saved)
+    return {"visibility": saved}

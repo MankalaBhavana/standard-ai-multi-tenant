@@ -690,6 +690,185 @@ def registration_departments_delete(department_id: int, request: Request, db: Se
     return {"success": True}
 
 
+# -------------------------------------------------- master setup: services --
+
+def _service_price(value):
+    try:
+        price = round(float(value), 2)
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=400, detail="Enter a valid price.")
+    if price < 0:
+        raise HTTPException(status_code=400, detail="Price cannot be negative.")
+    return price
+
+
+def _service_name(value):
+    name = re.sub(r"\s+", " ", str(value or "")).strip()
+    if not name:
+        raise HTTPException(status_code=400, detail="Service name is required.")
+    return name
+
+
+@router.get("/master-setup/services")
+def master_services_list(db: Session = Depends(get_db), user: dict = Depends(require_permissions("patients.read")),
+                         hospital_id: int = Depends(current_hospital_id)):
+    with lq.get_connection(db) as conn:
+        cur = conn.cursor()
+        cur.execute("SELECT id, service_name, price, created_at FROM hospital_services WHERE hospital_id = ? ORDER BY lower(service_name)", (hospital_id,))
+        return {"services": rows_to_dicts(cur.fetchall())}
+
+
+@router.post("/master-setup/services")
+def master_services_create(request: Request, payload: dict = Body(...), db: Session = Depends(get_db),
+                           user: dict = Depends(require_permissions("patients.write")),
+                           hospital_id: int = Depends(current_hospital_id)):
+    name, price = _service_name(payload.get("service_name")), _service_price(payload.get("price"))
+    with lq.get_connection(db) as conn:
+        cur = conn.cursor()
+        cur.execute("SELECT id FROM hospital_services WHERE hospital_id = ? AND lower(service_name) = lower(?)", (hospital_id, name))
+        if cur.fetchone():
+            raise HTTPException(status_code=400, detail=f"'{name}' is already in the services list.")
+        cur.execute("INSERT INTO hospital_services (hospital_id, service_name, price, created_by) VALUES (?, ?, ?, ?)",
+                    (hospital_id, name, price, user.get("username")))
+        service_id = cur.lastrowid
+    log_audit_event(db, user, client_ip(request), "create", "hospital_services", str(service_id), {"service_name": name, "price": price})
+    return {"id": service_id, "service_name": name, "price": price}
+
+
+@router.put("/master-setup/services/{service_id}")
+def master_services_update(service_id: int, request: Request, payload: dict = Body(...), db: Session = Depends(get_db),
+                           user: dict = Depends(require_permissions("patients.write")),
+                           hospital_id: int = Depends(current_hospital_id)):
+    name, price = _service_name(payload.get("service_name")), _service_price(payload.get("price"))
+    with lq.get_connection(db) as conn:
+        cur = conn.cursor()
+        cur.execute("SELECT id FROM hospital_services WHERE hospital_id = ? AND lower(service_name) = lower(?) AND id <> ?", (hospital_id, name, service_id))
+        if cur.fetchone():
+            raise HTTPException(status_code=400, detail=f"'{name}' is already in the services list.")
+        cur.execute("UPDATE hospital_services SET service_name = ?, price = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND hospital_id = ?",
+                    (name, price, service_id, hospital_id))
+        if not cur.rowcount:
+            raise HTTPException(status_code=404, detail="Service not found.")
+    log_audit_event(db, user, client_ip(request), "update", "hospital_services", str(service_id), {"service_name": name, "price": price})
+    return {"id": service_id, "service_name": name, "price": price}
+
+
+@router.delete("/master-setup/services/{service_id}")
+def master_services_delete(service_id: int, request: Request, db: Session = Depends(get_db),
+                           user: dict = Depends(require_permissions("patients.write")),
+                           hospital_id: int = Depends(current_hospital_id)):
+    with lq.get_connection(db) as conn:
+        cur = conn.cursor()
+        cur.execute("DELETE FROM hospital_services WHERE id = ? AND hospital_id = ?", (service_id, hospital_id))
+        if not cur.rowcount:
+            raise HTTPException(status_code=404, detail="Service not found.")
+    log_audit_event(db, user, client_ip(request), "delete", "hospital_services", str(service_id), {"deleted": True})
+    return {"success": True}
+
+
+@router.get("/master-setup/lab-tests")
+def master_lab_tests(db: Session = Depends(get_db), user: dict = Depends(require_permissions("billing.read"))):
+    """The lab / diagnostics test catalogue (with rates) that can be billed from Service Billing."""
+    with lq.get_connection(db) as conn:
+        cur = conn.cursor()
+        cur.execute("SELECT id, code, name, service_type, rate FROM diag_services WHERE COALESCE(active, true) ORDER BY service_type, lower(name)")
+        return {"tests": rows_to_dicts(cur.fetchall())}
+
+
+@router.post("/master-setup/service-bills")
+def service_bill_create(request: Request, payload: dict = Body(...), db: Session = Depends(get_db),
+                        user: dict = Depends(require_permissions("billing.write")),
+                        hospital_id: int = Depends(current_hospital_id)):
+    """Bill a patient for services from the Master Setup list. Prices are read from the list, never trusted from the client."""
+    patient_id = str(payload.get("patient_id") or "").strip()
+    lines = payload.get("items") or []
+    if not patient_id:
+        raise HTTPException(status_code=400, detail="Select a patient.")
+    if not lines:
+        raise HTTPException(status_code=400, detail="Add at least one service.")
+    with lq.get_connection(db) as conn:
+        cur = conn.cursor()
+        cur.execute("SELECT patient_id, name, middle_name, last_name, phone, age FROM patients WHERE patient_id = ?", (patient_id,))
+        patient = cur.fetchone()
+        if not patient:
+            raise HTTPException(status_code=404, detail="Patient not found.")
+        items, subtotal = [], 0.0
+        for line in lines:
+            try:
+                sid, qty = int(line.get("service_id")), int(line.get("quantity") or 1)
+            except (TypeError, ValueError):
+                raise HTTPException(status_code=400, detail="Invalid service line.")
+            if qty < 1 or qty > 999:
+                raise HTTPException(status_code=400, detail="Quantity must be between 1 and 999.")
+            source = "lab" if line.get("source") == "lab" else "service"
+            if source == "lab":
+                cur.execute("SELECT id, name AS service_name, rate AS price FROM diag_services WHERE id = ? AND COALESCE(active, true)", (sid,))
+            else:
+                cur.execute("SELECT id, service_name, price FROM hospital_services WHERE id = ? AND hospital_id = ?", (sid, hospital_id))
+            svc = cur.fetchone()
+            if not svc:
+                raise HTTPException(status_code=400, detail="A selected service no longer exists. Refresh and try again.")
+            amount = round(float(svc["price"]) * qty, 2)
+            subtotal += amount
+            items.append((svc["id"], svc["service_name"], qty, float(svc["price"]), amount, source))
+        subtotal = round(subtotal, 2)
+        discount = round(max(float(payload.get("discount") or 0), 0.0), 2)
+        if discount > subtotal:
+            raise HTTPException(status_code=400, detail="Discount cannot exceed the bill amount.")
+        total = round(subtotal - discount, 2)
+        paid_in = payload.get("paid_amount")
+        paid = total if paid_in in (None, "") else round(max(float(paid_in), 0.0), 2)
+        paid = min(paid, total)
+        due = round(total - paid, 2)
+        status = "paid" if due <= 0 else ("partial" if paid > 0 else "due")
+        mode = normalize_payment_mode(payload.get("payment_mode"))
+        notes = "Services: " + ", ".join(f"{n} x{q}" for _, n, q, _, _, _ in items)
+        # A bill made only of lab tests is lab revenue; anything mixed stays with OP.
+        module = "LAB" if all(it[5] == "lab" for it in items) else "OP"
+        invoice_no = f"INV-SVC-{datetime.now().strftime('%Y%m%d%H%M%S%f')}"
+        cur.execute(
+            """INSERT INTO invoices (invoice_no, patient_id, module, clinic_name, referral_source, subtotal, tax, discount,
+                   total_amount, paid_amount, due_amount, payment_status, created_by, advance_amount, refunded_amount,
+                   payment_mode, patient_mobile, patient_age, notes)
+               VALUES (?, ?, ?, ?, 'Services', ?, 0, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, ?, ?)""",
+            (invoice_no, patient_id, module, " ".join(filter(None, [patient["name"], patient["middle_name"], patient["last_name"]])),
+             subtotal, discount, total, paid, due, status, user.get("username"), mode, patient.get("phone"),
+             str(patient["age"]) if patient.get("age") is not None else None, notes),
+        )
+        invoice_id = cur.lastrowid
+        for sid, name, qty, unit, amount, source in items:
+            cur.execute("INSERT INTO service_bill_items (hospital_id, invoice_id, service_id, service_name, quantity, unit_price, amount, source) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                        (hospital_id, invoice_id, sid, name, qty, unit, amount, source))
+        if paid > 0:
+            cur.execute("INSERT INTO invoice_payments (invoice_id, amount, payment_mode) VALUES (?, ?, ?)", (invoice_id, paid, mode))
+    log_audit_event(db, user, client_ip(request), "create", "service_bills", str(invoice_id), {"invoice_no": invoice_no, "total": total})
+    return {"invoice_id": invoice_id, "invoice_no": invoice_no, "subtotal": subtotal, "discount": discount, "total_amount": total,
+            "paid_amount": paid, "due_amount": due, "payment_status": status, "payment_mode": mode,
+            "items": [{"service_name": n, "quantity": q, "unit_price": u, "amount": a} for _, n, q, u, a, _s in items]}
+
+
+@router.get("/master-setup/service-bills")
+def service_bills_list(patient_id: str | None = None, db: Session = Depends(get_db),
+                       user: dict = Depends(require_permissions("billing.read")),
+                       hospital_id: int = Depends(current_hospital_id)):
+    with lq.get_connection(db) as conn:
+        cur = conn.cursor()
+        params = [hospital_id]
+        where = ""
+        if patient_id:
+            where, params = " AND i.patient_id = ?", [hospital_id, patient_id]
+        cur.execute(f"""SELECT i.id, i.invoice_no, i.patient_id, i.clinic_name AS patient_name, i.subtotal, i.discount, i.total_amount,
+                              i.paid_amount, i.due_amount, i.payment_status, i.payment_mode, i.created_at
+                       FROM invoices i
+                       WHERE i.id IN (SELECT invoice_id FROM service_bill_items WHERE hospital_id = ?){where}
+                       ORDER BY i.id DESC LIMIT 100""", tuple(params))
+        bills = rows_to_dicts(cur.fetchall())
+        for b in bills:
+            cur.execute("SELECT service_name, quantity, unit_price, amount FROM service_bill_items WHERE invoice_id = ? ORDER BY id", (b["id"],))
+            b["items"] = rows_to_dicts(cur.fetchall())
+        return {"bills": bills}
+
+
 @router.get("/registration/consents")
 def registration_consents_list(patient_id: str | None = None, db: Session = Depends(get_db),
                                 user: dict = Depends(require_permissions("patients.read"))):

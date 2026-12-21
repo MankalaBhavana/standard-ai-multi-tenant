@@ -5,6 +5,7 @@ import type { Notice } from "../../types";
 import { Button, Modal } from "../../components/ui";
 import { printViaIframe } from "../../lib/printViaIframe";
 import { buildPrintDocumentHtml } from "../../lib/printTemplates";
+import { billInvoiceCombinedHtml, billInvoiceDocumentHtml } from "../../lib/billInvoicePrint";
 import { splitStoredPhone, toWhatsAppNumber } from "../../lib/phone";
 import "./billingTheme.css";
 
@@ -370,6 +371,7 @@ export default function PatientBillsPaymentsPage({ setNotice, onNavigate, select
 
   const handlePrintReceipt = (rcp: any) => {
     const html = buildPrintDocumentHtml({
+      hideReportHeader: true,
       title: `Official Payment Receipt ${rcp.receipt_no}`,
       subtitleLines: [
         `HospAI · Billing Department`,
@@ -404,39 +406,12 @@ export default function PatientBillsPaymentsPage({ setNotice, onNavigate, select
   // One statement listing every bill of the selected patient's visit, in the same print layout as a single receipt.
   const handlePrintAllBills = () => {
     if (!patientData || allBills.length === 0) return;
-    const money = (n: any) => `₹${Number(n || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}`;
-    const sum = (key: "total_amount" | "paid_amount" | "due_amount") =>
-      allBills.reduce((acc: number, b: any) => {
-        const v = key === "total_amount" ? (b.total_amount ?? b.net_bill) : key === "paid_amount" ? (b.paid_amount ?? b.applied) : (b.due_amount ?? b.balance);
-        return acc + Number(v || 0);
-      }, 0);
-    const html = buildPrintDocumentHtml({
-      title: `Patient Bills Statement - ${patientData.patient?.patient_id || ""}`,
-      subtitleLines: [
-        `HospAI · Billing Department`,
-        `Statement Date: ${targetDate}`,
-        `${allBills.length} ${allBills.length === 1 ? "bill" : "bills"}`,
-      ],
-      meta: [
-        { label: "Patient UHID", value: patientData.patient?.patient_id || "-" },
-        { label: "Patient Name", value: patientData.patient?.name || "-" },
-      ],
-      columns: ["Bill No", "Service", "Status", "Net (₹)", "Paid (₹)", "Balance (₹)"],
-      rows: allBills.map((b: any) => [
-        b.invoice_no || `INV-${b.id}`,
-        b.module || "General",
-        String(b.payment_status || (Number(b.due_amount ?? b.balance ?? 0) > 0 ? "unpaid" : "paid")).toUpperCase(),
-        money(b.total_amount ?? b.net_bill),
-        money(b.paid_amount ?? b.applied),
-        money(b.due_amount ?? b.balance),
-      ]),
-      totals: [
-        { label: "Total Billed", value: money(sum("total_amount")) },
-        { label: "Total Paid", value: money(sum("paid_amount")) },
-        { label: "Balance Due", value: money(sum("due_amount")), grand: true },
-      ],
-    });
-    printViaIframe(html);
+    printViaIframe(billInvoiceCombinedHtml(allBills, patientData.patient));
+  };
+
+  const handlePrintBill = (bill: any) => {
+    if (!patientData || !bill) return;
+    printViaIframe(billInvoiceDocumentHtml([bill], patientData.patient));
   };
 
   const handleShareWhatsAppReceipt = (rcp: any) => {
@@ -910,7 +885,7 @@ export default function PatientBillsPaymentsPage({ setNotice, onNavigate, select
                   </span>
                   <span
                     style={{ fontSize: "0.8125rem", color: "#0284c7", fontWeight: 600, cursor: "pointer" }}
-                    onClick={() => handlePrintReceipt(expandedBill)}
+                    onClick={() => handlePrintBill(expandedBill)}
                   >
                     View original bill ↗
                   </span>

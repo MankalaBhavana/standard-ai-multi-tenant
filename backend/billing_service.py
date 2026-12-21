@@ -2120,6 +2120,29 @@ def get_patient_bills_and_history(db: Session, patient_id_or_q: str):
                 )
                 items = [dict(r) for r in cursor.fetchall()]
 
+            # Service Billing (Master Setup services / lab tests billed from Patient Registration)
+            if not items:
+                cursor.execute(
+                    "SELECT service_name as name, quantity, amount FROM service_bill_items WHERE invoice_id = ? ORDER BY id",
+                    (inv_id,)
+                )
+                items = [dict(r) for r in cursor.fetchall()]
+
+            cursor.execute(
+                "SELECT receipt_no, payment_mode, gateway_ref, amount, created_at FROM invoice_payments WHERE invoice_id = ? ORDER BY id",
+                (inv_id,)
+            )
+            inv_payments = [
+                {
+                    "receipt_no": r["receipt_no"],
+                    "payment_mode": r["payment_mode"],
+                    "reference": r["gateway_ref"],
+                    "amount": float(to_decimal(r["amount"])),
+                    "created_at": str(r["created_at"]) if r["created_at"] else None,
+                }
+                for r in cursor.fetchall()
+            ]
+
             bills_list.append({
                 "id": inv_id,
                 "invoice_id": inv_id,
@@ -2135,7 +2158,15 @@ def get_patient_bills_and_history(db: Session, patient_id_or_q: str):
                 "status": inv.get("payment_status") or ("paid" if due <= 0 else "due"),
                 "payment_status": inv.get("payment_status") or ("paid" if due <= 0 else "due"),
                 "date": str(inv.get("created_at"))[:10],
+                "created_at": str(inv.get("created_at")) if inv.get("created_at") else None,
                 "items": items,
+                "subtotal": float(to_decimal(inv.get("subtotal"))),
+                "discount": float(to_decimal(inv.get("discount"))),
+                "tax": float(to_decimal(inv.get("tax"))),
+                "doctor_name": inv.get("doctor_name"),
+                "referral_source": inv.get("referral_source"),
+                "payment_mode": inv.get("payment_mode"),
+                "payments": inv_payments,
             })
 
         # Fetch recent payments for this patient

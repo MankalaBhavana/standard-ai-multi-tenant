@@ -128,7 +128,7 @@ const QUICK_ACTIONS: Record<Persona, { label: string; icon: string; page: string
     { label: "Patient Registration", icon: "👤", page: "add" },
     { label: "Patients", icon: "🔍", page: "patients" },
     { label: "Queue Management", icon: "🏥", page: "op-queue-management" },
-    { label: "Doctor Scheduling", icon: "🩺", page: "op-desk" },
+    { label: "Master Setup", icon: "🩺", page: "op-desk" },
     { label: "Re-visit", icon: "🔄", page: "readmit" },
     { label: "Patient Journey", icon: "🗺️", page: "patient-journey" },
     { label: "Bed Management", icon: "🛏️", page: "bed-management" },
