@@ -1255,14 +1255,14 @@ export default function PreBookingPage({ setNotice, onNavigate }: Props) {
                 borderRadius: "14px",
                 border: "1px solid #e2e8f0",
                 boxShadow: "0 4px 16px rgba(16, 42, 67, 0.05)",
-                padding: "20px",
+                padding: "14px",
                 minWidth: 0,
               }}
             >
               {/* Calendar Header with Navigation */}
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "8px", marginBottom: "16px" }}>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "8px", marginBottom: "10px" }}>
                 <div>
-                  <h3 style={{ fontSize: "15px", fontWeight: 700, margin: 0, color: "#102a43" }}>
+                  <h3 style={{ fontSize: "14px", fontWeight: 700, margin: 0, color: "#102a43" }}>
                     {monthNames[calendarMonthIndex]} {calendarYear}
                   </h3>
                   <div style={{ fontSize: "11.5px", color: "#64748b", marginTop: "2px" }}>
@@ -1275,8 +1275,8 @@ export default function PreBookingPage({ setNotice, onNavigate }: Props) {
                     type="button"
                     onClick={handlePrevMonth}
                     style={{
-                      width: "30px",
-                      height: "30px",
+                      width: "26px",
+                      height: "26px",
                       borderRadius: "6px",
                       border: "1px solid #cbd5e1",
                       background: "#ffffff",
@@ -1296,7 +1296,7 @@ export default function PreBookingPage({ setNotice, onNavigate }: Props) {
                     onClick={handleTodayMonth}
                     style={{
                       padding: "0 10px",
-                      height: "30px",
+                      height: "26px",
                       borderRadius: "6px",
                       border: "1px solid #cbd5e1",
                       background: "#ffffff",
@@ -1312,8 +1312,8 @@ export default function PreBookingPage({ setNotice, onNavigate }: Props) {
                     type="button"
                     onClick={handleNextMonth}
                     style={{
-                      width: "30px",
-                      height: "30px",
+                      width: "26px",
+                      height: "26px",
                       borderRadius: "6px",
                       border: "1px solid #cbd5e1",
                       background: "#ffffff",
@@ -1337,14 +1337,14 @@ export default function PreBookingPage({ setNotice, onNavigate }: Props) {
                   display: "grid",
                   gridTemplateColumns: "repeat(7, 1fr)",
                   textAlign: "center",
-                  fontSize: "11px",
+                  fontSize: "10.5px",
                   fontWeight: 700,
                   color: "#64748b",
-                  marginBottom: "8px",
+                  marginBottom: "4px",
                 }}
               >
                 {["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"].map((day) => (
-                  <div key={day} style={{ padding: "4px 0" }}>
+                  <div key={day} style={{ padding: "2px 0" }}>
                     {day}
                   </div>
                 ))}
@@ -1355,7 +1355,7 @@ export default function PreBookingPage({ setNotice, onNavigate }: Props) {
                 style={{
                   display: "grid",
                   gridTemplateColumns: "repeat(7, 1fr)",
-                  gap: "4px",
+                  gap: "3px",
                 }}
               >
                 {calendarDays.map((cell) => {
@@ -1375,8 +1375,8 @@ export default function PreBookingPage({ setNotice, onNavigate }: Props) {
                         }
                       }}
                       style={{
-                        height: "44px",
-                        borderRadius: "10px",
+                        height: "34px",
+                        borderRadius: "8px",
                         border: isSelected ? "2px solid #1B3B5A" : "1px solid rgba(213, 222, 231, 0.7)",
                         background: isSelected
                           ? "#1B3B5A"
@@ -1397,22 +1397,22 @@ export default function PreBookingPage({ setNotice, onNavigate }: Props) {
                         flexDirection: "column",
                         alignItems: "center",
                         justifyContent: "center",
-                        padding: "2px",
+                        padding: "1px",
                         position: "relative",
                         transition: "all 0.1s ease",
                       }}
                     >
-                      <span style={{ fontSize: "13px", fontWeight: isSelected || cell.isToday ? 700 : 500 }}>
+                      <span style={{ fontSize: "12px", fontWeight: isSelected || cell.isToday ? 700 : 500 }}>
                         {cell.dayNum}
                       </span>
                       {hasBookings && (
                         <span
                           style={{
-                            fontSize: "9.5px",
+                            fontSize: "8.5px",
                             fontWeight: 800,
-                            padding: "1px 5px",
-                            borderRadius: "10px",
-                            marginTop: "2px",
+                            padding: "0 4px",
+                            borderRadius: "8px",
+                            marginTop: "1px",
                             background: isSelected ? "#0284c7" : "#0d9488",
                             color: "#ffffff",
                           }}
@@ -1492,6 +1492,7 @@ export default function PreBookingPage({ setNotice, onNavigate }: Props) {
                 <div style={{ position: "relative", minWidth: 0, flex: "1 1 220px" }}>
                   <input
                     type="text"
+                    className="search-input-with-icon"
                     placeholder="Search by patient name, mobile, doctor or reason..."
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}

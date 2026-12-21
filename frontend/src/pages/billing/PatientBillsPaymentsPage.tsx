@@ -19,7 +19,7 @@ type Props = {
 const fmt = (n: number) =>
   Number(n || 0).toLocaleString("en-IN", {
     minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
+    maximumFractionDigits: 2,
   });
 
 /** Month calendar that marks days that have bills: green = fully paid bills, amber = bills still due. */

@@ -98,6 +98,32 @@ type JourneyBill = {
   bed_total: number; pharmacy_count: number; pharmacy_total: number; diag_count: number; diag_total: number; grand_total: number | null;
 };
 
+/** Pharmacy history: after the last row of each date, add a "Total for <date>" row that sums Qty and the money columns. */
+const withDateTotals = (columns: string[], rows: (string | number)[][]): { row: (string | number)[]; total: boolean }[] => {
+  const sumCols = columns.map((c) => /^(qty|amount|gst|total)/i.test(c));
+  const out: { row: (string | number)[]; total: boolean }[] = [];
+  let acc: number[] = columns.map(() => 0);
+  let count = 0;
+  const flush = (day: string) => {
+    if (!count) return;
+    out.push({
+      total: true,
+      row: columns.map((_, ci) => (ci === 0 ? `Total ${day}` : sumCols[ci] ? Math.round(acc[ci] * 100) / 100 : "")),
+    });
+    acc = columns.map(() => 0);
+    count = 0;
+  };
+  rows.forEach((row, i) => {
+    const day = String(row[0] || "").slice(0, 10);
+    out.push({ row, total: false });
+    row.forEach((v, ci) => { if (sumCols[ci] && typeof v === "number") acc[ci] += v; });
+    count += 1;
+    const nextDay = i + 1 < rows.length ? String(rows[i + 1][0] || "").slice(0, 10) : null;
+    if (nextDay !== day) flush(day);
+  });
+  return out;
+};
+
 type ModuleHistory = { title: string; sections: { title: string; columns: string[]; rows: (string | number)[][]; note?: string | null }[] };
 type HistoryModule = "patient360" | "consultations" | "vitals" | "bills" | "pharmacy" | "diagnostics" | "discharge";
 const HISTORY_FULL_PAGE: Record<HistoryModule, { page: string; storageKey: string; label: string }> = {
@@ -1344,12 +1370,12 @@ export default function PatientJourneyPage({ setNotice, onNavigate, selectedPati
                     </tr>
                   </thead>
                   <tbody>
-                    {sec.rows.map((row, ri) => (
-                      <tr key={ri} style={{ borderTop: "1px solid #f1f5f9" }}>
+                    {(sec.title === "Pharmacy sales" ? withDateTotals(sec.columns, sec.rows) : sec.rows.map((r) => ({ row: r, total: false }))).map(({ row, total }, ri) => (
+                      <tr key={ri} style={total ? { borderTop: "1px solid #cbd5e1", background: "#f8fafc" } : { borderTop: "1px solid #f1f5f9" }}>
                         {row.map((cell, ci) => {
                           const money = HISTORY_MONEY.test(sec.columns[ci] || "") && typeof cell === "number";
                           return (
-                            <td key={ci} style={{ padding: "6px 10px", textAlign: HISTORY_MONEY.test(sec.columns[ci] || "") ? "right" : "left", fontWeight: money ? 700 : 400 }}>
+                            <td key={ci} style={{ padding: "6px 10px", textAlign: HISTORY_MONEY.test(sec.columns[ci] || "") ? "right" : "left", fontWeight: money || total ? 700 : 400, color: total ? "#0f172a" : undefined }}>
                               {money ? formatCurrency(cell as number) : (cell === "" ? "—" : cell)}
                             </td>
                           );

@@ -18841,7 +18841,7 @@ button.ui-button.ui-button[style*="background-color: rgb(27, 59, 90)"]:disabled 
 
 .prebooking-main-grid {
   display: grid;
-  grid-template-columns: 360px minmax(0, 1fr);
+  grid-template-columns: 290px minmax(0, 1fr);
   gap: 16px;
   align-items: start;
 }
@@ -19320,3 +19320,25 @@ label.pp-sv-opt:has(input:focus-visible) { outline: 2px solid #0298d1; outline-o
 .dc-pay-choice .dc-pay-opt strong { font-size: 14px; color: #0f172a; }
 .dc-pay-choice .dc-pay-opt small { font-size: 12.5px; color: #64748b; }
 .dc-pay-choice .dc-pay-opt.is-on { border-color: #1B3B5A; background: #f0f6fb; box-shadow: 0 0 0 1px #1B3B5A inset; }
+
+/* Search boxes: an icon laid over the left of an input (an absolutely positioned span / svg / emoji beside it) must not
+   cover the text. The global input padding (!important) wins over inline padding, so leave room for the icon here for
+   every module at once. */
+:is(div, label, span, form):has(> :is(input[type="text"], input[type="search"], input:not([type])) + :is(span, svg, i, img)[style*="position: absolute"][style*="left"]) > input:not(#_):not(#__),
+:is(div, label, span, form):has(> :is(span, svg, i, img)[style*="position: absolute"][style*="left"] + :is(input[type="text"], input[type="search"], input:not([type]))) > input:not(#_):not(#__) {
+  padding-left: 36px !important;
+}
+
+/* Prescribed Medicines table: fit the card (no clipped Del column / squeezed inputs) with proportional columns */
+.doctor-rx-card .doctor-rx-table { table-layout: fixed; width: 100%; }
+.doctor-rx-card .doctor-rx-table th,
+.doctor-rx-card .doctor-rx-table td { padding: 8px 6px; }
+.doctor-rx-card .doctor-rx-table th:nth-child(1) { width: 5% !important; min-width: 0 !important; text-align: center; }
+.doctor-rx-card .doctor-rx-table th:nth-child(2) { width: 27% !important; min-width: 0 !important; }
+.doctor-rx-card .doctor-rx-table th:nth-child(3) { width: 13% !important; min-width: 0 !important; }
+.doctor-rx-card .doctor-rx-table th:nth-child(4) { width: 20% !important; min-width: 0 !important; }
+.doctor-rx-card .doctor-rx-table th:nth-child(5) { width: 14% !important; min-width: 0 !important; }
+.doctor-rx-card .doctor-rx-table th:nth-child(6) { width: 15% !important; min-width: 0 !important; }
+.doctor-rx-card .doctor-rx-table th:nth-child(7) { width: 6% !important; min-width: 0 !important; }
+.doctor-rx-card .doctor-rx-table .table-input,
+.doctor-rx-card .doctor-rx-table .duration-select { width: 100%; min-width: 0; box-sizing: border-box; height: 34px; }

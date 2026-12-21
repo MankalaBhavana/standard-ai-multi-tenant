@@ -32,7 +32,7 @@ type Props = {
 const fmt = (n: number) =>
   Number(n || 0).toLocaleString("en-IN", {
     minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
+    maximumFractionDigits: 2,
   });
 
 export default function BillingOverviewPage({ setNotice, onNavigate }: Props) {
