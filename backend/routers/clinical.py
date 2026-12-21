@@ -690,6 +690,58 @@ def registration_departments_delete(department_id: int, request: Request, db: Se
     return {"success": True}
 
 
+# ----------------------------------------------- master setup: patient titles --
+
+DEFAULT_TITLES = [{"label": "Mr", "gender": "Male"}, {"label": "Mrs", "gender": "Female"}, {"label": "Ms", "gender": "Female"}]
+
+
+def _read_titles(cur, hospital_id):
+    import json
+    cur.execute("SELECT value FROM hospital_settings WHERE hospital_id = ? AND key = 'patient_titles'", (hospital_id,))
+    row = cur.fetchone()
+    if not row:
+        return [dict(t) for t in DEFAULT_TITLES]
+    try:
+        return json.loads(row["value"])
+    except (ValueError, TypeError):
+        return [dict(t) for t in DEFAULT_TITLES]
+
+
+@router.get("/master-setup/titles")
+def master_titles_list(db: Session = Depends(get_db), user: dict = Depends(require_permissions("patients.read")),
+                       hospital_id: int = Depends(current_hospital_id)):
+    with lq.get_connection(db) as conn:
+        return {"titles": _read_titles(conn.cursor(), hospital_id)}
+
+
+@router.put("/master-setup/titles")
+def master_titles_save(request: Request, payload: dict = Body(...), db: Session = Depends(get_db),
+                       user: dict = Depends(require_permissions("patients.write")),
+                       hospital_id: int = Depends(current_hospital_id)):
+    import json
+    clean, seen = [], set()
+    for item in (payload.get("titles") or [])[:30]:
+        label = re.sub(r"\s+", " ", str((item or {}).get("label") or "")).strip().rstrip(".")
+        if not label:
+            continue
+        if len(label) > 12 or not re.fullmatch(r"[A-Za-z][A-Za-z .'-]*", label):
+            raise HTTPException(status_code=400, detail=f"'{label}' is not a valid title. Use letters only, up to 12 characters.")
+        if label.lower() in seen:
+            raise HTTPException(status_code=400, detail=f"'{label}' is listed twice.")
+        seen.add(label.lower())
+        gender = (item or {}).get("gender")
+        clean.append({"label": label, "gender": gender if gender in ("Male", "Female") else ""})
+    with lq.get_connection(db) as conn:
+        cur = conn.cursor()
+        cur.execute(
+            """INSERT INTO hospital_settings (hospital_id, key, value, updated_by, updated_at)
+               VALUES (?, 'patient_titles', ?, ?, CURRENT_TIMESTAMP)
+               ON CONFLICT (hospital_id, key) DO UPDATE SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = CURRENT_TIMESTAMP""",
+            (hospital_id, json.dumps(clean), user.get("username")))
+    log_audit_event(db, user, client_ip(request), "update", "hospital_settings", "patient_titles", {"titles": [t["label"] for t in clean]})
+    return {"titles": clean}
+
+
 # -------------------------------------------------- master setup: services --
 
 def _service_price(value):

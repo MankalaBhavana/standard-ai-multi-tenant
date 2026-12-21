@@ -11,6 +11,8 @@ import { doctorsInDepartment, isDoctorUnavailable, useDoctorDirectory } from "..
 import { Modal } from "../components/ui";
 import { COUNTRY_CODE_RULES, parsePhoneInput, splitStoredPhone, toWhatsAppNumber, validateMobileByCountry } from "../lib/phone";
 import PhoneInput from "../components/PhoneInput";
+import { splitTitleFrom, titleChoices, useTitleOptions } from "../lib/titleOptions";
+import { ManageTitlesButton } from "../components/TitleManager";
 
 const COUNTRY_OPTIONS = Object.values(COUNTRY_CODE_RULES).map((r) => r.label);
 
@@ -61,15 +63,6 @@ const clampPainScore = (v: string): string => {
   return String(Math.min(10, parseInt(digits, 10)));
 };
 
-const TITLE_OPTIONS = ["Mr", "Mrs", "Ms"] as const;
-
-/** Split a stored name like "Ms. Asha" into its title and the plain name. */
-function splitTitle(name: string): { title: string; rest: string } {
-  const m = String(name || "").trim().match(/^(Mr|Mrs|Ms)\.?\s+(.*)$/i);
-  if (!m) return { title: "", rest: String(name || "").trim() };
-  const t = m[1].toLowerCase();
-  return { title: t === "mr" ? "Mr" : t === "mrs" ? "Mrs" : "Ms", rest: m[2] };
-}
 
 export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Props) {
   const [patientId, setPatientId] = useState<string | null>(null);
@@ -196,6 +189,8 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
 
   // Personal information state
   const [title, setTitle] = useState("");
+  const titleOptions = useTitleOptions();
+  const splitTitle = (name: string) => splitTitleFrom(name, titleOptions);
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [dob, setDob] = useState("");
@@ -2055,15 +2050,16 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
                 onChange={(e) => {
                   const t = e.target.value;
                   setTitle(t);
-                  if (t === "Mr") setGender("Male");
-                  else if (t === "Mrs" || t === "Ms") setGender("Female");
+                  const g = titleOptions.find((o) => o.label === t)?.gender;
+                  if (g) setGender(g);
                 }}
                 className="pharmacy-rx-search-input"
                 style={{ height: "42px", padding: "0 8px", borderRadius: "8px", border: "1px solid #cbd5e1", width: "84px", flexShrink: 0, boxSizing: "border-box", background: "#fff" }}
               >
                 <option value="">Title</option>
-                {TITLE_OPTIONS.map((t) => <option key={t} value={t}>{t}</option>)}
+                {titleChoices(titleOptions, title).map((t) => <option key={t.label} value={t.label}>{t.label}</option>)}
               </select>
+              <ManageTitlesButton setNotice={setNotice} />
               <input
                 type="text"
                 value={firstName}

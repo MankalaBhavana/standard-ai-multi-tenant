@@ -2832,6 +2832,37 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
 
           {/* OCR Upload Card removed: Scan Prescription action is now in Patient & Visit Details header */}
 
+          {/* Vitals recorded for this patient (entered from Queue Management), read-only */}
+          {patientUhid.trim() && (
+            <div className="doctor-rx-card" style={{ marginBottom: "16px" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "10px", flexWrap: "wrap", gap: "8px" }}>
+                <h3 className="doctor-rx-card-title" style={{ margin: 0 }}>Vitals</h3>
+                <button type="button" className="doctor-rx-queue-btn" style={{ padding: "5px 10px", fontSize: "12px" }} disabled={loadingVitals} onClick={() => void loadPatientLatestVitals(patientUhid, undefined, false)}>
+                  {loadingVitals ? "Loading..." : "Refresh"}
+                </button>
+              </div>
+              {vitalsBp || vitalsPulse || vitalsTemp || vitalsSpo2 || vitalsWeight || vitalsHeight ? (
+                <>
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(110px, 1fr))", gap: 10 }}>
+                    {([["BP", vitalsBp], ["Pulse", vitalsPulse], ["Temp", vitalsTemp], ["SpO2", vitalsSpo2], ["Weight", vitalsWeight], ["Height", vitalsHeight]] as [string, string][]).map(([label, value]) => (
+                      <div key={label} style={{ border: "1px solid #e2e8f0", borderRadius: 8, padding: "8px 10px", background: "#f8fafc" }}>
+                        <div style={{ fontSize: 11, color: "#64748b", textTransform: "uppercase", letterSpacing: ".03em" }}>{label}</div>
+                        <div style={{ fontSize: 15, fontWeight: 700, color: value ? "#0f172a" : "#94a3b8" }}>{value || "—"}</div>
+                      </div>
+                    ))}
+                  </div>
+                  {latestVitalsRecord?.recorded_at && (
+                    <div style={{ fontSize: 11.5, color: "#64748b", marginTop: 8 }}>
+                      Recorded {new Date(latestVitalsRecord.recorded_at).toLocaleString("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}
+                    </div>
+                  )}
+                </>
+              ) : (
+                <p style={{ margin: 0, fontSize: 13, color: "#64748b" }}>{loadingVitals ? "Loading vitals..." : "No vitals recorded for this patient yet. Enter them from Queue Management."}</p>
+              )}
+            </div>
+          )}
+
           {/* Clinical Assessment & Diagnosis Card */}
           <div className="doctor-rx-card" style={{ marginBottom: "16px" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px", flexWrap: "wrap", gap: "8px" }}>

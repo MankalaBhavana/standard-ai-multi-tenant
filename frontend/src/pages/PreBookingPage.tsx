@@ -7,6 +7,8 @@ import { useDoctorDirectory, doctorsInDepartment, isDoctorUnavailable } from "..
 import PhoneInput from "../components/PhoneInput";
 import { formatPhone, toWhatsAppNumber, COUNTRY_CODE_RULES } from "../lib/phone";
 import { Modal } from "../components/ui";
+import { titleChoices, useTitleOptions } from "../lib/titleOptions";
+import { ManageTitlesButton } from "../components/TitleManager";
 
 type Props = {
   setNotice: Dispatch<SetStateAction<Notice | null>>;
@@ -30,6 +32,7 @@ export default function PreBookingPage({ setNotice, onNavigate }: Props) {
 
   // Tab 1 Form State
   const [title, setTitle] = useState("");
+  const titleOptions = useTitleOptions();
   // Existing registered patient chosen for this pre-booking (UHID is saved with it)
   const [existingUhid, setExistingUhid] = useState("");
   const [lookupQuery, setLookupQuery] = useState("");
@@ -709,16 +712,15 @@ export default function PreBookingPage({ setNotice, onNavigate }: Props) {
                     onChange={(e) => {
                       const t = e.target.value;
                       setTitle(t);
-                      if (t === "Mr") setGender("Male");
-                      else if (t === "Mrs" || t === "Ms") setGender("Female");
+                      const g = titleOptions.find((o) => o.label === t)?.gender;
+                      if (g) setGender(g);
                     }}
                     style={{ height: "40px", padding: "0 8px", borderRadius: "8px", border: "1.5px solid #cbd5e1", width: "84px", flexShrink: 0, background: "#fff" }}
                   >
                     <option value="">Title</option>
-                    <option value="Mr">Mr</option>
-                    <option value="Mrs">Mrs</option>
-                    <option value="Ms">Ms</option>
+                    {titleChoices(titleOptions, title).map((t) => <option key={t.label} value={t.label}>{t.label}</option>)}
                   </select>
+                  <ManageTitlesButton setNotice={setNotice} />
                   <input
                     type="text"
                     required

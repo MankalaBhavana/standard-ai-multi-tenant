@@ -26,8 +26,6 @@ const currentDate = () => new Date().toISOString().slice(0, 10);
 
 export default function ReportsDayClosePage({ setNotice, onNavigate }: Props) {
   const [targetDate, setTargetDate] = useState(currentDate);
-  const [selectedCashier, setSelectedCashier] = useState("All cashiers");
-  const [selectedCounter, setSelectedCounter] = useState("Counter 1 - Main OPD");
   const [activeTab, setActiveTab] = useState<Tab>("daily");
 
   // Daily Data
@@ -177,7 +175,6 @@ export default function ReportsDayClosePage({ setNotice, onNavigate }: Props) {
         title: "Daily Collection & Day Close Report",
         subtitleLines: [
           `HospAI · Date: ${targetDate}`,
-          `Cashier: ${selectedCashier} · Counter: ${selectedCounter}`,
         ],
         meta: [
           { label: "Gross Receipts", value: `₹${fmt(reportData.kpis?.receipts ?? 0)}` },
@@ -415,37 +412,6 @@ export default function ReportsDayClosePage({ setNotice, onNavigate }: Props) {
                 onChange={(e) => setTargetDate(e.target.value)}
                 title="Select report date"
               />
-            </div>
-
-            {/* Cashier Select */}
-            <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-              <span style={{ fontSize: "12px", color: "#64748b", fontWeight: 500 }}>Cashier</span>
-              <select
-                className="billing-filter-select"
-                value={selectedCashier}
-                onChange={(e) => setSelectedCashier(e.target.value)}
-              >
-                <option>All cashiers</option>
-                <option>Ramesh Kumar</option>
-                <option>Admin Cashier</option>
-                <option>Priya Sharma</option>
-                <option>K. Rajesh</option>
-              </select>
-            </div>
-
-            {/* Counter Select */}
-            <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-              <span style={{ fontSize: "12px", color: "#64748b", fontWeight: 500 }}>Counter</span>
-              <select
-                className="billing-filter-select"
-                value={selectedCounter}
-                onChange={(e) => setSelectedCounter(e.target.value)}
-              >
-                <option>Main Billing</option>
-                <option>Counter 1 - Main OPD</option>
-                <option>Counter 2 - Emergency</option>
-                <option>Counter 3 - IP Desk</option>
-              </select>
             </div>
           </div>
 
@@ -866,24 +832,6 @@ export default function ReportsDayClosePage({ setNotice, onNavigate }: Props) {
                   <div className="billing-card-body">
                     {sess ? (
                       <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
-                        {/* Cashier Info Card */}
-                        <div style={{ background: "#f8fafc", borderRadius: "8px", padding: "10px 12px", border: "1px solid #e2e8f0", fontSize: "0.85rem" }}>
-                          <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "4px" }}>
-                            <span style={{ color: "#64748b" }}>Cashier:</span>
-                            <span style={{ fontWeight: 600, color: "#0f172a" }}>{selectedCashier}</span>
-                          </div>
-                          <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "4px" }}>
-                            <span style={{ color: "#64748b" }}>Counter:</span>
-                            <span style={{ fontWeight: 600, color: "#0f172a" }}>{selectedCounter}</span>
-                          </div>
-                          <div style={{ display: "flex", justifyContent: "space-between" }}>
-                            <span style={{ color: "#64748b" }}>Shift Opened:</span>
-                            <span style={{ fontWeight: 600, color: "#0f172a" }}>
-                              {sess.opened_at ? new Date(sess.opened_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "08:30 AM"}
-                            </span>
-                          </div>
-                        </div>
-
                         {/* Drawer Cash Breakdown Box */}
                         <div style={{ border: "1px solid #e2e8f0", borderRadius: "8px", padding: "12px", background: "#ffffff" }}>
                           <div style={{ fontSize: "0.75rem", textTransform: "uppercase", fontWeight: 700, color: "#64748b", marginBottom: "8px" }}>
