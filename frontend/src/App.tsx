@@ -1707,6 +1707,7 @@ function App() {
             onOpenPatient={handleOpenPatientProfile}
             onNavigate={navigateToPage}
             scopedDoctor={scopedDoctor}
+            isAdmin={isAdmin}
           />
         )}
         {page === "ip-admission" && hasPermission("patients.write") && <InpatientAdmissionPage key={pageKeys[page] || 0} setNotice={setNotice} onNavigate={navigateToPage} />}

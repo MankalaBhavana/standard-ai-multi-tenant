@@ -17,6 +17,8 @@ type Props = {
   onNavigate?: (pageId: string) => void;
   /** Doctor-linked login: prescriptions are always signed as this doctor (the API enforces it). */
   scopedDoctor?: string | null;
+  /** Administrators may edit already saved prescriptions. */
+  isAdmin?: boolean;
 };
 
 export type QueueItem = {
@@ -439,7 +441,7 @@ export const FrequencyCombobox: React.FC<FrequencyComboboxProps> = ({
   );
 };
 
-export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNavigate, scopedDoctor }: Props) {
+export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNavigate, scopedDoctor, isAdmin }: Props) {
   const docBrand = useBranding();
   // Today's date
   const [selectedDate, setSelectedDate] = useState(() => new Date().toLocaleDateString("en-CA"));
@@ -580,6 +582,50 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
   const [previousPrescriptions, setPreviousPrescriptions] = useState<any[]>([]);
   const [loadingPreviousPrescriptions, setLoadingPreviousPrescriptions] = useState(false);
   const [previewOlderRx, setPreviewOlderRx] = useState<any | null>(null);
+  const [editingRxId, setEditingRxId] = useState<number | null>(null);
+  /** Loads a saved prescription back into the main form; the next save updates it instead of creating a new one. */
+  const startEditRx = (rx: any) => {
+    const meds = (Array.isArray(rx.medicines) ? rx.medicines : []).map((m: any, i: number) => ({
+      id: `edit-med-${rx.id}-${i}`,
+      medicine_name: m.medicine_name || "",
+      dosage: m.dosage || "",
+      frequency: m.frequency || "",
+      duration: m.duration || "",
+      instructions: m.instructions || "",
+      is_custom: !!m.is_custom,
+    }));
+    setEditingRxId(rx.id);
+    setDiagnosis(rx.diagnosis || "");
+    setMedicines(meds.length ? meds : [{ id: "med-1", medicine_name: "", dosage: "", frequency: "", duration: "", instructions: "" }]);
+    setLabTests(rx.lab_tests || "");
+    setAdvice(rx.advice || "");
+    if (rx.follow_up_date) setFollowUpDate(String(rx.follow_up_date).slice(0, 10));
+    setLabFbs(rx.lab_fbs ?? ""); setLabPpbs(rx.lab_ppbs ?? ""); setLabHba1c(rx.lab_hba1c ?? "");
+    setLabTchol(rx.lab_tchol ?? ""); setLabTgl(rx.lab_tgl ?? ""); setLabLdl(rx.lab_ldl ?? ""); setLabVitd(rx.lab_vitd ?? "");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    setNotice({ type: "info", message: "Prescription loaded for editing. Make your changes and click Complete / Save to update it." });
+  };
+  /** Saves the edited prescription in place (PUT). Returns true when it was an edit. */
+  const saveEditedRxIfAny = async (): Promise<boolean> => {
+    if (editingRxId == null) return false;
+    await apiFetch(`/api/prescriptions/${editingRxId}`, {
+      method: "PUT",
+      body: JSON.stringify({
+        diagnosis: diagnosis.trim(),
+        lab_tests: labTests.trim(),
+        advice: advice.trim(),
+        follow_up_date: followUpDate || null,
+        lab_fbs: labFbs || null, lab_ppbs: labPpbs || null, lab_hba1c: labHba1c || null,
+        lab_tchol: labTchol || null, lab_ldl: labLdl || null, lab_tgl: labTgl || null, lab_vitd: labVitd || null,
+        medicines: medicines.filter((m) => m.medicine_name.trim()),
+      }),
+    });
+    setNotice({ type: "success", message: "Prescription updated." });
+    setEditingRxId(null);
+    if (patientUhid.trim()) void fetchPatientPreviousPrescriptions(patientUhid.trim());
+    clearPrescriptionForm();
+    return true;
+  };
   const [printingOlderRx, setPrintingOlderRx] = useState<any | null>(null);
 
   // OCR auto-fill: upload a prescription image, Qwen OCR reads it, consultation fields are filled in.
@@ -1321,6 +1367,7 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
 
   // Reset / Clear prescription form for the next patient
   const clearPrescriptionForm = () => {
+    setEditingRxId(null);
     setActiveQueueItem(null);
     setPatientLocked(false);
     setPatientUhid("");
@@ -1395,6 +1442,7 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
     setSubmitting(true);
 
     try {
+      if (await saveEditedRxIfAny()) return;
       // A patient chosen by UHID (not from the queue) still has a queue entry: complete that one too.
       let effectiveAppointmentId = appointmentId;
       if (!effectiveAppointmentId) {
@@ -1526,6 +1574,7 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
 
     setSubmitting(true);
     try {
+      if (await saveEditedRxIfAny()) return;
       const prescPayload = {
         patient_id: patientUhid.trim(),
         appointment_id: appointmentId,
@@ -1896,9 +1945,17 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
         </div>
       </div>
 
+      {editingRxId != null && (
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", flexWrap: "wrap", background: "#fffbeb", border: "1px solid #fcd34d", color: "#92400e", borderRadius: "10px", padding: "10px 14px", marginBottom: "12px", fontSize: "13px", fontWeight: 600 }}>
+          <span>✏️ Editing a saved prescription (#{editingRxId}). Saving will update it instead of creating a new one.</span>
+          <button type="button" className="doctor-rx-queue-btn" onClick={() => clearPrescriptionForm()}>Cancel edit</button>
+        </div>
+      )}
+
       {/* =========================================================================
           PATIENT QUEUE WORKLIST SECTION (PROMINENT OPD QUEUE DISPLAY)
           ========================================================================= */}
+      {(queueCounts.all > 0 || topViewMode !== "queue" || !!activeQueueItem) && (
       <section aria-label="OPD patient queue" className="doctor-rx-queue-card">
         <div className="doctor-rx-queue-head">
           <div className="doctor-rx-queue-title-group">
@@ -2447,6 +2504,7 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
           </div>
         )}
       </section>
+      )}
 
       {/* =========================================================================
           MAIN 2-COLUMN SPLIT SCREEN: LEFT = PRESCRIPTION FORM, RIGHT = LIVE A4 PREVIEW
@@ -3431,6 +3489,19 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
                     >
                       <span>View</span>
                     </button>
+                    {rx.id && (isAdmin || (
+                      rx.created_at && new Date(rx.created_at).toLocaleDateString("en-CA") === new Date().toLocaleDateString("en-CA")
+                      && (!scopedDoctor || (rx.doctor_name || "").trim().toLowerCase() === scopedDoctor.trim().toLowerCase())
+                    )) && (
+                      <button
+                        type="button"
+                        onClick={() => startEditRx(rx)}
+                        className="doctor-rx-queue-btn"
+                        style={{ padding: "5px 12px", fontSize: "12px" }}
+                      >
+                        <span>Edit</span>
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => handlePrintOlderRx(rx)}

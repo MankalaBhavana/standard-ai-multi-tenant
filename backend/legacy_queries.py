@@ -13034,6 +13034,25 @@ def create_hospital_bed(db, ward, room_no, bed_no, daily_rate, bed_type="Standar
 
 
 
+def delete_hospital_bed(db, bed_id):
+    """Removes a bed from the inventory. An occupied bed (active allocation) cannot be deleted."""
+    init_beds_table(db)
+    with get_connection(db) as conn:
+        cursor = conn.cursor()
+        cursor.execute("SELECT ward, bed_no, status FROM hospital_beds WHERE id = ?", (bed_id,))
+        bed = cursor.fetchone()
+        if not bed:
+            raise ValueError("Bed not found.")
+        cursor.execute("SELECT COUNT(*) FROM bed_allocations WHERE ward = ? AND bed_no = ? AND status = 'active'", (bed["ward"], bed["bed_no"]))
+        if cursor.fetchone()[0] or str(bed["status"]).lower() == "occupied":
+            raise ValueError("This bed is occupied. Discharge the patient before deleting it.")
+        cursor.execute("DELETE FROM hospital_beds WHERE id = ?", (bed_id,))
+        cursor.execute("SELECT COUNT(*) FROM hospital_beds")
+        total_count = cursor.fetchone()[0]
+        cursor.execute("UPDATE bed_config SET capacity = ?", (total_count,))
+        conn.commit()
+
+
 def update_bed_status_by_number(db, ward, bed_no, status):
     """Updates the status of a specific bed (e.g. available, occupied, maintenance)."""
     with get_connection(db) as conn:

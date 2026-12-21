@@ -348,6 +348,18 @@ export default function BedManagementPage({ setNotice, onNavigate }: Props) {
     }
   };
 
+  const handleDeleteBed = async (bed: HospitalBed) => {
+    if (!window.confirm(`Delete bed ${bed.bed_no} (${bed.ward}${bed.room_no ? " / " + bed.room_no : ""}) from the inventory?`)) return;
+    try {
+      await apiFetch(`/api/beds/${bed.id}`, { method: "DELETE" });
+      setNotice({ type: "success", message: `Bed ${bed.bed_no} deleted.` });
+      setViewBed(null);
+      await loadBeds();
+    } catch (error) {
+      reportError(setNotice, error as { message?: string; status?: number }, "Unable to delete bed.");
+    }
+  };
+
   // Toggle Maintenance / Available status
   const handleToggleBedStatus = async (bed: HospitalBed, newStatus: string) => {
     try {
@@ -1347,6 +1359,36 @@ export default function BedManagementPage({ setNotice, onNavigate }: Props) {
           />
         </div>
 
+        {(() => {
+          const wardBeds = beds.filter((b) => b.ward.toLowerCase() === (addBedForm.ward || "").toLowerCase());
+          return (
+            <div style={{ marginBottom: "16px" }}>
+              <Label>Existing beds in {addBedForm.ward || "this ward"} ({wardBeds.length})</Label>
+              {wardBeds.length === 0 ? (
+                <p style={{ fontSize: "12.5px", color: "#94a3b8", margin: "4px 0 0" }}>No beds added in this ward yet.</p>
+              ) : (
+                <div style={{ border: "1px solid #e2e8f0", borderRadius: "8px", maxHeight: "190px", overflow: "auto", marginTop: "4px" }}>
+                  {wardBeds.map((b) => {
+                    const occupied = b.status === "occupied";
+                    return (
+                      <div key={b.id} style={{ display: "flex", alignItems: "center", gap: "10px", padding: "7px 12px", borderTop: "1px solid #f1f5f9", fontSize: "13px" }}>
+                        <strong style={{ minWidth: "78px" }}>{b.bed_no}</strong>
+                        <span style={{ color: "#64748b", flex: 1 }}>{b.room_no || "—"} · ₹{Number(b.daily_rate || 0).toLocaleString("en-IN")}/day</span>
+                        <span style={{ fontSize: "11.5px", fontWeight: 700, padding: "2px 9px", borderRadius: "10px", background: occupied ? "#fee2e2" : b.status === "maintenance" ? "#f1f5f9" : "#dcfce7", color: occupied ? "#b91c1c" : b.status === "maintenance" ? "#475569" : "#15803d" }}>
+                          {occupied ? "Occupied" : b.status === "maintenance" ? "Sanitizing" : "Available"}
+                        </span>
+                        <Button variant="destructive" disabled={occupied} title={occupied ? "Discharge the patient first" : "Delete this bed"} onClick={() => void handleDeleteBed(b)} style={{ height: "28px", fontSize: "12px" }}>
+                          Delete
+                        </Button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          );
+        })()}
+
         <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px", flexWrap: "wrap" }}>
           <Button variant="ghost" onClick={() => setAddBedOpen(false)}>
             Cancel
@@ -1444,6 +1486,11 @@ export default function BedManagementPage({ setNotice, onNavigate }: Props) {
                   style={{ color: "#64748b" }}
                 >
                   Mark Under Sanitization
+                </Button>
+              )}
+              {viewBed.status !== "occupied" && (
+                <Button variant="destructive" onClick={() => void handleDeleteBed(viewBed)}>
+                  Delete Bed
                 </Button>
               )}
               {viewBed.status === "maintenance" && (

@@ -628,6 +628,16 @@ def api_create_hospital_bed(payload: dict = Body(...), db: Session = Depends(get
         raise HTTPException(status_code=400, detail=str(exc))
 
 
+@router.delete("/beds/{bed_id}")
+def api_delete_hospital_bed(bed_id: int, db: Session = Depends(get_db),
+                             user: dict = Depends(require_permissions("patients.write"))):
+    try:
+        lq.delete_hospital_bed(db, bed_id)
+        return {"status": "success"}
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
 @router.post("/beds/status")
 def api_update_hospital_bed_status(payload: dict = Body(...), db: Session = Depends(get_db),
                                     user: dict = Depends(require_permissions("patients.write"))):

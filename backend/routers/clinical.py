@@ -616,6 +616,48 @@ def prescriptions_suggestions(diagnosis: str | None = None, doctor_name: str | N
     return prescription_suggestions.suggest_for_diagnosis(db, diagnosis, doctor_name)
 
 
+@router.put("/prescriptions/{prescription_id}")
+def prescriptions_update(prescription_id: int, request: Request, payload: dict = Body(...), db: Session = Depends(get_db),
+                          user: dict = Depends(require_permissions("patients.write"))):
+    """Edit a saved prescription. Administrators may edit any; other users (doctors) only a prescription written today,
+    and a doctor-linked login only their own."""
+    is_admin = user.get("user_type") in ("admin", "super_admin") or "admin.use" in security.resolve_user_permissions(user)
+    medicines = [m for m in (payload.get("medicines") or []) if (m.get("medicine_name") or "").strip()]
+    with legacy_sql.get_connection(db) as conn:
+        cursor = conn.cursor()
+        cursor.execute("SELECT id, created_at, doctor_name FROM prescriptions WHERE id = ?", (prescription_id,))
+        existing = cursor.fetchone()
+        if not existing:
+            raise HTTPException(status_code=404, detail="Prescription not found.")
+        if not is_admin:
+            created = existing["created_at"]
+            created_day = created.date() if hasattr(created, "date") else None
+            if created_day != datetime.now(created.tzinfo if hasattr(created, "tzinfo") else None).date():
+                raise HTTPException(status_code=403, detail="Only today's prescriptions can be edited. Older ones need an administrator.")
+            own_doctor = security.scoped_doctor_name(user)
+            if own_doctor and (existing["doctor_name"] or "").strip().lower() != own_doctor.lower():
+                raise HTTPException(status_code=403, detail="You can only edit your own prescriptions.")
+        cursor.execute(
+            """UPDATE prescriptions SET diagnosis = ?, lab_tests = ?, advice = ?, follow_up_date = ?,
+               lab_fbs = ?, lab_ppbs = ?, lab_hba1c = ?, lab_tchol = ?, lab_ldl = ?, lab_tgl = ?, lab_vitd = ? WHERE id = ?""",
+            ((payload.get("diagnosis") or "").strip(), payload.get("lab_tests") or "", payload.get("advice") or "",
+             payload.get("follow_up_date") or None,
+             *[payload.get(k) or None for k in ("lab_fbs", "lab_ppbs", "lab_hba1c", "lab_tchol", "lab_ldl", "lab_tgl", "lab_vitd")],
+             prescription_id),
+        )
+        cursor.execute("DELETE FROM prescription_medicines WHERE prescription_id = ?", (prescription_id,))
+        for med in medicines:
+            cursor.execute(
+                """INSERT INTO prescription_medicines (prescription_id, medicine_name, dosage, frequency, duration, instructions, is_custom, freq_custom)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                (prescription_id, med["medicine_name"].strip(), med.get("dosage") or "", med.get("frequency") or "", med.get("duration") or "",
+                 med.get("instructions"), 1 if med.get("is_custom") else 0, med.get("freq_custom") or None),
+            )
+        conn.commit()
+    log_audit_event(db, user, client_ip(request), "update", "prescriptions", str(prescription_id), {"edited_by_admin": True})
+    return {"status": "success"}
+
+
 @router.get("/prescriptions")
 def prescriptions_list(patient_id: str | None = None, db: Session = Depends(get_db),
                         user: dict = Depends(require_permissions("patients.read"))):
