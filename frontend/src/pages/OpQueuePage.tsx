@@ -93,13 +93,13 @@ export default function OpQueuePage({ setNotice, onOpenPatient, scopedDoctor }: 
     setInfoMenuId(null);
     setVitalsPatient(patient);
     setVitalsForm({ bp: "", pulse: "", temperature: "", weight: "", height: "", spo2: "" });
-    setVitalsComplaint(patient.symptoms || "");
-    // Always start blank: these are the vitals taken now, not a copy of an earlier visit.
+    setVitalsComplaint("");
+    // Always start blank: these are the vitals and complaint taken now, not a copy of an earlier visit.
   };
 
   const saveVitals = async () => {
     if (!vitalsPatient) return;
-    const complaintChanged = vitalsComplaint.trim() !== (vitalsPatient.symptoms || "").trim();
+    const complaintChanged = vitalsComplaint.trim() !== "";
     if (!Object.values(vitalsForm).some((v) => v.trim()) && !complaintChanged) {
       setNotice({ type: "warning", message: "Enter at least one vital or the chief complaint to save." });
       return;
@@ -115,10 +115,11 @@ export default function OpQueuePage({ setNotice, onOpenPatient, scopedDoctor }: 
           weight: vitalsForm.weight.trim() || undefined,
           height: vitalsForm.height.trim() || undefined,
           spo2: vitalsForm.spo2.trim() || undefined,
-          chief_complaint: vitalsComplaint.trim(),
+          // Left blank = keep the complaint already on record.
+          chief_complaint: vitalsComplaint.trim() || undefined,
         }),
       });
-      setQueue((prev) => prev.map((q) => (q.id === vitalsPatient.id ? { ...q, symptoms: vitalsComplaint.trim() } : q)));
+      if (vitalsComplaint.trim()) setQueue((prev) => prev.map((q) => (q.id === vitalsPatient.id ? { ...q, symptoms: vitalsComplaint.trim() } : q)));
       setNotice({ type: "success", message: `Vitals saved for ${vitalsPatient.name}. They will show on the doctor prescription.` });
       setVitalsPatient(null);
     } catch (err) {

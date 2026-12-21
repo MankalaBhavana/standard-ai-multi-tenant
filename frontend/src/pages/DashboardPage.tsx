@@ -1039,7 +1039,7 @@ function ExecutiveDashboard({
               { label: "Re-visit", icon: "🔄", page: "readmit" },
               { label: "Bed Management", icon: "🛏️", page: "bed-management" },
               { label: "Pharmacy Operations", icon: "💊", page: "pharmacy-overview" },
-              { label: "Lab & Diagnostic Billing", icon: "🧪", page: "diag-overview" },
+              { label: "Lab & Diagnostic Billing", icon: "🧪", page: "diag-orders-billing" },
               { label: "Revenue Reports", icon: "📊", page: "billing-module-collections" },
             ].map((action) => (
               <button

@@ -19363,3 +19363,11 @@ label.pp-sv-opt:has(input:focus-visible) { outline: 2px solid #0298d1; outline-o
   }
   .hosp-dashboard > .hosp-dashboard-top .hosp-dashboard-user { min-height: 44px; }
 }
+
+/* Employees: expanded row — two equal cards across the full width, compact lines, one action row (Edit / Deactivate / Delete). */
+.emp-row > .detail-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 14px; }
+.emp-row > .detail-grid > div { align-content: start; grid-auto-rows: min-content; gap: 6px; padding: 14px 16px; }
+.emp-row > .detail-grid > div h4 { margin: 0 0 6px; font-size: 0.95rem; }
+.emp-row > .detail-grid > div p { margin: 0; line-height: 1.45; overflow-wrap: anywhere; }
+@media (max-width: 760px) { .emp-row > .detail-grid { grid-template-columns: minmax(0, 1fr); } }
+.emp-row > .form-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px; }

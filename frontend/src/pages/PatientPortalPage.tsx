@@ -906,22 +906,22 @@ function BillsView({ onExpired }: { onExpired: () => void }) {
         </label>
       )}
       {data.bills.length === 0 ? <p>No bills yet.</p> : data.bills.map((b) => (
-        <article key={b.id} className="pp-rx">
-          <div className="pp-row">
+        <article key={b.id} className="pp-rx" style={{ display: "block" }}>
+          <div className="pp-row" style={{ alignItems: "flex-start", justifyContent: "space-between", gap: 16 }}>
             <label style={{ display: "flex", alignItems: "flex-start", gap: 10, flex: 1, cursor: "pointer" }}>
               <input type="checkbox" style={{ width: 18, height: 18, marginTop: 4 }} checked={picked.has(b.id)} onChange={() => toggle(b.id)} aria-label={`Select bill ${b.invoice_no}`} />
               <div><strong>{b.invoice_no}</strong><span className={`pp-badge ${Number(b.due_amount) > 0 ? "pp-bad" : "pp-ok"}`}>{Number(b.due_amount) > 0 ? "Due" : "Paid"}</span>
               <div className="muted">{fmtDate(b.date)} · {b.module}</div>
               <div style={{ marginTop: 4, fontWeight: 600 }}>{billLines(b).map((l) => `${l.name}${(l.quantity || 1) > 1 ? ` × ${l.quantity}` : ""}`).join(", ")}</div></div>
             </label>
-            <div style={{ textAlign: "right" }}><strong>{rupees(b.total_amount)}</strong>{Number(b.due_amount) > 0 && <div className="muted">Due {rupees(b.due_amount)}</div>}</div>
+            <div style={{ textAlign: "right", whiteSpace: "nowrap", flex: "0 0 auto" }}><strong style={{ fontSize: "1.05em" }}>{rupees(b.total_amount)}</strong>{Number(b.due_amount) > 0 && <div className="muted">Due {rupees(b.due_amount)}</div>}</div>
           </div>
-          <div className="pp-actions">
+          <div className="pp-actions" style={{ display: "flex", gap: 16, justifyContent: "flex-start", margin: "8px 0 0 28px" }}>
             <button className="pp-link" onClick={() => setOpen(open === b.id ? null : b.id)}>{open === b.id ? "Hide details" : "View details"}</button>
             <button className="pp-link" onClick={() => printPortalBills(data, [b])}>Print / save PDF</button>
           </div>
           {open === b.id && (
-            <div style={{ marginTop: 8 }}>
+            <div style={{ margin: "10px 0 0 28px", padding: "10px 14px", background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: 8 }}>
               <ul className="pp-list">{billLines(b).map((i, k) => <li key={k}>{i.name}{(i.quantity || 1) > 1 ? ` × ${i.quantity}` : ""}<span className="muted"> · {rupees(i.amount)}</span></li>)}</ul>
               <p className="muted">Paid {rupees(b.paid_amount)} · Balance {rupees(b.due_amount)}</p>
               {b.payments.length > 0 && <ul className="pp-list">{b.payments.map((p, k) => <li key={k}>{rupees(p.amount)} by {(p.payment_mode || "").toUpperCase()}<span className="muted"> · {fmtTime(p.created_at)}</span></li>)}</ul>}

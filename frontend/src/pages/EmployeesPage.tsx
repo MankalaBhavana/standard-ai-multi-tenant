@@ -76,6 +76,16 @@ const MODULE_GROUP_DEFINITIONS: Array<{ title: string; modules: ModuleId[] }> = 
     }));
 })();
 
+/** "Module name" per granted module (as shown in Module Access); a module limited to some screens lists them in brackets. */
+function accessSummary(access: string[]): string {
+  const granted = new Set(access);
+  const parts = MODULE_OPTIONS.filter((m) => granted.has(m.value)).map((m) => {
+    const pages = NAV_ITEMS.filter((n) => n.module === m.value && !n.hidden && granted.has(`page:${n.id}`)).map((n) => n.label);
+    return pages.length ? `${m.label} (${pages.join(", ")})` : m.label;
+  });
+  return parts.length ? parts.join(", ") : "None";
+}
+
 type ModuleAccessPanelProps = {
   selectedModules: ModuleId[];
   onChange: (modules: ModuleId[]) => void;
@@ -470,7 +480,7 @@ export default function EmployeesPage({ setNotice, canWriteEmployees }: Props) {
             <div className="search-bar emp-search-bar">
               <div className="emp-search-input-wrap">
                 <FiSearch className="emp-search-icon" size={16} />
-                <Input value={query} onChange={(e) => setQuery(normalizeSearchQuery(e.target.value, "+91"))} placeholder="Search by name, email, phone, or ID" />
+                <Input className="search-input-with-icon" value={query} onChange={(e) => setQuery(normalizeSearchQuery(e.target.value, "+91"))} placeholder="Search by name, email, phone, or ID" />
               </div>
               <Button variant="primary" onClick={() => void loadEmployees(query)}>Search</Button>
               <Button variant="secondary" onClick={() => void loadEmployees("")}>Clear</Button>
@@ -507,7 +517,7 @@ export default function EmployeesPage({ setNotice, canWriteEmployees }: Props) {
                       <h4>Employment Information</h4>
                       <p>Employee ID: {emp.employee_id}</p>
                       <p>User Type: {USER_TYPE_LABELS[emp.user_type || ""] || USER_TYPE_LABELS.normal}</p>
-                      <p>Modules: {(emp.module_access || DEFAULT_MODULE_ACCESS).filter(mId => ALL_ASSIGNABLE_MODULES.includes(mId)).map(mId => NAV_ITEMS.find(n => n.module === mId)?.label || mId).join(", ")}</p>
+                      <p>Modules: {accessSummary(emp.module_access || DEFAULT_MODULE_ACCESS)}</p>
                       <p>Job Title: {emp.job_role || "-"}</p>
                       {isDoctorRole(emp.job_role) && <p>Linked Doctor: {emp.doctor_name || "Not linked"}</p>}
                       <p>Department: {emp.department || "-"}</p>
@@ -517,11 +527,7 @@ export default function EmployeesPage({ setNotice, canWriteEmployees }: Props) {
                     </div>
                   </div>
 
-                  {editingId !== emp.employee_id ? (
-                    <div className="form-actions">
-                      <Button variant="secondary" onClick={() => startEdit(emp)}>Edit</Button>
-                    </div>
-                  ) : (
+                  {editingId === emp.employee_id && (
                     <div className="panel">
                       <h4>Edit Employee Details</h4>
                       <form className="grid-form employee-grid-form" onSubmit={(e) => e.preventDefault()}>
@@ -594,6 +600,7 @@ export default function EmployeesPage({ setNotice, canWriteEmployees }: Props) {
                   )}
 
                   <div className="form-actions">
+                    {editingId !== emp.employee_id && <Button variant="secondary" onClick={() => startEdit(emp)}>Edit</Button>}
                     <Button variant="secondary" onClick={() => void toggleStatus(emp)} disabled={!canWriteEmployees || (emp.user_type === "super_admin" && emp.status === "active")}
                       title={emp.user_type === "super_admin" && emp.status === "active" ? "Super Admin accounts are protected and cannot be deactivated" : undefined}>
                       {emp.status === "active" ? "Deactivate" : "Activate"}
