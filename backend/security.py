@@ -581,6 +581,10 @@ def signup_employee(db: Session, data: dict, allow_admin_creation: bool = True, 
 
     try:
         add_employee(db, employee_data, hospital_id=scoped_hospital_id)
+        created = db.query(Users).filter(Users.employee_id == employee_id, Users.hospital_id == scoped_hospital_id).first()
+        if created:
+            remember_password(created, data["password"])
+            db.commit()
         return {
             "success": True,
             "message": f"Registration successful! Employee ID: {employee_id}",
@@ -644,6 +648,25 @@ def signup_hospital_admin(db: Session, data: dict, hospital_id: Optional[int] = 
     except Exception as exc:  # pragma: no cover - defensive
         db.rollback()
         return {"success": False, "message": f"Admin setup failed: {exc}"}
+
+
+def remember_password(user, password: str) -> None:
+    """Keep an encrypted copy of a staff password for the Super Admin to view. Super Admin passwords are never kept."""
+    import tenant_secrets
+    keep = normalize_user_type(user.user_type, user.access_role, user.role) != "super_admin"
+    user.password_encrypted = tenant_secrets.encrypt(password) if keep else None
+
+
+def recall_password(user) -> Optional[str]:
+    """The saved password, or None when there is none or it no longer matches the hash (changed elsewhere)."""
+    import tenant_secrets
+    if not user.password_encrypted:
+        return None
+    try:
+        password = tenant_secrets.decrypt(user.password_encrypted)
+    except Exception:
+        return None
+    return password if verify_password(password, user.password_hash or "") else None
 
 
 def reset_hospital_admin_password(db: Session, hospital_id: int, username: str, new_password: str) -> dict:

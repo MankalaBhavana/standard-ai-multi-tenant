@@ -1,14 +1,16 @@
-from fastapi import APIRouter, Body, Depends, HTTPException, Request
+from fastapi import APIRouter, Body, Depends, HTTPException, Request, Response
 from sqlalchemy.orm import Session
 
 from database import get_db
-from deps import require_permissions, current_hospital_id
+from deps import require_permissions, require_hospital_super_admin, current_hospital_id
 from access_scope import patient_scope, filter_rows
 from common import rows_to_dicts, row_to_dict, validate_required_fields, log_audit_event, client_ip
+from models import Sessions, Users
 import admin_guard
 import legacy_queries as lq
 import legacy_sql
 import security
+from routers.auth import shared_accounts_enabled
 
 router = APIRouter(prefix="/api", tags=["employees-bed"])
 
@@ -98,6 +100,48 @@ def employees_delete(employee_id: str, request: Request, db: Session = Depends(g
         raise HTTPException(status_code=404, detail="Employee not found")
     admin_guard.record(user, hospital_id, "user.delete", target=employee_id, ip=client_ip(request))
     return {"status": "ok"}
+
+
+@router.post("/employees/{employee_id}/reset-password")
+def employees_reset_password(employee_id: str, request: Request, payload: dict = Body(...), db: Session = Depends(get_db),
+                              user: dict = Depends(require_hospital_super_admin), hospital_id: int = Depends(current_hospital_id)):
+    """Super Admin sets a new password for another employee. It is never echoed back here or written to the audit log."""
+    target = db.query(Users).filter(Users.employee_id == employee_id, Users.hospital_id == hospital_id).first()
+    if not target:
+        raise HTTPException(status_code=404, detail="Employee not found")
+    if target.username.lower() == str(user.get("username") or "").strip().lower():
+        raise HTTPException(status_code=400, detail="You cannot reset your own password here.")
+    # A shared login also opens other hospitals, so one hospital's Super Admin must not take it over.
+    if target.account_id and shared_accounts_enabled():
+        raise HTTPException(status_code=409, detail="This employee signs in with a shared account, so the password cannot be reset here.")
+    password = str(payload.get("new_password") or "")
+    error = security.validate_password(password)
+    if error:
+        raise HTTPException(status_code=400, detail=error)
+    target.password_hash = security.hash_password(password)
+    security.remember_password(target, password)
+    db.query(Sessions).filter(Sessions.user_id == target.id, Sessions.hospital_id == hospital_id).delete()
+    db.commit()
+    admin_guard.record(user, hospital_id, "user.password_reset", target=employee_id, ip=client_ip(request))
+    return {"status": "ok", "username": target.username}
+
+
+@router.get("/employees/{employee_id}/password")
+def employees_view_password(employee_id: str, request: Request, response: Response, db: Session = Depends(get_db),
+                             user: dict = Depends(require_hospital_super_admin), hospital_id: int = Depends(current_hospital_id)):
+    """Super Admin views another employee's current password. Every view is audited."""
+    target = db.query(Users).filter(Users.employee_id == employee_id, Users.hospital_id == hospital_id).first()
+    if not target:
+        raise HTTPException(status_code=404, detail="Employee not found")
+    if security.normalize_user_type(target.user_type, target.access_role, target.role) == "super_admin":
+        raise HTTPException(status_code=403, detail="Super Admin passwords cannot be viewed.")
+    if target.account_id and shared_accounts_enabled():
+        raise HTTPException(status_code=409, detail="This employee signs in with a shared account, so the password cannot be viewed here.")
+    password = security.recall_password(target)
+    response.headers["Cache-Control"] = "no-store"
+    if password is not None:
+        admin_guard.record(user, hospital_id, "user.password_view", target=employee_id, ip=client_ip(request))
+    return {"available": password is not None, "password": password}
 
 
 @router.post("/employees/{employee_id}/activate")

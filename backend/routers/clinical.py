@@ -610,6 +610,16 @@ def prescriptions_medicine_search(q: str = "", limit: int = 15, db: Session = De
     return {"medicines": rows}
 
 
+@router.get("/prescriptions/test-catalogue")
+def prescriptions_test_catalogue(db: Session = Depends(get_db), user: dict = Depends(require_permissions("patients.read"))):
+    """Names of the active Test Catalogue entries, suggested while a doctor types advised tests (no rates)."""
+    with legacy_sql.get_connection(db) as conn:
+        cursor = conn.cursor()
+        cursor.execute("SELECT name, service_type FROM diag_services WHERE COALESCE(active, true) ORDER BY lower(name)")
+        rows = [dict(r) for r in cursor.fetchall()]
+    return {"tests": rows}
+
+
 @router.get("/prescriptions/suggestions")
 def prescriptions_suggestions(diagnosis: str | None = None, doctor_name: str | None = None, db: Session = Depends(get_db),
                                user: dict = Depends(require_permissions("patients.read"))):

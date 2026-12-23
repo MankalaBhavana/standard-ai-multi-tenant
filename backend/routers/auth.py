@@ -1,3 +1,4 @@
+import logging
 import os
 import secrets
 from typing import Optional
@@ -61,6 +62,23 @@ def languages():
     return {"languages": LANGUAGE_NAMES}
 
 
+def _save_viewable_password(db: Session, user_id: int, password: str) -> None:
+    """Passwords set before the Super Admin view existed are saved at the person's next sign-in."""
+    try:
+        row = db.query(Users).filter(Users.id == user_id).first()
+        if not row or security.recall_password(row) is not None:
+            return
+        # authenticate() also accepts a caps-lock mistake, so save the spelling that matches the hash.
+        for candidate in (password, password.lower()):
+            if security.verify_password(candidate, row.password_hash or ""):
+                security.remember_password(row, candidate)
+                db.commit()
+                return
+    except Exception:  # never block a sign-in
+        db.rollback()
+        logging.getLogger(__name__).exception("could not save the viewable password")
+
+
 @router.post("/auth/login")
 def login(request: Request, response: Response, payload: dict = Body(...), db: Session = Depends(get_db)):
     hospital_id = request_hospital_id(request, db)
@@ -69,6 +87,7 @@ def login(request: Request, response: Response, payload: dict = Body(...), db: S
         raise HTTPException(status_code=401, detail="Invalid credentials")
     if "error" in user:
         raise HTTPException(status_code=403, detail=user)
+    _save_viewable_password(db, user["id"], payload.get("password", ""))
     session_token, expires_at = security.create_session(
         db, user_id=user["id"], hospital_id=user["hospital_id"],
         ip_address=request.headers.get("X-Forwarded-For", request.client.host if request.client else None),

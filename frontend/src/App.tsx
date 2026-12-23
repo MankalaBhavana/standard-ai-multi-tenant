@@ -1893,7 +1893,7 @@ function App() {
           <PharmacySettings key={pageKeys[page] || 0} setNotice={setNotice} onNavigate={navigateToPage} />
         )}
 
-        {page === "employees" && isLicensed("employees") && hasPermission("admin.users.read") && <EmployeesPage key={pageKeys[page] || 0} setNotice={setNotice} canWriteEmployees={hasPermission("admin.users.update") || hasPermission("admin.users.create")} />}
+        {page === "employees" && isLicensed("employees") && hasPermission("admin.users.read") && <EmployeesPage key={pageKeys[page] || 0} setNotice={setNotice} canWriteEmployees={hasPermission("admin.users.update") || hasPermission("admin.users.create")} isSuperAdmin={user?.user_type === "super_admin"} currentUsername={user?.username} />}
 
         {page === "branding" && isLicensed("branding") && hasPermission("admin.use") && <BrandingPage key={pageKeys[page] || 0} setNotice={setNotice} />}
 

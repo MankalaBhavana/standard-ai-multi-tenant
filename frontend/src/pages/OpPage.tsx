@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import type { Dispatch, FormEvent, SetStateAction } from "react";
-import { Button, Input, Select, Table, TableCell, TableHead, TableRow } from "../components/ui";
+import { ConfirmDialog, Button, Input, Select, Table, TableCell, TableHead, TableRow } from "../components/ui";
 import { apiFetch, reportError } from "../lib/api";
 import { formatDateTime } from "../lib/format";
 import { openRazorpayCheckout } from "../lib/razorpay";
@@ -168,6 +168,7 @@ export default function OpPage({ setNotice, canEdit }: Props) {
   const [appointmentForm, setAppointmentForm] = useState<AppointmentForm>(DEFAULT_APPOINTMENT_FORM);
   const [appointmentPatientName, setAppointmentPatientName] = useState("");
   const [savingSchedule, setSavingSchedule] = useState(false);
+  const [confirmingDoctor, setConfirmingDoctor] = useState(false);
   const [savingAppointment, setSavingAppointment] = useState(false);
   const { confirmValidity, validityDialog } = useConsultationValidity();
   const [isRazorpayReady, setIsRazorpayReady] = useState(true);
@@ -295,6 +296,11 @@ export default function OpPage({ setNotice, canEdit }: Props) {
       setNotice({ type: "error", message: "Please select a doctor." });
       return;
     }
+    if (Number(scheduleForm.id)) void saveSchedule();
+    else setConfirmingDoctor(true);
+  };
+
+  const saveSchedule = async () => {
     setSavingSchedule(true);
     try {
       const scheduleId = Number(scheduleForm.id);
@@ -322,6 +328,7 @@ export default function OpPage({ setNotice, canEdit }: Props) {
       reportError(setNotice, error as { message?: string; status?: number }, "Unable to save doctor schedule.");
     } finally {
       setSavingSchedule(false);
+      setConfirmingDoctor(false);
     }
   };
 
@@ -609,6 +616,16 @@ export default function OpPage({ setNotice, canEdit }: Props) {
   return (
     <section className="module-page">
       {validityDialog}
+      <ConfirmDialog
+        open={confirmingDoctor}
+        onClose={() => setConfirmingDoctor(false)}
+        onConfirm={saveSchedule}
+        loading={savingSchedule}
+        title="Add this doctor?"
+        description={`${scheduleForm.doctor_name.trim()} (${scheduleForm.department.trim()}) will be added to Doctor Scheduling.`}
+        confirmLabel="Add Doctor"
+        confirmVariant="primary"
+      />
       {loading ? <p className="muted">Loading Doctor Scheduling...</p> : null}
 
       <div className="op-desk-stack">

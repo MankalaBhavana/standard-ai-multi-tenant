@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import type { Dispatch, FormEvent, SetStateAction } from "react";
-import { Button, Input, Table, TableCell, TableHead, TableRow } from "../components/ui";
+import { Button, ConfirmDialog, Input, Table, TableCell, TableHead, TableRow } from "../components/ui";
 import { apiFetch, reportError } from "../lib/api";
 import type { Notice } from "../types";
 import OpPage from "./OpPage";
@@ -23,6 +23,7 @@ function ServicesPanel({ setNotice, canEdit }: Props) {
   const [editingId, setEditingId] = useState<number | null>(null);
   const [name, setName] = useState("");
   const [price, setPrice] = useState("");
+  const [confirmingAdd, setConfirmingAdd] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -39,8 +40,13 @@ function ServicesPanel({ setNotice, canEdit }: Props) {
 
   const reset = () => { setEditingId(null); setName(""); setPrice(""); };
 
-  const submit = async (event: FormEvent) => {
+  const submit = (event: FormEvent) => {
     event.preventDefault();
+    if (editingId) void save();
+    else setConfirmingAdd(true);
+  };
+
+  const save = async () => {
     setSaving(true);
     try {
       const body = JSON.stringify({ service_name: name, price: Number(price) });
@@ -53,6 +59,7 @@ function ServicesPanel({ setNotice, canEdit }: Props) {
       reportError(setNotice, error as { message?: string; status?: number }, "Unable to save the service.");
     } finally {
       setSaving(false);
+      setConfirmingAdd(false);
     }
   };
 
@@ -72,6 +79,16 @@ function ServicesPanel({ setNotice, canEdit }: Props) {
 
   return (
     <section className="module-page">
+      <ConfirmDialog
+        open={confirmingAdd}
+        onClose={() => setConfirmingAdd(false)}
+        onConfirm={save}
+        loading={saving}
+        title="Add this service?"
+        description={`${name.trim()} at ${inr(Number(price))} will be added to the services price list.`}
+        confirmLabel="Add Service"
+        confirmVariant="primary"
+      />
       <div className="op-desk-stack">
         <div className="panel">
           <div className="module-panel-head"><h3>{editingId ? "Edit Service" : "Add Service"}</h3></div>

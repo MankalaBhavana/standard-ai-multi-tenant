@@ -2,7 +2,7 @@ import { formatPhone, normalizeSearchQuery, splitStoredPhone } from "../lib/phon
 import PhoneInput from "../components/PhoneInput";
 import { useEffect, useState } from "react";
 import type { Dispatch, FormEvent, SetStateAction } from "react";
-import { FiChevronRight, FiSearch, FiUsers } from "react-icons/fi";
+import { FiChevronRight, FiEye, FiEyeOff, FiSearch, FiUsers } from "react-icons/fi";
 import StatCard from "../components/StatCard";
 import { Badge, Button, Checkbox, ConfirmDialog, Input, Label, Select, Table, TableCell, TableHead, TableRow, Tabs, TabsContent, TabsTrigger, Textarea } from "../components/ui";
 import { ALL_ASSIGNABLE_MODULES, DEFAULT_MODULE_ACCESS, EMPTY_SIGNUP_FORM, MODULE_OPTIONS, NAV_ITEMS, USER_TYPE_LABELS, USER_TYPE_OPTIONS } from "../lib/constants";
@@ -15,6 +15,8 @@ import type { Employee, ModuleId, Notice, SignupForm } from "../types";
 type Props = {
   setNotice: Dispatch<SetStateAction<Notice | null>>;
   canWriteEmployees: boolean;
+  isSuperAdmin: boolean;
+  currentUsername?: string;
 };
 
 function getInitials(name?: string) {
@@ -272,6 +274,109 @@ function DepartmentField({ value, onChange, options }: { value: string; onChange
   );
 }
 
+/** Random password without look-alike characters (0/O, 1/l/I), so it can be read out or typed by hand. */
+function generatePassword(length = 12) {
+  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789@#$%";
+  const random = crypto.getRandomValues(new Uint32Array(length));
+  return Array.from(random, (n) => alphabet[n % alphabet.length]).join("");
+}
+
+/** Super Admin only: sets a new password for an employee. */
+function ResetPasswordPanel({ employee, setNotice, onClose }: { employee: Employee; setNotice: Props["setNotice"]; onClose: () => void }) {
+  const [password, setPassword] = useState("");
+  const [visible, setVisible] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const inputId = `reset-password-${employee.employee_id}`;
+
+  const save = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setSaving(true);
+    try {
+      await apiFetch(`/api/employees/${employee.employee_id}/reset-password`, { method: "POST", body: JSON.stringify({ new_password: password }) });
+      setSaved(true);
+      setNotice({ type: "success", message: "Password reset. Note it down before closing." });
+    } catch (error) {
+      reportError(setNotice, error as { message?: string; status?: number }, "Unable to reset the password.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  // navigator.clipboard is unavailable over plain http on a network address, so copy from the field itself.
+  const copy = () => {
+    const input = document.getElementById(inputId) as HTMLInputElement | null;
+    if (!input) return;
+    setVisible(true);
+    input.select();
+    const copied = document.execCommand("copy");
+    setNotice(copied ? { type: "success", message: "Password copied." } : { type: "warning", message: "Copy failed. Select the password and copy it manually." });
+  };
+
+  return (
+    <div className="panel">
+      <h4>Reset Password</h4>
+      <p className="muted">
+        {saved
+          ? `New sign-in for username "${employee.username}".`
+          : `Set a new password for username "${employee.username}". They will be signed out.`}
+      </p>
+      <form className="grid-form" onSubmit={save}>
+        <Label>
+          New Password
+          <div style={{ position: "relative" }}>
+            <Input id={inputId} type={visible ? "text" : "password"} value={password} onChange={(e) => setPassword(e.target.value)}
+              readOnly={saved} autoComplete="new-password" minLength={8} required style={{ width: "100%", paddingRight: 40 }} />
+            <button type="button" onClick={() => setVisible((v) => !v)} aria-label={visible ? "Hide password" : "Show password"} title={visible ? "Hide password" : "Show password"}
+              style={{ position: "absolute", right: 8, top: "50%", transform: "translateY(-50%)", display: "flex", padding: 4, border: "none", background: "transparent", color: "inherit", cursor: "pointer" }}>
+              {visible ? <FiEyeOff size={18} /> : <FiEye size={18} />}
+            </button>
+          </div>
+        </Label>
+        <div className="form-actions span-3">
+          {!saved && <Button variant="secondary" type="button" onClick={() => { setPassword(generatePassword()); setVisible(true); }}>Generate</Button>}
+          <Button variant="secondary" type="button" onClick={copy} disabled={!password}>Copy</Button>
+          {!saved && <Button variant="primary" type="submit" disabled={saving}>{saving ? "Saving..." : "Save Password"}</Button>}
+          <Button variant="secondary" type="button" onClick={onClose}>{saved ? "Done" : "Cancel"}</Button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+/** Super Admin only: dots until the eye is clicked, then the employee's current password. */
+function PasswordRow({ employee, setNotice, onReset }: { employee: Employee; setNotice: Props["setNotice"]; onReset: () => void }) {
+  const [password, setPassword] = useState<string | null>(null);
+  const viewable = employee.user_type !== "super_admin";
+
+  const toggle = async () => {
+    if (password !== null) {
+      setPassword(null);
+      return;
+    }
+    try {
+      const res = await apiFetch<{ available: boolean; password: string | null }>(`/api/employees/${employee.employee_id}/password`);
+      if (res.available) setPassword(res.password);
+      else setNotice({ type: "warning", message: "This password is not saved yet. It can be viewed after their next sign-in, or reset it now." });
+    } catch (error) {
+      reportError(setNotice, error as { message?: string; status?: number }, "Unable to view the password.");
+    }
+  };
+
+  return (
+    <p>
+      Password: {password ?? "••••••••"}{" "}
+      {viewable && (
+        <button type="button" onClick={() => void toggle()} aria-label={password === null ? "Show password" : "Hide password"} title={password === null ? "Show password" : "Hide password"}
+          style={{ verticalAlign: "middle", marginRight: 8, padding: 4, border: "none", background: "transparent", color: "inherit", cursor: "pointer" }}>
+          {password === null ? <FiEye size={18} /> : <FiEyeOff size={18} />}
+        </button>
+      )}
+      <Button variant="secondary" type="button" onClick={() => { setPassword(null); onReset(); }}>Reset</Button>
+    </p>
+  );
+}
+
 const isDoctorRole = (jobRole?: string) => (jobRole || "").trim().toLowerCase() === "doctor";
 
 function DoctorNameField({ id, value, doctors, onChange }: { id: string; value: string; doctors: DoctorOption[]; onChange: (val: string) => void }) {
@@ -296,7 +401,7 @@ function DoctorNameField({ id, value, doctors, onChange }: { id: string; value: 
   );
 }
 
-export default function EmployeesPage({ setNotice, canWriteEmployees }: Props) {
+export default function EmployeesPage({ setNotice, canWriteEmployees, isSuperAdmin, currentUsername }: Props) {
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [stats, setStats] = useState({ total: 0, active: 0, inactive: 0 });
   const [query, setQuery] = useState("");
@@ -304,6 +409,7 @@ export default function EmployeesPage({ setNotice, canWriteEmployees }: Props) {
   const [tab, setTab] = useState("list");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editForm, setEditForm] = useState<Partial<EditForm>>({});
+  const [resettingId, setResettingId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Employee | null>(null);
   const [deletingEmployee, setDeletingEmployee] = useState(false);
   const [doctors, setDoctors] = useState<DoctorOption[]>([]);
@@ -508,6 +614,9 @@ export default function EmployeesPage({ setNotice, canWriteEmployees }: Props) {
                     <div>
                       <h4>Personal Information</h4>
                       <p>Username: {emp.username}</p>
+                      {isSuperAdmin && emp.username?.toLowerCase() !== currentUsername?.toLowerCase() && (
+                        <PasswordRow employee={emp} setNotice={setNotice} onReset={() => setResettingId(emp.employee_id)} />
+                      )}
                       <p>Full Name: {emp.full_name || "-"}</p>
                       <p>Email: {emp.email || "-"}</p>
                       <p>Phone: {formatPhone(emp.phone_country_code, emp.phone) || emp.phone || "-"}</p>
@@ -597,6 +706,10 @@ export default function EmployeesPage({ setNotice, canWriteEmployees }: Props) {
                         </div>
                       </form>
                     </div>
+                  )}
+
+                  {isSuperAdmin && resettingId === emp.employee_id && (
+                    <ResetPasswordPanel employee={emp} setNotice={setNotice} onClose={() => setResettingId(null)} />
                   )}
 
                   <div className="form-actions">

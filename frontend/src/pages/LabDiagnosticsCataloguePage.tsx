@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import type { Dispatch, SetStateAction } from "react";
-import { Button, Checkbox, Input, Label, Modal, Select, Tabs, TabsTrigger } from "../components/ui";
+import { Button, Checkbox, ConfirmDialog, Input, Label, Modal, Select, Tabs, TabsTrigger } from "../components/ui";
 import { LabSettingsEditor, ServiceRoutingEditor } from "../components/lab/LabRoutingSettings";
 import { apiFetch, reportError } from "../lib/api";
 import type { Notice } from "../types";
@@ -93,6 +93,7 @@ export default function LabDiagnosticsCataloguePage({ setNotice }: Props) {
 
   const [selected, setSelected] = useState<DiagService | null>(null);
   const [isNew, setIsNew] = useState(false);
+  const [confirmingAdd, setConfirmingAdd] = useState(false);
   const [form, setForm] = useState<Partial<DiagService>>(blankService());
   const [params, setParams] = useState<ServiceParam[]>([]);
   const [editTab, setEditTab] = useState<EditTab>("details");
@@ -164,7 +165,7 @@ export default function LabDiagnosticsCataloguePage({ setNotice }: Props) {
     setIsNew(false);
   };
 
-  const saveDetails = async () => {
+  const saveDetails = async (confirmed = false) => {
     if (!form.code?.trim() || !form.name?.trim()) {
       setNotice({ type: "warning", message: "Code and name are required." });
       return;
@@ -175,6 +176,10 @@ export default function LabDiagnosticsCataloguePage({ setNotice }: Props) {
     }
     if ((form.rate as any) === "" || form.rate == null) {
       setNotice({ type: "warning", message: "Please enter the rate." });
+      return;
+    }
+    if (isNew && !confirmed) {
+      setConfirmingAdd(true);
       return;
     }
     setSaving(true);
@@ -198,6 +203,7 @@ export default function LabDiagnosticsCataloguePage({ setNotice }: Props) {
       reportError(setNotice, err, "Could not save service.");
     } finally {
       setSaving(false);
+      setConfirmingAdd(false);
     }
   };
 
@@ -256,6 +262,16 @@ export default function LabDiagnosticsCataloguePage({ setNotice }: Props) {
 
   return (
     <div className="diag-page">
+      <ConfirmDialog
+        open={confirmingAdd}
+        onClose={() => setConfirmingAdd(false)}
+        onConfirm={() => saveDetails(true)}
+        loading={saving}
+        title="Add this test?"
+        description={`${form.name?.trim()} (${form.code?.trim()}) at ₹${Number(form.rate || 0)} will be added to the Test Catalogue.`}
+        confirmLabel="Add Test"
+        confirmVariant="primary"
+      />
       <div className="diag-stat-row">
         <div className="diag-stat-card"><span>Total services</span><strong>{counts.total}</strong></div>
         <div className="diag-stat-card"><span>Laboratory</span><strong>{counts.lab}</strong></div>

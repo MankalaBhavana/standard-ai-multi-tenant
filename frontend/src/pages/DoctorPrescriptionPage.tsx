@@ -1,3 +1,4 @@
+import LabTestsInput from "../components/LabTestsInput";
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { formatTimeIST } from "../lib/format";
 import { cleanCountryCode, splitStoredPhone, toWhatsAppNumber } from "../lib/phone";
@@ -3107,12 +3108,11 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
 
             <div className="doctor-rx-field" style={{ marginBottom: "12px" }}>
               <label>Recommended Lab & Diagnostic Tests</label>
-              <input
-                type="text"
+              <LabTestsInput
                 className="doctor-rx-input"
-                placeholder="e.g. CBC, Lipid Profile, LFT, Urine R/M, Chest X-Ray..."
+                placeholder="Search the test catalogue or type a test name, separated by commas"
                 value={labTests}
-                onChange={(e) => setLabTests(e.target.value)}
+                onChange={setLabTests}
               />
               {suggestedLabTests.length > 0 && (
                 <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", alignItems: "center", marginTop: "6px" }}>
