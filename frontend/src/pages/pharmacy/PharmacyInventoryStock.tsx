@@ -7,6 +7,7 @@ import { apiFetch, reportError } from "../../lib/api";
 import { downloadCsv } from "../../lib/csvExport";
 import type { Notice } from "../../types";
 import { fetchAndPrintCreditNote } from "../../lib/creditNote";
+import DosageCell from "./DosageCell";
 
 type Props = {
   setNotice: Dispatch<SetStateAction<Notice | null>>;
@@ -42,6 +43,8 @@ type StockItem = {
   units_per_strip?: number;
   qty_added?: number;
   master_reorder_level?: number;
+  strength?: string | null;
+  master_medicine_id?: number | null;
   supplier_name?: string;
   supplier_phone?: string;
   supplier_contact_person?: string;
@@ -273,6 +276,8 @@ export default function PharmacyInventoryStock({ setNotice, onNavigate }: Props)
       nearest_exp?: string;
       unit_type?: string;
       reorder_level: number;
+      strength?: string | null;
+      master_medicine_id?: number | null;
       supplier_name?: string;
       supplier_phone?: string;
       supplier_contact_person?: string;
@@ -288,6 +293,8 @@ export default function PharmacyInventoryStock({ setNotice, onNavigate }: Props)
         medicine_name: item.medicine_name,
         brand_name: item.brand_name,
         generic_name: item.generic_name,
+        strength: item.strength,
+        master_medicine_id: item.master_medicine_id,
         total_qty: 0,
         qty_added: 0,
         units_per_strip: itemUnitsPerStrip,
@@ -584,6 +591,7 @@ export default function PharmacyInventoryStock({ setNotice, onNavigate }: Props)
               <thead>
                 <tr style={{ borderBottom: "2px solid #e2e8f0", textAlign: "left", color: "#64748b" }}>
                   <th style={{ padding: "0.6rem 0.75rem" }}>Medicine Name</th>
+                  <th style={{ padding: "0.6rem 0.75rem" }}>Dosage</th>
                   <th style={{ padding: "0.6rem 0.75rem" }}>Brand Name</th>
                   <th style={{ padding: "0.6rem 0.75rem" }}>Unit / Form</th>
                   <th style={{ padding: "0.6rem 0.75rem", textAlign: "center" }}>Active Batches</th>
@@ -612,6 +620,17 @@ export default function PharmacyInventoryStock({ setNotice, onNavigate }: Props)
                     <tr key={m.medicine_name} style={{ borderBottom: "1px solid #f1f5f9" }}>
                       <td style={{ padding: "0.6rem 0.75rem", fontWeight: 700, color: "#0f172a" }}>
                         {m.medicine_name}
+                      </td>
+                      <td style={{ padding: "0.6rem 0.75rem" }}>
+                        <DosageCell
+                          medicineName={m.medicine_name}
+                          strength={m.strength || ""}
+                          medicineId={m.master_medicine_id}
+                          unit={m.unit_type || "Tablet"}
+                          reorderLevel={m.reorder_level}
+                          setNotice={setNotice}
+                          onSaved={() => void loadStock()}
+                        />
                       </td>
                       <td style={{ padding: "0.6rem 0.75rem", color: "#475569" }}>
                         {m.brand_name || "-"}
