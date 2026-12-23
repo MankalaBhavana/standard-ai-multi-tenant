@@ -1471,7 +1471,7 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
         medicines: medicines.filter((m) => m.medicine_name.trim()),
         send_to_pharmacy: sendToPharmacy,
         complete_consultation: true,
-        // Saved server-side to the patient's vitals history (Patients + Patient Journey).
+        // Saved server-side to the patient's vitals history (Patients + Patient 360°).
         vitals: {
           bp: vitalsBp.trim() || undefined,
           pulse: vitalsPulse ? parseInt(vitalsPulse.replace(/[^0-9]/g, ""), 10) || undefined : undefined,

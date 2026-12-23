@@ -449,7 +449,7 @@ const PAGE_SUBTITLES: Record<string, string> = {
   "ip-admission": "Admit patient and request bed allocation.",
   "bed-management": "Monitor and allocate hospital beds.",
   "inpatient-patients": "View and manage admitted patients.",
-  "doctor-clinicals": "Daily clinical analysis and progress notes for your admitted patients. Saved notes appear in the patient journey, the inpatient profile and the discharge summary.",
+  "doctor-clinicals": "Daily clinical analysis and progress notes for your admitted patients. Saved notes appear in Patient 360°, the inpatient profile and the discharge summary.",
   "nurse-station": "Track vitals, medication administration, shift notes, and nursing tasks.",
   readmit: "Schedule revisits and consult follow-ups.",
   "doctors-history": "Audit doctor patient histories.",
@@ -1699,7 +1699,7 @@ function App() {
             scopedDoctor={scopedDoctor}
           />
         )}
-        {page === "op-desk" && hasPermission("patients.read") && <MasterSetupPage key={pageKeys[page] || 0} setNotice={setNotice} canEdit={hasPermission("patients.write")} />}
+        {page === "op-desk" && hasPermission("patients.read") && <MasterSetupPage key={pageKeys[page] || 0} setNotice={setNotice} canEdit={hasPermission("patients.write")} canManageTests={hasPermission("diag.catalogue")} />}
         {page === "doctor-prescription" && (
           <DoctorPrescriptionPage
             key={pageKeys[page] || 0}

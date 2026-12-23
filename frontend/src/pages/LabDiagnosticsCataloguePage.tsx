@@ -268,7 +268,18 @@ export default function LabDiagnosticsCataloguePage({ setNotice }: Props) {
         onConfirm={() => saveDetails(true)}
         loading={saving}
         title="Add this test?"
-        description={`${form.name?.trim()} (${form.code?.trim()}) at ₹${Number(form.rate || 0)} will be added to the Test Catalogue.`}
+        description="Check the details before adding to the Test Catalogue."
+        details={[
+          ["Service code", form.code?.trim()],
+          ["Service name", form.name?.trim()],
+          ["Type", form.service_type],
+          ["Department", form.department],
+          ["Rate", `₹${Number(form.rate || 0)}`],
+          ["Turnaround time", form.turnaround_time],
+          ...(form.service_type === "LAB"
+            ? ([["Specimen type", form.specimen_type], ["Container", form.container_type]] as [string, string | null | undefined][])
+            : []),
+        ]}
         confirmLabel="Add Test"
         confirmVariant="primary"
       />

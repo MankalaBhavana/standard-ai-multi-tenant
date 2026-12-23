@@ -576,7 +576,7 @@ function ExecutiveDashboard({
   const ops = [
     { module: "Patient Registration", icon: "👤", ...registrationOps },
     { module: "Queue Management", icon: "🏥", ...queueOps },
-    { module: "Patient Journey", icon: "🗺️", count: stats.total || 0, completed: stats.total || 0, pending: 0 },
+    { module: "Patient 360°", icon: "🗺️", count: stats.total || 0, completed: stats.total || 0, pending: 0 },
     { module: "Doctor Consultation", icon: "🩺", ...consultationOps },
     { module: "Bed Management", icon: "🛏️", ...bedOps },
     { module: "Pharmacy Dispensing", icon: "💊", ...pharmacyOps },
@@ -1034,7 +1034,7 @@ function ExecutiveDashboard({
               { label: "Patient Registration", icon: "👤", page: "add" },
               { label: "Patients", icon: "🔍", page: "patients" },
               { label: "Queue Management", icon: "🏥", page: "op-queue-management" },
-              { label: "Patient Journey", icon: "🗺️", page: "patient-journey" },
+              { label: "Patient 360°", icon: "🗺️", page: "patient-journey" },
               { label: "Master Setup", icon: "🩺", page: "op-desk" },
               { label: "Re-visit", icon: "🔄", page: "readmit" },
               { label: "Bed Management", icon: "🛏️", page: "bed-management" },

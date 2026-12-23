@@ -1,7 +1,7 @@
 """Doctor Clinicals: the attending doctor's daily clinical notes for an admitted patient.
 
 Notes are stored in doctor_clinical_notes (linked by admission_id and the doctor's user id) and are read
-back by the Inpatient Patients profile, the Patient Journey and the Discharge Summary. Any user with write
+back by the Inpatient Patients profile, the Patient 360° and the Discharge Summary. Any user with write
 permission can record a note: a doctor-linked login signs it as themselves (and works only on patients assigned
 to them), anyone else records it on behalf of the patient's attending doctor, marked "entered by <user>"."""
 from fastapi import APIRouter, Body, Depends, HTTPException, Request

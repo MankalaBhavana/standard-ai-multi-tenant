@@ -120,7 +120,7 @@ export default function LabOrderWorkspace({ serviceType, setNotice, onOrderSaved
     }
   }, [serviceType, setNotice]);
 
-  // Patient Journey's "Order tests" hands a UHID over for an in-house order.
+  // Patient 360°'s "Order tests" hands a UHID over for an in-house order.
   useEffect(() => {
     if (serviceType !== "IN_HOUSE") return;
     const saved = localStorage.getItem("selected_diag_patient");

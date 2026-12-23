@@ -23,7 +23,7 @@ export type PrescriptionSheetOpts = {
   sheetRef?: RefObject<HTMLDivElement | null>;
 };
 
-/** The HospAI A4 prescription sheet. One component so the doctor's page, the Patient Journey and the Patient Portal all render the identical layout. */
+/** The HospAI A4 prescription sheet. One component so the doctor's page, the Patient 360° and the Patient Portal all render the identical layout. */
 export default function PrescriptionSheet({ brand, ...opts }: PrescriptionSheetOpts & { brand: BrandingConfig | null }) {
   const validMeds = (opts.medicines || []).filter((m) => (m.medicine_name || "").trim());
   const v = opts.vitals || {};

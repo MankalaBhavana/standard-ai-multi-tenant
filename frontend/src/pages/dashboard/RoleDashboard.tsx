@@ -112,7 +112,7 @@ const QUICK_ACTIONS: Record<Persona, { label: string; icon: string; page: string
     { label: "Patients", icon: "🔍", page: "patients" },
     { label: "Inpatient Patients", icon: "🛏️", page: "inpatient-patients" },
     { label: "Discharge Summary", icon: "📄", page: "discharge-summary" },
-    { label: "Patient Journey", icon: "🗺️", page: "patient-journey" },
+    { label: "Patient 360°", icon: "🗺️", page: "patient-journey" },
     { label: "Emergency Worklist", icon: "🚑", page: "emergency-worklist" },
   ],
   nurse: [
@@ -130,7 +130,7 @@ const QUICK_ACTIONS: Record<Persona, { label: string; icon: string; page: string
     { label: "Queue Management", icon: "🏥", page: "op-queue-management" },
     { label: "Master Setup", icon: "🩺", page: "op-desk" },
     { label: "Re-visit", icon: "🔄", page: "readmit" },
-    { label: "Patient Journey", icon: "🗺️", page: "patient-journey" },
+    { label: "Patient 360°", icon: "🗺️", page: "patient-journey" },
     { label: "Bed Management", icon: "🛏️", page: "bed-management" },
     { label: "Emergency Worklist", icon: "🚑", page: "emergency-worklist" },
   ],
@@ -164,7 +164,7 @@ const QUICK_ACTIONS: Record<Persona, { label: string; icon: string; page: string
   staff: [
     { label: "Patients", icon: "🔍", page: "patients" },
     { label: "Queue Management", icon: "🏥", page: "op-queue-management" },
-    { label: "Patient Journey", icon: "🗺️", page: "patient-journey" },
+    { label: "Patient 360°", icon: "🗺️", page: "patient-journey" },
     { label: "Inpatient Patients", icon: "🛏️", page: "inpatient-patients" },
   ],
   admin: [],

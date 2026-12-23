@@ -973,7 +973,7 @@ export default function PatientReachAiPage({ setNotice, selectedPatient: initial
               <div className="prai-tabs">
                 {([
                   ["discharge", "Discharge Summary"],
-                  ["journey", "Patient Journey"],
+                  ["journey", "Patient 360°"],
                   ["whatsapp", "WhatsApp History"],
                   ["survey", "Survey Responses"],
                   ["survey-management", "Survey Management"],
@@ -993,7 +993,7 @@ export default function PatientReachAiPage({ setNotice, selectedPatient: initial
 
               {activeTab === "journey" && (
                 <div style={{ background: "#ffffff", borderRadius: "14px", border: "1px solid #e2e8f0", padding: "20px 24px" }}>
-                  <h3 style={{ fontSize: "17px", fontWeight: 800, color: "#0f172a", margin: "0 0 12px" }}>Patient Journey</h3>
+                  <h3 style={{ fontSize: "17px", fontWeight: 800, color: "#0f172a", margin: "0 0 12px" }}>Patient 360°</h3>
                   {loadingRecords ? (
                     <div style={{ color: "#94a3b8", fontSize: "13px" }}>Loading…</div>
                   ) : records?.timeline && records.timeline.length > 0 ? (

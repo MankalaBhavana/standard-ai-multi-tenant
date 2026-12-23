@@ -528,7 +528,7 @@ def prescriptions_create(payload: dict = Body(...), db: Session = Depends(get_db
                 )
 
             if active_admission_id:
-                # Links the prescription to the stay (discharge summary, patient journey).
+                # Links the prescription to the stay (discharge summary, Patient 360°).
                 cursor.execute("UPDATE prescriptions SET admission_id = ? WHERE id = ?", (active_admission_id, prescription_id))
             if ip_admission_id:
                 ip_order = lq.create_ip_order_from_prescription(
@@ -562,7 +562,7 @@ def prescriptions_create(payload: dict = Body(...), db: Session = Depends(get_db
 
             conn.commit()
             # Vitals entered (or completed) on the prescription screen belong to the patient record too, so they
-            # show under Patients and the Patient Journey. An unchanged reading is skipped by add_patient_vitals.
+            # show under Patients and the Patient 360°. An unchanged reading is skipped by add_patient_vitals.
             vitals_saved = False
             vitals_in = payload.get("vitals")
             if isinstance(vitals_in, dict) and any(vitals_in.get(k) not in (None, "") for k in ("bp", "pulse", "temperature", "weight", "height", "spo2")):

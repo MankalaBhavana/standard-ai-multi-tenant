@@ -780,7 +780,7 @@ export default function ReadmitPage({ onSelect, setNotice, onReadmitComplete, oc
       });
 
       // Vitals entered for this re-visit become real vitals records (Patients > Vitals History and the
-      // Patient Journey), not just text in the appointment notes. Values that are still the pre-filled
+      // Patient 360°), not just text in the appointment notes. Values that are still the pre-filled
       // last reading were not entered now, so they are not re-recorded.
       let vitalsWarning = "";
       const baseline = normalizeProfile(activePatient);

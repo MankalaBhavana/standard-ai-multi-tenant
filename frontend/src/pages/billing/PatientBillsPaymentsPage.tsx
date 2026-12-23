@@ -662,9 +662,9 @@ export default function PatientBillsPaymentsPage({ setNotice, onNavigate, select
               type="button"
               className="billing-btn-outline"
               onClick={openJourneyModal}
-              title="View patient journey, timeline and clinical history without redirecting"
+              title="View Patient 360°, timeline and clinical history without redirecting"
             >
-              🗺️ Patient Journey
+              🗺️ Patient 360°
             </button>
             <button
               type="button"
@@ -1120,11 +1120,11 @@ export default function PatientBillsPaymentsPage({ setNotice, onNavigate, select
         </>
       )}
 
-      {/* Modal 1: Patient Journey (In-place inspection without redirect) */}
+      {/* Modal 1: Patient 360° (In-place inspection without redirect) */}
       {journeyModalOpen && (
         <Modal
           open={journeyModalOpen}
-          title={`Patient Journey & Clinical History: ${patientData?.patient?.name || ""} (${patientData?.patient?.patient_id || ""})`}
+          title={`Patient 360° & Clinical History: ${patientData?.patient?.name || ""} (${patientData?.patient?.patient_id || ""})`}
           className="ui-modal-wide"
           onClose={() => setJourneyModalOpen(false)}
         >

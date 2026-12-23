@@ -274,7 +274,7 @@ export default function DoctorClinicalNotesPage({ setNotice, scopedDoctor, isNur
         ordered = rx?.ip_order?.items || 0;
       }
       const base = hasText ? `${editingId ? "Clinical note updated" : "Clinical note saved"} for ${selected.patient_name}.` : `Medicines saved for ${selected.patient_name}.`;
-      setNotice({ type: "success", message: `${base}${ordered ? ` ${ordered} medicine${ordered === 1 ? "" : "s"} sent to IP Dispense.` : hasText ? " It now shows in the patient journey and the discharge summary." : ""}` });
+      setNotice({ type: "success", message: `${base}${ordered ? ` ${ordered} medicine${ordered === 1 ? "" : "s"} sent to IP Dispense.` : hasText ? " It now shows in Patient 360° and the discharge summary." : ""}` });
       setForm(EMPTY_FORM);
       setMedicines([{ ...EMPTY_MED }]);
       setEditingId(null);

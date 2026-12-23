@@ -622,7 +622,15 @@ export default function OpPage({ setNotice, canEdit }: Props) {
         onConfirm={saveSchedule}
         loading={savingSchedule}
         title="Add this doctor?"
-        description={`${scheduleForm.doctor_name.trim()} (${scheduleForm.department.trim()}) will be added to Doctor Scheduling.`}
+        description="Check the details before adding to Doctor Scheduling."
+        details={[
+          ["Doctor", scheduleForm.doctor_name.trim()],
+          ["Department", scheduleForm.department.trim()],
+          ["Consultation fee", Number(scheduleForm.consultation_fee) ? `₹${scheduleForm.consultation_fee}` : ""],
+          ["Review fee", Number(scheduleForm.review_fee) ? `₹${scheduleForm.review_fee}` : ""],
+          ["Validity", scheduleForm.validity_days.trim() ? `${scheduleForm.validity_days} days` : ""],
+          ["Status", scheduleForm.status.charAt(0).toUpperCase() + scheduleForm.status.slice(1)],
+        ]}
         confirmLabel="Add Doctor"
         confirmVariant="primary"
       />

@@ -150,7 +150,7 @@ MODULE_CATALOG = [
     ("queue-management", "Queue Management", "OP Management", "OP token queue"),
     ("doctor-prescription", "Doctor Prescription", "OP Management", "Prescriptions and clinical notes"),
     ("follow-up", "Follow-up / Re-visit", "OP Management", "Follow-up visits"),
-    ("consultation", "Patient Journey", "OP Management", "Doctor consultations and patient journey"),
+    ("consultation", "Patient 360°", "OP Management", "Doctor consultations and Patient 360°"),
     ("doctors-history", "Doctors History", "OP Management", "Doctor-wise patient history"),
     ("emergency", "Emergency", "Emergency", "Emergency worklist / casualty"),
     ("ip-management", "Inpatient (IPD)", "Inpatient", "Admissions, inpatients, nursing station and discharge"),

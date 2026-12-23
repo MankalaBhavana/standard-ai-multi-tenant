@@ -756,9 +756,9 @@ export default function IpDischargeBillingPage({
               type="button"
               className="billing-btn-outline"
               onClick={openJourneyModal}
-              title="View patient journey, timeline and clinical milestones without leaving this page"
+              title="View Patient 360°, timeline and clinical milestones without leaving this page"
             >
-              🗺️ Patient Journey
+              🗺️ Patient 360°
             </button>
             <button
               type="button"
@@ -1808,11 +1808,11 @@ export default function IpDischargeBillingPage({
         </Modal>
       )}
 
-      {/* Modal 1: Patient Journey (In-place inspection without redirect) */}
+      {/* Modal 1: Patient 360° (In-place inspection without redirect) */}
       {journeyModalOpen && (
         <Modal
           open={journeyModalOpen}
-          title={`Patient Journey & Clinical History: ${patient?.name || dischargeData?.patient?.name || ""} (${patient?.patient_id || dischargeData?.patient?.patient_id || ""})`}
+          title={`Patient 360° & Clinical History: ${patient?.name || dischargeData?.patient?.name || ""} (${patient?.patient_id || dischargeData?.patient?.patient_id || ""})`}
           className="ui-modal-wide"
           onClose={() => setJourneyModalOpen(false)}
         >

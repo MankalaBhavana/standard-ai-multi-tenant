@@ -6349,7 +6349,7 @@ main {
   margin: 0;
   overflow-wrap: anywhere;
 }
-/* ── Patient Journey Section Compact Layout ── */
+/* ── Patient 360° Section Compact Layout ── */
 .patient-journey-print-area > .ui-card {
   padding: 0.75rem 0.85rem;
 }
@@ -6365,7 +6365,7 @@ main {
   margin: 0.1rem 0 0;
 }
 
-/* ── Patient Journey Detail Grid ── */
+/* ── Patient 360° Detail Grid ── */
 .journey-detail-grid {
   display: grid;
   gap: 0.6rem;

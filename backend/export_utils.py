@@ -274,7 +274,7 @@ def _generate_pdf(patient_name, doc_type, ocr_text, date_str=None) -> bytes:
         if "discharge" in normalized:
             return "Discharge Summary"
         if "patient_journey" in normalized or "journey" in normalized:
-            return "Patient Journey Report"
+            return "Patient 360° Report"
         return (value or "Medical Document").replace("_", " ").title()
 
     def _pdf_clean(value) -> str:
@@ -495,7 +495,7 @@ def _generate_standard_report_pdf(payload: dict) -> bytes:
     """Renders the frontend's StandardPdfPayload (title/subtitle/patient_info/
     sections-of-real-table-rows/totals/payment_details) into a real branded
     PDF. Used by every module's generic 'Download PDF' button (Dashboard,
-    Billing, Lab, Patients, Patient Journey) -- previously this endpoint
+    Billing, Lab, Patients, Patient 360°) -- previously this endpoint
     silently ignored the payload and always returned the reports-overview
     PDF instead, so every one of those buttons downloaded the wrong report."""
 

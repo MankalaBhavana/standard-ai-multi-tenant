@@ -1,5 +1,5 @@
 """Per-patient history of one module (Bills & Payment, Pharmacy, Diagnostics, IP Discharge), shown inside the
-Patient Journey page so staff do not have to leave it. Read only; each module needs that module's read permission."""
+Patient 360° page so staff do not have to leave it. Read only; each module needs that module's read permission."""
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
@@ -165,7 +165,7 @@ def patient_module_history(patient_id: str, module: str, db: Session = Depends(g
             ]
             return {"title": "IP Discharge history", "sections": sections}
 
-        # Patient 360: Complete end-to-end dossier across ALL hospital modules
+        # Patient 360°: Complete end-to-end dossier across ALL hospital modules
         admissions_360 = _section(cursor, "7. Inpatient Admissions & Bed Stays", ["Admission", "Admitted", "Discharged", "Ward / Bed", "Doctor", "Final bill", "Total", "Paid", "Due"],
                                   f"""SELECT 'ADM-' || a.id, a.admission_date, a.discharge_date, COALESCE(ba.ward, '') || CASE WHEN ba.bed_no IS NOT NULL THEN ' / ' || ba.bed_no ELSE '' END,
                                              COALESCE(ba.assigned_doctor, ''), inv.invoice_no, inv.total_amount, inv.paid_amount, inv.due_amount
@@ -219,4 +219,4 @@ def patient_module_history(patient_id: str, module: str, db: Session = Depends(g
                      f"""SELECT encounter_label, status, current_version, created_by, updated_at FROM discharge_summaries
                          WHERE patient_id = ? ORDER BY updated_at DESC LIMIT {LIMIT}""", (patient_id,)),
         ]
-        return {"title": "Patient 360 — Full Hospital Dossier", "sections": sections}
+        return {"title": "Patient 360° — Full Hospital Dossier", "sections": sections}

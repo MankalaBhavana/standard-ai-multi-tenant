@@ -127,7 +127,7 @@ const withDateTotals = (columns: string[], rows: (string | number)[][]): { row: 
 type ModuleHistory = { title: string; sections: { title: string; columns: string[]; rows: (string | number)[][]; note?: string | null }[] };
 type HistoryModule = "patient360" | "consultations" | "vitals" | "bills" | "pharmacy" | "diagnostics" | "discharge";
 const HISTORY_FULL_PAGE: Record<HistoryModule, { page: string; storageKey: string; label: string }> = {
-  patient360: { page: "patient-journey", storageKey: "selected_journey_patient", label: "Patient 360" },
+  patient360: { page: "patient-journey", storageKey: "selected_journey_patient", label: "Patient 360°" },
   consultations: { page: "op-queue-management", storageKey: "selected_queue_patient", label: "Consultations" },
   vitals: { page: "doctor-clinicals", storageKey: "selected_vitals_patient", label: "Vitals & Triage" },
   bills: { page: "billing-patient-bills", storageKey: "selected_billing_patient", label: "Bills & Payment" },
@@ -256,7 +256,7 @@ export default function PatientJourneyPage({ setNotice, onNavigate, selectedPati
       }
     } catch (error) {
       setJourney(null);
-      reportError(setNotice, error as { message?: string; status?: number }, "Unable to load patient journey.");
+      reportError(setNotice, error as { message?: string; status?: number }, "Unable to load Patient 360°.");
     } finally {
       setSearching(false);
     }
@@ -284,7 +284,7 @@ export default function PatientJourneyPage({ setNotice, onNavigate, selectedPati
       if (uninvoiced > 0) {
         await apiFetch(`/api/billing/advances`, { method: "POST", body: JSON.stringify({
           patient_id: journey.patient.patient_id, admission_id: sel?.encounter_type === "IP" ? sel.encounter_id : undefined,
-          amount: uninvoiced, payment_mode: payMode, notes: "Collected from Patient Journey outstanding",
+          amount: uninvoiced, payment_mode: payMode, notes: "Collected from Patient 360° outstanding",
         }) });
       }
       setNotice({ type: "success", message: `Payment of ${formatCurrency(invoicedDue + uninvoiced)} recorded.` });
@@ -590,7 +590,7 @@ export default function PatientJourneyPage({ setNotice, onNavigate, selectedPati
     }
     const patientMobile = splitStoredPhone(journey.patient.phone, journey.patient.phone_country_code);
     return {
-      title: "Patient Journey Summary",
+      title: "Patient 360° Summary",
       subtitle: `${journey.selected.label} · ${journey.selected.start?.slice(0, 10) || ""}${journey.selected.end && journey.selected.end !== journey.selected.start ? ` – ${journey.selected.end.slice(0, 10)}` : ""}`,
       filename: patientFilename(journey.patient.name, journey.patient.patient_id),
       operator_name: "HospAI",
@@ -622,7 +622,7 @@ export default function PatientJourneyPage({ setNotice, onNavigate, selectedPati
     try {
       const { blob, filename } = await generatePDFBlob(buildPdfPayload(), { dated: false });
       downloadPDF(blob, filename);
-      setNotice({ type: "success", message: "Patient journey PDF downloaded." });
+      setNotice({ type: "success", message: "Patient 360° PDF downloaded." });
     } catch (error) {
       setNotice({ type: "error", message: error instanceof Error ? error.message : "Unable to generate the journey PDF." });
     } finally {
@@ -665,9 +665,9 @@ export default function PatientJourneyPage({ setNotice, onNavigate, selectedPati
         <div>
           <div style={{ fontSize: "12.5px", color: "#64748b", fontWeight: 500, marginBottom: "4px" }}>
             <span>Hospital</span><span style={{ margin: "0 6px", color: "#94a3b8" }}>/</span>
-            <span style={{ color: "#0f172a", fontWeight: 600 }}>Patient Journey</span>
+            <span style={{ color: "#0f172a", fontWeight: 600 }}>Patient 360°</span>
           </div>
-          <h1 style={{ fontSize: "1.45rem", fontWeight: 800, margin: 0, color: "#0f172a", letterSpacing: "-0.02em" }}>Patient Journey</h1>
+          <h1 style={{ fontSize: "1.45rem", fontWeight: 800, margin: 0, color: "#0f172a", letterSpacing: "-0.02em" }}>Patient 360°</h1>
           <p style={{ margin: "4px 0 0", fontSize: "13px", color: "#64748b" }}>Registration, care, services and payments — in time order</p>
         </div>
         <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", alignItems: "center" }}>
@@ -678,9 +678,9 @@ export default function PatientJourneyPage({ setNotice, onNavigate, selectedPati
                 className="pharmacy-btn-teal"
                 style={{ height: "38px", padding: "0 16px", fontWeight: 700, display: "flex", alignItems: "center", gap: "6px" }}
                 onClick={() => void openHistory("patient360")}
-                title="View full Patient 360 dossier across all hospital modules"
+                title="View full Patient 360° dossier across all hospital modules"
               >
-                <span>🌐</span> Patient 360 View
+                <span>🌐</span> Patient 360° View
               </button>
               <button
                 type="button"

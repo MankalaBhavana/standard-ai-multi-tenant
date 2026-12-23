@@ -220,7 +220,7 @@ def dashboard_export_excel(db: Session = Depends(get_db), user: dict = Depends(r
 def standard_module_report_export_pdf(payload: dict = Body(default={}), db: Session = Depends(get_db), user: dict = Depends(get_current_user)):
     """Renders the caller's own StandardPdfPayload (title/sections/patient_info/
     totals) into a real PDF. Every module's 'Download PDF' button (Dashboard,
-    Billing, Lab, Patients, Patient Journey) posts its own report here; a
+    Billing, Lab, Patients, Patient 360°) posts its own report here; a
     payload with no `sections` at all falls back to the hospital-operations
     overview, matching this endpoint's original GET behavior."""
     if payload and payload.get("sections"):

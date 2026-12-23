@@ -41,7 +41,7 @@ export const NAV_ITEMS: NavItem[] = [
   { id: "doctor-prescription", label: "Doctor Prescription", group: "op-management", module: "doctor-prescription", permission: "patients.read", deniedHint: "You do not have permission to access Doctor Prescription." },
   { id: "readmit", label: "Follow-up / Re-visit", group: "op-management", module: "follow-up", permission: "patients.write", deniedHint: "You do not have permission to access this module." },
   { id: "patients", label: "Patients", group: "op-management", module: "patients", permission: "patients.read", deniedHint: "You do not have permission to access this module." },
-  { id: "patient-journey", label: "Patient Journey", group: "op-management", module: "consultation", permission: "patients.read", deniedHint: "You do not have permission to access this module." },
+  { id: "patient-journey", label: "Patient 360°", group: "op-management", module: "consultation", permission: "patients.read", deniedHint: "You do not have permission to access this module." },
   { id: "doctors-history", label: "Doctors History", group: "op-management", module: "doctors-history", permission: "patients.read", deniedHint: "You do not have permission to access this module." },
 
   // 3. Emergency / Casualty

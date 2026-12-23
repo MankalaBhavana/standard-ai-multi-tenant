@@ -5,6 +5,7 @@ import { apiFetch, reportError } from "../lib/api";
 import type { Notice } from "../types";
 import OpPage from "./OpPage";
 import TitleManager from "../components/TitleManager";
+import LabDiagnosticsCataloguePage from "./LabDiagnosticsCataloguePage";
 
 type Props = {
   setNotice: Dispatch<SetStateAction<Notice | null>>;
@@ -12,7 +13,7 @@ type Props = {
 };
 
 type Service = { id: number; service_name: string; price: number };
-type Tab = "scheduling" | "services" | "portal" | "titles";
+type Tab = "scheduling" | "services" | "tests" | "portal" | "titles";
 
 const inr = (v: number) => `₹${Number(v || 0).toLocaleString("en-IN", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
 
@@ -85,7 +86,8 @@ function ServicesPanel({ setNotice, canEdit }: Props) {
         onConfirm={save}
         loading={saving}
         title="Add this service?"
-        description={`${name.trim()} at ${inr(Number(price))} will be added to the services price list.`}
+        description="Check the details before adding to the services price list."
+        details={[["Service", name.trim()], ["Price", inr(Number(price))]]}
         confirmLabel="Add Service"
         confirmVariant="primary"
       />
@@ -221,17 +223,18 @@ function TitlesPanel({ setNotice, canEdit }: Props) {
   );
 }
 
-export default function MasterSetupPage({ setNotice, canEdit }: Props) {
+export default function MasterSetupPage({ setNotice, canEdit, canManageTests }: Props & { canManageTests: boolean }) {
   const [tab, setTab] = useState<Tab>("scheduling");
   return (
     <section className="module-page">
       <div className="module-inline-actions" style={{ marginBottom: 12 }} role="tablist" aria-label="Master setup">
         <Button type="button" role="tab" aria-selected={tab === "scheduling"} variant={tab === "scheduling" ? "primary" : "secondary"} onClick={() => setTab("scheduling")}>Doctor Scheduling</Button>
         <Button type="button" role="tab" aria-selected={tab === "services"} variant={tab === "services" ? "primary" : "secondary"} onClick={() => setTab("services")}>Add Services</Button>
+        {canManageTests && <Button type="button" role="tab" aria-selected={tab === "tests"} variant={tab === "tests" ? "primary" : "secondary"} onClick={() => setTab("tests")}>Lab Tests</Button>}
         <Button type="button" role="tab" aria-selected={tab === "portal"} variant={tab === "portal" ? "primary" : "secondary"} onClick={() => setTab("portal")}>Patient Portal</Button>
         <Button type="button" role="tab" aria-selected={tab === "titles"} variant={tab === "titles" ? "primary" : "secondary"} onClick={() => setTab("titles")}>Titles</Button>
       </div>
-      {tab === "scheduling" ? <OpPage setNotice={setNotice} canEdit={canEdit} /> : tab === "services" ? <ServicesPanel setNotice={setNotice} canEdit={canEdit} /> : tab === "titles" ? <TitlesPanel setNotice={setNotice} canEdit={canEdit} /> : <PortalSettingsPanel setNotice={setNotice} canEdit={canEdit} />}
+      {tab === "scheduling" ? <OpPage setNotice={setNotice} canEdit={canEdit} /> : tab === "services" ? <ServicesPanel setNotice={setNotice} canEdit={canEdit} /> : tab === "tests" ? <LabDiagnosticsCataloguePage setNotice={setNotice} /> : tab === "titles" ? <TitlesPanel setNotice={setNotice} canEdit={canEdit} /> : <PortalSettingsPanel setNotice={setNotice} canEdit={canEdit} />}
     </section>
   );
 }

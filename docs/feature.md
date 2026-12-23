@@ -1,0 +1,131 @@
+# HospAI - Application Features
+
+Hospital management software for outpatient, emergency, inpatient, diagnostics, pharmacy and billing work, with patient engagement and multi-hospital administration.
+
+## 1. Overview and Analysis
+- Overview Dashboard with the day's patients, collections, bed occupancy and shortcuts
+- Role-based dashboards that show each user their own work
+- Analysis of operations, finance and revenue, clinical figures and demographics, by day, week, month, year or date range
+- Drill-down from a figure to the records behind it
+- Export of dashboard data to PDF, CSV and Excel
+
+## 2. OP Management
+
+### Master Setup
+- Departments and doctor scheduling with consultation fee, review fee and consultation validity
+- Services price list
+- Lab tests, shared with the Lab & Diagnostics Test Catalogue
+- Patient name titles
+- Control of what patients see in the Patient Portal
+- Confirmation with full details before a doctor, service or test is added
+
+### Pre-booking and Registration
+- Appointment pre-booking and conversion of a booking into a registration
+- Patient registration with a unique hospital ID (UHID), vitals and insurance provider
+- Service billing from the registration screens
+
+### Queue Management
+- Outpatient queue tracking by status
+- TV display for the waiting area
+
+### Doctor Prescription
+- Vitals and clinical assessment
+- Medicine suggestions from pharmacy stock and from past prescriptions for a diagnosis
+- Lab test suggestions from the Test Catalogue, with free text for other tests
+- Advice, follow-up date, live prescription preview, drafts and printing
+- Send the prescription to Pharmacy and share it on WhatsApp
+
+### Patients and Follow-up
+- Patient search and detailed records
+- Document upload with text reading (OCR)
+- Certificates
+- Follow-up and re-visit booking
+- Patient 360°: one timeline of a patient's visits, vitals, prescriptions, tests, medicines and bills
+- Doctors History: the patients seen by each doctor
+
+## 3. Emergency
+- Emergency worklist with triage priority (Critical, Urgent, Non-urgent)
+- Triage recording and disposition
+
+## 4. Inpatient (IPD)
+- Inpatient admission with admission types, payer details and bed allotment
+- Bed management: wards, bed categories, occupancy, release, cleaning and maintenance
+- Inpatient list with admitted and discharged patients
+- Doctor Clinicals: daily progress notes, medicine orders and transfer to another doctor
+- Nursing Station: vitals, care logs, nurse assignments and medication administration record
+- Discharge Summary: AI-assisted draft from the patient's records, review, approval, finalisation and version history
+
+## 5. Lab & Diagnostics
+- Department overview with order pipeline and urgent (STAT) work
+- Orders and billing for in-house, external and outsourced tests, with order history
+- Home visits for sample collection and partner lab assignment
+- Laboratory worklist from sample collection to release, with result entry and import
+- Imaging and radiology scheduling, examination and reporting
+- Report review, authorisation, release and amendment
+- Critical result alerts with contact and escalation
+- Reports history with printing and WhatsApp sharing
+- Quality control runs, equipment maintenance and reagent lots
+- Test Catalogue: tests, parameters, rates, panels and packages, report templates and vendor rates
+
+## 6. Pharmacy
+- Overview of sales, cost, profit, returns and notifications
+- OP and IP dispensing, including ward indents
+- Stock by batch and expiry, stock ledger, physical count and adjustments
+- Purchase requests, purchase orders and goods receipt (GRN), including invoice import and OCR
+- Purchase and patient returns with credit notes
+- Suppliers, supplier ledger and payments
+- Insurance claims
+- Sales, inventory valuation and ward consumption reports
+- Profit and loss analysis
+- Settings for dosage forms, categories, rack locations and label printing
+
+## 7. Billing & Accounts
+- Billing overview and worklist
+- Patient bills and payments, including payment across several bills and split tender
+- Online payment through Razorpay, when configured
+- IP discharge billing that brings together stay, pharmacy, test and consultation charges
+- Advances, refund requests and approvals
+- Doctor payouts and statements
+- Reports and day close with cashier reconciliation
+
+## 8. Patient Reach AI
+- Patient outreach with WhatsApp care summaries and message history
+- Patient 360° timeline for the selected patient
+- Survey templates, sending surveys, recording responses and ratings
+- WhatsApp message templates
+- Survey reports and Excel export
+
+## 9. Patient Portal
+- Activation and password reset by QR link
+- One login for family members and more than one hospital
+- Prescriptions with PDF download, bills, lab and imaging reports, appointments, vitals, pharmacy purchases and admissions
+- Feedback surveys
+- The hospital chooses which sections and details patients can see
+
+## 10. Administration
+
+### Employee Management
+- Employee logins with user type, job title, department and module or page access
+- Activate, deactivate and delete employees
+- The hospital Super Admin can view and reset other employees' passwords; each view and reset is audited
+
+### Branding and Settings
+- Hospital logo, header and footer on printed documents, with live preview
+- Settings and audit trail
+
+## 11. Platform and Multi-hospital
+- Platform console to add, disable and manage hospitals and their licensed modules
+- A separate database for each hospital
+- Encrypted backup and restore per hospital
+- Organization portal for groups that run several hospitals, with consolidated reports
+- Platform administrators and platform audit log
+
+## 12. Security and Documents
+- Role and permission based access
+- Automatic session timeout
+- Passwords checked against one-way hashes; viewable staff passwords are stored encrypted
+- PDF, Word, CSV and Excel exports
+
+## Notes
+- AI drafting and document reading need the AI model server to be running.
+- Which modules a hospital sees depends on the modules enabled for it.
