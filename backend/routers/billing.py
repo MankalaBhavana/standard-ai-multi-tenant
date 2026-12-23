@@ -442,6 +442,22 @@ def billing_doctor_payouts_summary(month: str | None = None, department: str | N
                                                        hospital_id=hospital_id)
 
 
+@router.post("/doctor-payouts/salary")
+def billing_doctor_salary_record(request: Request, payload: dict = Body(...), db: Session = Depends(get_db),
+                                 user: dict = Depends(require_permissions("accounts.write"))):
+    res = bs.record_doctor_salary(db, payload, user)
+    log_audit_event(db, user, client_ip(request), "record_doctor_salary", "doctor_salary_payments", str(res["id"]), res)
+    return res
+
+
+@router.delete("/doctor-payouts/salary/{payment_id}")
+def billing_doctor_salary_delete(payment_id: int, request: Request, db: Session = Depends(get_db),
+                                 user: dict = Depends(require_permissions("accounts.write"))):
+    res = bs.delete_doctor_salary(db, payment_id)
+    log_audit_event(db, user, client_ip(request), "delete_doctor_salary", "doctor_salary_payments", str(payment_id), res)
+    return res
+
+
 @router.post("/doctor-payouts/statements/{statement_id}/pay")
 def billing_doctor_payouts_pay(statement_id: int, request: Request, payload: dict = Body(...), db: Session = Depends(get_db),
                                user: dict = Depends(require_permissions("accounts.write"))):

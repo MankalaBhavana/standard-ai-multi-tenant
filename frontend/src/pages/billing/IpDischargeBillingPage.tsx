@@ -1739,11 +1739,17 @@ export default function IpDischargeBillingPage({
             </div>
 
             <div className="billing-form-group">
-              <label className="billing-form-label">Payment Mode</label>
+              <label className="billing-form-label" htmlFor="discharge-payment-mode">
+                Payment Mode
+                {/* Needed only when money is being collected (or billed to the insurer). */}
+                {(paymentMode === "Insurance" || parseFloat(paymentAmount) > 0) && <span style={{ color: "#ef4444" }} aria-hidden="true"> *</span>}
+              </label>
               <select
+                id="discharge-payment-mode"
                 className="billing-form-input"
                 value={paymentMode}
                 onChange={(e) => setPaymentMode(e.target.value)}
+                aria-required={paymentMode === "Insurance" || parseFloat(paymentAmount) > 0}
               >
                 <option value="">Select payment mode</option>
                 {isInsurancePayer && <option value="Insurance">Insurance: bill {admission?.insurance_provider || "the insurer"}</option>}

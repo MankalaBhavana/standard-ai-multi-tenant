@@ -87,7 +87,7 @@ Hospital management software for outpatient, emergency, inpatient, diagnostics, 
 - Online payment through Razorpay, when configured
 - IP discharge billing that brings together stay, pharmacy, test and consultation charges
 - Advances, refund requests and approvals
-- Doctor payouts and statements
+- See consultation fees collected by each doctor and record the salary paid to them month by month
 - Reports and day close with cashier reconciliation
 
 ## 8. Patient Reach AI

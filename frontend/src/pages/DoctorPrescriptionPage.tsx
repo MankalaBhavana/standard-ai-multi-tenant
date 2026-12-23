@@ -1,5 +1,6 @@
 import LabTestsInput from "../components/LabTestsInput";
 import VoiceAssistant from "../components/VoiceAssistant";
+import FitA4Page from "../components/FitA4Page";
 import type { AssistantResult } from "../components/VoiceAssistant";
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { formatTimeIST } from "../lib/format";
@@ -2457,9 +2458,10 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
               </div>
             ) : (
               <div
+                className={filteredQueue.length === 1 ? "doctor-rx-queue-single" : undefined}
                 style={{
                   display: "grid",
-                  gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 240px), 1fr))",
+                  gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 240px), 1fr))",
                   gap: "12px",
                   maxHeight: "310px",
                   overflowY: "auto",
@@ -3362,6 +3364,7 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
             </div>
 
           {/* The A4 Prescription Document */}
+          <FitA4Page>
           {renderPrescriptionSheet({
             patientName,
             dateTimeText: `${selectedDate} • ${formatTimeIST(new Date().toISOString())}`,
@@ -3381,6 +3384,7 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
             extraClass: printingOlderRx ? "doctor-rx-sheet--print-hidden" : "",
             sheetRef: printSheetRef,
           })}
+          </FitA4Page>
           </div>
 
           {/* Anchored Consultation Actions Card */}

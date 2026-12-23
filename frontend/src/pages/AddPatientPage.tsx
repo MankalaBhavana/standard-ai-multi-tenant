@@ -2721,7 +2721,7 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
               <div className="resp-grid-4" style={{ marginBottom: "12px" }}>
                 <div>
                   <label style={{ fontSize: "12.5px", fontWeight: 700, color: "#1e293b", display: "block", marginBottom: "6px" }}>
-                    Consultation Type
+                    Consultation Type <span style={{ color: "#ef4444" }}>*</span>
                   </label>
                   <select
                     value={appointmentType}
@@ -2757,7 +2757,7 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
 
                 <div>
                   <label style={{ fontSize: "12.5px", fontWeight: 700, color: "#1e293b", display: "block", marginBottom: "6px" }}>
-                    Payment Mode
+                    Payment Mode <span style={{ color: "#ef4444" }}>*</span>
                   </label>
                   <select
                     value={paymentMode}

@@ -1052,8 +1052,16 @@ export default function OpQueuePage({ setNotice, onOpenPatient, scopedDoctor }: 
       {/* Vitals entry modal */}
       <Modal open={!!vitalsPatient} onClose={() => setVitalsPatient(null)} title={vitalsPatient ? `Vitals — ${vitalsPatient.name} (${vitalsPatient.uhid})` : "Vitals"}>
         {vitalsPatient && (
-          <div>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 12 }}>
+          <div
+            onKeyDown={(e) => {
+              // Enter saves from any field; Shift+Enter still starts a new line in the complaint box.
+              const tag = (e.target as HTMLElement).tagName;
+              if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing || (tag !== "INPUT" && tag !== "TEXTAREA")) return;
+              e.preventDefault();
+              if (!vitalsSaving && !e.repeat) void saveVitals();
+            }}
+          >
+            <div className="opq-vitals-grid">
               {([
                 ["bp", "Blood Pressure", "e.g. 120/80"],
                 ["pulse", "Pulse (bpm)", "e.g. 72"],
@@ -1087,7 +1095,8 @@ export default function OpQueuePage({ setNotice, onOpenPatient, scopedDoctor }: 
                 style={{ display: "block", width: "100%", marginTop: 4, padding: "8px 10px", border: "1px solid #D5DEE7", borderRadius: 6, fontSize: 13, fontFamily: "inherit", boxSizing: "border-box", resize: "vertical" }}
               />
             </label>
-            <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 16 }}>
+            <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", flexWrap: "wrap", gap: 8, marginTop: 12 }}>
+              <span className="muted" style={{ marginRight: "auto", fontSize: 11.5 }}>Enter saves · Shift+Enter adds a new line</span>
               <button type="button" className="opq-btn-action" onClick={() => setVitalsPatient(null)}>Cancel</button>
               <button type="button" className="opq-btn-action opq-btn-call-patient" disabled={vitalsSaving} onClick={() => void saveVitals()}>
                 {vitalsSaving ? "Saving…" : "Save Vitals"}

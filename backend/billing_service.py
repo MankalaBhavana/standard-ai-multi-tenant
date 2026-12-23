@@ -1623,6 +1623,44 @@ def get_doctor_payout_summary_and_statements(db: Session, period_month: str = No
             if key not in doctors and e["fees"] > D_ZERO:
                 doctors[key] = {"name": e["name"], "department": "", "user_id": None}
 
+        # Consultation money actually taken (at booking) for that month's appointments, less refunds; waived is not money.
+        cursor.execute(
+            """
+            SELECT a.doctor_name, SUM(COALESCE(p.taken, 0) - COALESCE(i.refunded_amount, 0)) AS collected
+            FROM appointments a
+            JOIN invoices i ON i.appointment_id = a.id AND i.module = 'OP'
+            JOIN (SELECT invoice_id, SUM(amount) AS taken FROM invoice_payments
+                  WHERE LOWER(COALESCE(payment_mode, '')) NOT IN ('waived', 'pending') GROUP BY invoice_id) p ON p.invoice_id = i.id
+            WHERE TRIM(COALESCE(a.doctor_name, '')) <> ''
+              AND a.appointment_date >= CAST(? AS date) AND a.appointment_date < CAST(? AS date)
+            GROUP BY a.doctor_name
+            """,
+            (period_month + "-01", _next_month_start(period_month)),
+        )
+        collected: Dict[str, Decimal] = {}
+        for r in cursor.fetchall():
+            key = _doctor_key(r["doctor_name"])
+            collected[key] = collected.get(key, D_ZERO) + max(D_ZERO, to_decimal(r["collected"]))
+            if key not in doctors and collected[key] > D_ZERO:
+                doctors[key] = {"name": str(r["doctor_name"]).strip(), "department": "", "user_id": None}
+
+        # Salary recorded for the month, and each doctor's latest salary amount to pre-fill the form.
+        cursor.execute("SELECT * FROM doctor_salary_payments ORDER BY paid_date DESC, id DESC")
+        salary_paid: Dict[str, Decimal] = {}
+        last_salary: Dict[str, float] = {}
+        salary_rows = []
+        for r in cursor.fetchall():
+            key = _doctor_key(r["doctor_name"])
+            last_salary.setdefault(key, float(r["amount"]))
+            if r["salary_month"] != period_month:
+                continue
+            salary_paid[key] = salary_paid.get(key, D_ZERO) + to_decimal(r["amount"])
+            salary_rows.append({"id": r["id"], "doctor_name": r["doctor_name"], "amount": float(r["amount"]),
+                                "payment_mode": r["payment_mode"], "reference": r["reference"] or "",
+                                "paid_date": str(r["paid_date"])[:10]})
+            if key not in doctors:
+                doctors[key] = {"name": str(r["doctor_name"]).strip(), "department": "", "user_id": None}
+
         # 3. Departments to offer in the filter.
         cursor.execute("SELECT department_name FROM department_master WHERE hospital_id = ?", (scoped_hospital_id,))
         dept_rows = cursor.fetchall()
@@ -1635,7 +1673,7 @@ def get_doctor_payout_summary_and_statements(db: Session, period_month: str = No
                 dept_names.add(d["department"])
 
         # 4. One statement line per doctor.
-        total_fees = total_adj = total_paid = D_ZERO
+        total_fees = total_adj = total_paid = total_collected = total_salary = D_ZERO
         statements = []
         for key in sorted(doctors, key=lambda k: doctors[k]["name"].lower()):
             doc = doctors[key]
@@ -1692,6 +1730,11 @@ def get_doctor_payout_summary_and_statements(db: Session, period_month: str = No
                        "paid_amount": 0, "remaining_payable": 0, "status": "no_fees", "payment_status": "unpaid"}
             row["department"] = row.get("department") or doc["department"]
             row["consultations"] = count
+            row["fees_collected"] = float(collected.get(key, D_ZERO))
+            row["salary_paid"] = float(salary_paid.get(key, D_ZERO))
+            row["last_salary_amount"] = last_salary.get(key)
+            total_collected += collected.get(key, D_ZERO)
+            total_salary += salary_paid.get(key, D_ZERO)
             total_fees += to_decimal(row["fees_earned"])
             total_adj += to_decimal(row["adjustments"])
             total_paid += to_decimal(row["paid_amount"])
@@ -1731,10 +1774,57 @@ def get_doctor_payout_summary_and_statements(db: Session, period_month: str = No
                 "adjustments": float(total_adj),
                 "paid": float(total_paid),
                 "payable": float(total_payable),
+                "fees_collected": float(total_collected),
+                "salary_paid": float(total_salary),
             },
+            "salary_history": [r for r in salary_rows if _doctor_key(r["doctor_name"]) in shown],
             "statements": statements,
             "payout_history": payout_history,
         }
+
+
+def record_doctor_salary(db: Session, payload: dict, user: dict):
+    """Records salary the hospital has paid a doctor. It does not touch fee statements or the cashier drawer."""
+    name = str(payload.get("doctor_name") or "").strip()
+    month = str(payload.get("month") or "").strip()
+    mode = str(payload.get("payment_mode") or "").strip()
+    today = current_ist_datetime().strftime("%Y-%m-%d")
+    paid_date = str(payload.get("paid_date") or today).strip()
+    amount = to_decimal(payload.get("amount"))
+    if not name:
+        raise HTTPException(status_code=400, detail="Select a doctor.")
+    if not re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", month):
+        raise HTTPException(status_code=400, detail="Month must be in YYYY-MM format.")
+    if not D_ZERO < amount < to_decimal(10_000_000_000):
+        raise HTTPException(status_code=400, detail="Enter a valid salary amount.")
+    if not mode:
+        raise HTTPException(status_code=400, detail="Select a payment mode.")
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", paid_date) or paid_date > today:
+        raise HTTPException(status_code=400, detail="Payment date cannot be in the future.")
+    with legacy_sql.get_connection(db) as conn:
+        cursor = conn.cursor()
+        cursor.execute(
+            """
+            INSERT INTO doctor_salary_payments (doctor_name, salary_month, amount, payment_mode, reference, paid_date, recorded_by)
+            VALUES (?, ?, ?, ?, ?, CAST(? AS date), ?) RETURNING id
+            """,
+            (name, month, float(amount), mode, str(payload.get("reference") or "").strip()[:200], paid_date, user.get("username")),
+        )
+        new_id = cursor.fetchone()[0]
+        conn.commit()
+    return {"success": True, "id": new_id, "doctor_name": name, "month": month, "amount": float(amount)}
+
+
+def delete_doctor_salary(db: Session, payment_id: int):
+    """Removes a salary entry recorded by mistake (the removal is written to the audit log by the caller)."""
+    with legacy_sql.get_connection(db) as conn:
+        cursor = conn.cursor()
+        cursor.execute("DELETE FROM doctor_salary_payments WHERE id = ? RETURNING doctor_name, salary_month, amount", (payment_id,))
+        row = cursor.fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Salary entry not found.")
+        conn.commit()
+    return {"success": True, "doctor_name": row["doctor_name"], "month": row["salary_month"], "amount": float(row["amount"])}
 
 
 def record_doctor_statement_payout(db: Session, statement_id: int, payload: dict, user: dict):
