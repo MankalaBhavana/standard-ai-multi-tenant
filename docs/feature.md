@@ -30,6 +30,7 @@ Hospital management software for outpatient, emergency, inpatient, diagnostics, 
 
 ### Doctor Prescription
 - Vitals and clinical assessment
+- Symptoms / chief complaint carried over from Queue Management, editable by the doctor and saved with the prescription
 - Medicine suggestions from pharmacy stock and from past prescriptions for a diagnosis
 - Lab test suggestions from the Test Catalogue, with free text for other tests
 - Advice, follow-up date, live prescription preview, drafts and printing

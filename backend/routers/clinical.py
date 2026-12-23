@@ -489,28 +489,28 @@ def prescriptions_create(payload: dict = Body(...), db: Session = Depends(get_db
                     UPDATE prescriptions
                     SET doctor_name = ?, department = ?, diagnosis = ?, lab_tests = ?, advice = ?, follow_up_date = ?,
                         lab_fbs = ?, lab_ppbs = ?, lab_hba1c = ?, lab_tchol = ?, lab_ldl = ?, lab_tgl = ?, lab_vitd = ?,
-                        save_token = ?, dispense_status = ?
+                        save_token = ?, dispense_status = ?, chief_complaint = ?
                     WHERE id = ?
                     """,
                     (payload.get("doctor_name"), payload.get("department"), payload.get("diagnosis"), payload.get("lab_tests"),
                      payload.get("advice"), payload.get("follow_up_date") or None, payload.get("lab_fbs") or None,
                      payload.get("lab_ppbs") or None, payload.get("lab_hba1c") or None, payload.get("lab_tchol") or None,
                      payload.get("lab_ldl") or None, payload.get("lab_tgl") or None, payload.get("lab_vitd") or None,
-                     save_token, dispense_status, prescription_id),
+                     save_token, dispense_status, payload.get("chief_complaint") or None, prescription_id),
                 )
                 cursor.execute("DELETE FROM prescription_medicines WHERE prescription_id = ?", (prescription_id,))
             else:
                 cursor.execute(
                     """
                     INSERT INTO prescriptions (appointment_id, patient_id, doctor_name, department, diagnosis, lab_tests, advice, follow_up_date,
-                        lab_fbs, lab_ppbs, lab_hba1c, lab_tchol, lab_ldl, lab_tgl, lab_vitd, save_token, dispense_status)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        lab_fbs, lab_ppbs, lab_hba1c, lab_tchol, lab_ldl, lab_tgl, lab_vitd, save_token, dispense_status, chief_complaint)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (appointment_id, patient_id, payload.get("doctor_name"), payload.get("department"), payload.get("diagnosis"),
                      payload.get("lab_tests"), payload.get("advice"), payload.get("follow_up_date") or None,
                      payload.get("lab_fbs") or None, payload.get("lab_ppbs") or None, payload.get("lab_hba1c") or None,
                      payload.get("lab_tchol") or None, payload.get("lab_ldl") or None, payload.get("lab_tgl") or None,
-                     payload.get("lab_vitd") or None, save_token, dispense_status),
+                     payload.get("lab_vitd") or None, save_token, dispense_status, payload.get("chief_complaint") or None),
                 )
                 prescription_id = cursor.lastrowid
 
@@ -649,11 +649,12 @@ def prescriptions_update(prescription_id: int, request: Request, payload: dict =
                 raise HTTPException(status_code=403, detail="You can only edit your own prescriptions.")
         cursor.execute(
             """UPDATE prescriptions SET diagnosis = ?, lab_tests = ?, advice = ?, follow_up_date = ?,
-               lab_fbs = ?, lab_ppbs = ?, lab_hba1c = ?, lab_tchol = ?, lab_ldl = ?, lab_tgl = ?, lab_vitd = ? WHERE id = ?""",
+               lab_fbs = ?, lab_ppbs = ?, lab_hba1c = ?, lab_tchol = ?, lab_ldl = ?, lab_tgl = ?, lab_vitd = ?,
+               chief_complaint = COALESCE(?, chief_complaint) WHERE id = ?""",
             ((payload.get("diagnosis") or "").strip(), payload.get("lab_tests") or "", payload.get("advice") or "",
              payload.get("follow_up_date") or None,
              *[payload.get(k) or None for k in ("lab_fbs", "lab_ppbs", "lab_hba1c", "lab_tchol", "lab_ldl", "lab_tgl", "lab_vitd")],
-             prescription_id),
+             payload.get("chief_complaint"), prescription_id),
         )
         cursor.execute("DELETE FROM prescription_medicines WHERE prescription_id = ?", (prescription_id,))
         for med in medicines:
@@ -679,7 +680,7 @@ def prescriptions_list(patient_id: str | None = None, db: Session = Depends(get_
             cursor.execute(
                 """
                 SELECT id, appointment_id, patient_id, doctor_name, department, diagnosis, lab_tests, advice, follow_up_date, created_at,
-                       lab_fbs, lab_ppbs, lab_hba1c, lab_tchol, lab_ldl, lab_tgl, lab_vitd
+                       lab_fbs, lab_ppbs, lab_hba1c, lab_tchol, lab_ldl, lab_tgl, lab_vitd, chief_complaint
                 FROM prescriptions WHERE patient_id = ? ORDER BY created_at DESC
                 """,
                 (patient_id,),

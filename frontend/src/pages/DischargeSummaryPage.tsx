@@ -839,7 +839,7 @@ export default function DischargeSummaryPage({ setNotice, selectedPatient, canEd
               const required = s.key === "diagnosis" || s.key === "condition_at_discharge" || s.key === "follow_up";
               return (
                 <div key={s.key}>
-                  <label style={{ fontSize: "11.5px", fontWeight: 700, color: "#475569" }}>{s.label}{required && <span style={{ color: "#dc2626" }} title="Required to approve/finalise"> *</span>}</label>
+                  <label style={{ display: "block", fontSize: "11.5px", fontWeight: 700, color: "#475569" }}>{s.label}{required && <span style={{ color: "#dc2626" }} title="Required to approve/finalise"> *</span>}</label>
                   <textarea
                     value={shown[s.key] as string}
                     readOnly={readOnly}

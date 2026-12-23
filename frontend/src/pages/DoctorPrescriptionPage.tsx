@@ -479,6 +479,8 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
 
   // Clinical Details
   const [symptoms, setSymptoms] = useState("");
+  // Last complaint taken from Queue Management, so a refresh never overwrites what the doctor has since typed.
+  const triageComplaint = useRef({ uhid: "", value: "" });
   const [diagnosis, setDiagnosis] = useState("");
   const [vitalsBp, setVitalsBp] = useState("");
   const [vitalsPulse, setVitalsPulse] = useState("");
@@ -597,6 +599,7 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
     }));
     setEditingRxId(rx.id);
     setDiagnosis(rx.diagnosis || "");
+    setSymptoms(rx.chief_complaint || "");
     setMedicines(meds.length ? meds : [{ id: "med-1", medicine_name: "", dosage: "", frequency: "", duration: "", instructions: "" }]);
     setLabTests(rx.lab_tests || "");
     setAdvice(rx.advice || "");
@@ -613,6 +616,7 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
       method: "PUT",
       body: JSON.stringify({
         diagnosis: diagnosis.trim(),
+        chief_complaint: symptoms.trim(),
         lab_tests: labTests.trim(),
         advice: advice.trim(),
         follow_up_date: followUpDate || null,
@@ -1125,18 +1129,24 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
   // refresh while a patient is open, every 15 s and whenever the window regains focus.
   useEffect(() => {
     const uhid = patientUhid.trim();
-    if (!uhid || !patientLocked) return;
+    if (!uhid || !patientLocked || editingRxId != null) return;
     let cancelled = false;
     const refreshTriage = async () => {
       try {
         await loadPatientLatestVitals(uhid);
         const res = await apiFetch<{ patients?: any[] }>(`/api/patients?q=${encodeURIComponent(uhid)}`);
         const match = (res.patients || []).find((p) => String(p.patient_id || "").toLowerCase() === uhid.toLowerCase());
-        if (!cancelled && match?.symptoms) setSymptoms(String(match.symptoms));
+        const complaint = String(match?.symptoms || "");
+        const last = triageComplaint.current;
+        if (!cancelled && complaint && (last.uhid !== uhid || last.value !== complaint)) {
+          triageComplaint.current = { uhid, value: complaint };
+          setSymptoms(complaint);
+        }
       } catch {
         /* keep what is already shown */
       }
     };
+    void refreshTriage();
     const timer = window.setInterval(() => void refreshTriage(), 15000);
     const onFocus = () => void refreshTriage();
     window.addEventListener("focus", onFocus);
@@ -1146,7 +1156,7 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
       window.removeEventListener("focus", onFocus);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [patientUhid, patientLocked]);
+  }, [patientUhid, patientLocked, editingRxId]);
 
   // Auto-fetch latest vitals whenever patientUhid changes
   useEffect(() => {
@@ -1279,9 +1289,8 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
     }
 
     // Symptoms
-    if (patient.symptoms) {
-      setSymptoms(patient.symptoms);
-    }
+    setSymptoms(patient.symptoms || "");
+    triageComplaint.current = { uhid: patient.uhid, value: patient.symptoms || "" };
 
     // If patient is in 'Waiting' status, mark them as 'In Consultation' in queue & backend
     if (patient.status === "Waiting" && patient.appointmentId) {
@@ -1381,6 +1390,7 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
     setAppointmentToken("");
     setVisitType("OP Consultation");
     setSymptoms("");
+    triageComplaint.current = { uhid: "", value: "" };
     setDiagnosis("");
     setVitalsBp("");
     setVitalsPulse("");
@@ -1458,6 +1468,7 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
         doctor_name: doctorName.trim(),
         department: department.trim(),
         diagnosis: diagnosis.trim(),
+        chief_complaint: symptoms.trim(),
         lab_tests: labTests.trim(),
         advice: advice.trim(),
         follow_up_date: followUpDate || null,
@@ -1582,6 +1593,7 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
         doctor_name: doctorName.trim(),
         department: department.trim(),
         diagnosis: diagnosis.trim(),
+        chief_complaint: symptoms.trim(),
         lab_tests: labTests.trim(),
         advice: advice.trim(),
         follow_up_date: followUpDate || null,
@@ -2929,6 +2941,17 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
             </div>
 
             <div>
+              <div className="doctor-rx-field" style={{ marginBottom: "12px" }}>
+                <label>Symptoms / Chief Complaint</label>
+                <textarea
+                  className="doctor-rx-textarea"
+                  rows={2}
+                  maxLength={1000}
+                  value={symptoms}
+                  onChange={(e) => setSymptoms(e.target.value)}
+                  placeholder="Filled from Queue Management; edit or add as needed"
+                />
+              </div>
               <div className="doctor-rx-field">
                 <label>
                   Provisional / Final Diagnosis <span className="req">*</span>
@@ -3548,6 +3571,7 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
             },
             medicines: Array.isArray(printingOlderRx.medicines) ? printingOlderRx.medicines : [],
             labTests: printingOlderRx.lab_tests,
+            chiefComplaint: printingOlderRx.chief_complaint,
             advice: printingOlderRx.advice,
             followUpDate: printingOlderRx.follow_up_date,
           })}
@@ -3629,6 +3653,7 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
                 },
                 medicines: Array.isArray(previewOlderRx.medicines) ? previewOlderRx.medicines : [],
                 labTests: previewOlderRx.lab_tests,
+                chiefComplaint: previewOlderRx.chief_complaint,
                 advice: previewOlderRx.advice,
                 followUpDate: previewOlderRx.follow_up_date,
                 extraClass: "doctor-rx-sheet--print-hidden",

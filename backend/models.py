@@ -1932,6 +1932,7 @@ class Prescriptions(Base):
     visit_type: Mapped[Optional[str]] = mapped_column(Text)
     consultation_id: Mapped[Optional[str]] = mapped_column(Text)
     diagnosis: Mapped[Optional[str]] = mapped_column(Text)
+    chief_complaint: Mapped[Optional[str]] = mapped_column(Text)
     lab_tests: Mapped[Optional[str]] = mapped_column(Text)
     advice: Mapped[Optional[str]] = mapped_column(Text)
     follow_up_date: Mapped[Optional[datetime.date]] = mapped_column(Date)
