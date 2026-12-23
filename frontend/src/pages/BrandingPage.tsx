@@ -11,7 +11,7 @@ type Props = { setNotice: Dispatch<SetStateAction<Notice | null>> };
 type Alignment = "left" | "center" | "right";
 
 const PX_PER_MM = 3; // preview scale: 180mm content width -> 540px
-const ACCEPT = ".png,.jpg,.jpeg,.svg,image/png,image/jpeg,image/svg+xml";
+const ACCEPT = ".png,.jpg,.jpeg,.svg,.pdf,image/png,image/jpeg,image/svg+xml,application/pdf";
 
 export default function BrandingPage({ setNotice }: Props) {
   const [cfg, setCfg] = useState<BrandingConfig | null>(null);
@@ -20,6 +20,7 @@ export default function BrandingPage({ setNotice }: Props) {
   const [footerText, setFooterText] = useState("");
   const [alignment, setAlignment] = useState<Alignment>("left");
   const [titleAlign, setTitleAlign] = useState<Alignment>("center");
+  const [titleBold, setTitleBold] = useState(true);
   const [titleOffX, setTitleOffX] = useState("0");
   const [titleOffY, setTitleOffY] = useState("0");
   const [offsetX, setOffsetX] = useState("0");
@@ -61,6 +62,7 @@ export default function BrandingPage({ setNotice }: Props) {
     setFooterText(data.footer_text || "");
     setAlignment(data.logo_alignment || "left");
     setTitleAlign(data.title_alignment || "center");
+    setTitleBold(data.title_bold !== false);
     setTitleOffX(String(data.title_offset_x_mm ?? 0));
     setTitleOffY(String(data.title_offset_y_mm ?? 0));
     setOffsetX(String(data.logo_offset_x_mm ?? 0));
@@ -123,6 +125,7 @@ export default function BrandingPage({ setNotice }: Props) {
           footer_text: footerText,
           logo_alignment: alignment,
           title_alignment: titleAlign,
+          title_bold: titleBold,
           title_offset_x_mm: Number(titleOffX) || 0,
           title_offset_y_mm: Number(titleOffY) || 0,
           logo_offset_x_mm: Number(offsetX) || 0,
@@ -149,7 +152,7 @@ export default function BrandingPage({ setNotice }: Props) {
       await apiFetch("/api/branding/footer", { method: "DELETE" });
       const data = await apiFetch<BrandingConfig>("/api/branding", {
         method: "PUT",
-        body: JSON.stringify({ hospital_title: "", title_font_size_pt: null, footer_text: "", logo_alignment: "left", title_alignment: "center", title_offset_x_mm: 0, title_offset_y_mm: 0, logo_offset_x_mm: 0, logo_offset_y_mm: 0, auto_fit_scaling: true }),
+        body: JSON.stringify({ hospital_title: "", title_font_size_pt: null, footer_text: "", logo_alignment: "left", title_alignment: "center", title_bold: true, title_offset_x_mm: 0, title_offset_y_mm: 0, logo_offset_x_mm: 0, logo_offset_y_mm: 0, auto_fit_scaling: true }),
       });
       hydrate(data);
       applyBranding(null);
@@ -190,8 +193,8 @@ export default function BrandingPage({ setNotice }: Props) {
         <div
           key={idx}
           style={{
-            font: `800 ${idx === 0 ? titleFontSizePt : Math.max(titleFontSizePt - 3, 9.5)}pt Arial, sans-serif`,
-            color: idx === 0 ? "#000" : "#334155",
+            font: `${titleBold ? 800 : 400} ${titleFontSizePt}pt Arial, sans-serif`,
+            color: "#000",
             textTransform: "uppercase",
             lineHeight: 1.25,
             letterSpacing: "-0.2px",
@@ -240,7 +243,7 @@ export default function BrandingPage({ setNotice }: Props) {
           />
 
           <div style={{ marginTop: 14 }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "6px", marginBottom: 6 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "6px", marginBottom: 4 }}>
               <label htmlFor="branding-font-size" className="muted" style={{ fontSize: 12, fontWeight: 600 }}>
                 Font size (pt)
               </label>
@@ -248,8 +251,8 @@ export default function BrandingPage({ setNotice }: Props) {
                 {titleFontSize.trim() ? `${titleFontSize} pt (custom)` : "Auto (scales dynamically)"}
               </span>
             </div>
-            <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-              <div style={{ width: 100 }}>
+            <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
+              <div style={{ width: 72 }}>
                 <Input
                   id="branding-font-size"
                   type="number"
@@ -261,7 +264,7 @@ export default function BrandingPage({ setNotice }: Props) {
                   placeholder="Auto"
                 />
               </div>
-              <div className="branding-chip-group" role="group" aria-label="Font size presets">
+              <div className="branding-chip-group branding-size-presets" role="group" aria-label="Font size presets">
                 <Button
                   type="button"
                   size="sm"
@@ -285,27 +288,37 @@ export default function BrandingPage({ setNotice }: Props) {
             </div>
           </div>
 
-          <div style={{ marginTop: 14 }}>
-            <div className="muted" style={{ fontSize: 12, fontWeight: 600, marginBottom: 6 }}>Title position</div>
-            <div className="branding-seg" role="group" aria-label="Title alignment">
-              {(["left", "center", "right"] as Alignment[]).map((a) => (
-                <Button key={a} variant={titleAlign === a ? "primary" : "secondary"} size="sm" aria-pressed={titleAlign === a} onClick={() => setTitleAlign(a)}>
-                  {a[0].toUpperCase() + a.slice(1)}
-                </Button>
-              ))}
-            </div>
-            <div style={{ display: "flex", gap: 16, alignItems: "center", flexWrap: "wrap", marginTop: 10 }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                <label htmlFor="branding-title-offset-x" className="muted" style={{ fontSize: 12, fontWeight: 500, whiteSpace: "nowrap" }}>X offset (mm)</label>
-                <div style={{ width: 90 }}>
-                  <Input id="branding-title-offset-x" type="number" min={-30} max={30} step={0.5} data-allow-wheel="true" value={titleOffX} onChange={(e) => setTitleOffX(e.target.value)} />
-                </div>
+          <div className="branding-title-row">
+            <div>
+              <span className="muted branding-field-label">Title style</span>
+              <div className="branding-seg" role="group" aria-label="Title style">
+                {([["Normal", false], ["Bold", true]] as const).map(([label, bold]) => (
+                  <Button key={label} variant={titleBold === bold ? "primary" : "secondary"} size="sm" aria-pressed={titleBold === bold} onClick={() => setTitleBold(bold)}>
+                    {label}
+                  </Button>
+                ))}
               </div>
-              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                <label htmlFor="branding-title-offset-y" className="muted" style={{ fontSize: 12, fontWeight: 500, whiteSpace: "nowrap" }}>Y offset (mm)</label>
-                <div style={{ width: 90 }}>
-                  <Input id="branding-title-offset-y" type="number" min={-30} max={30} step={0.5} data-allow-wheel="true" value={titleOffY} onChange={(e) => setTitleOffY(e.target.value)} />
-                </div>
+            </div>
+            <div>
+              <span className="muted branding-field-label">Title position</span>
+              <div className="branding-seg" role="group" aria-label="Title alignment">
+                {(["left", "center", "right"] as Alignment[]).map((a) => (
+                  <Button key={a} variant={titleAlign === a ? "primary" : "secondary"} size="sm" aria-pressed={titleAlign === a} onClick={() => setTitleAlign(a)}>
+                    {a[0].toUpperCase() + a.slice(1)}
+                  </Button>
+                ))}
+              </div>
+            </div>
+            <div>
+              <label htmlFor="branding-title-offset-x" className="muted branding-field-label">X offset (mm)</label>
+              <div style={{ width: 84 }}>
+                <Input id="branding-title-offset-x" type="number" min={-30} max={30} step={0.5} data-allow-wheel="true" value={titleOffX} onChange={(e) => setTitleOffX(e.target.value)} />
+              </div>
+            </div>
+            <div>
+              <label htmlFor="branding-title-offset-y" className="muted branding-field-label">Y offset (mm)</label>
+              <div style={{ width: 84 }}>
+                <Input id="branding-title-offset-y" type="number" min={-30} max={30} step={0.5} data-allow-wheel="true" value={titleOffY} onChange={(e) => setTitleOffY(e.target.value)} />
               </div>
             </div>
           </div>
@@ -327,14 +340,13 @@ export default function BrandingPage({ setNotice }: Props) {
           >
             <FiUpload size={20} className="branding-dropzone-icon" />
             <div>{busy === "logo" ? "Uploading…" : cfg.logo ? "Drop or click to replace the logo" : "Drop a logo here or click to browse"}</div>
-            <div className="muted" style={{ fontSize: 11, marginTop: 4 }}>PNG, JPG or SVG · up to 5 MB · automatically scaled to fit the header</div>
+            <div className="muted" style={{ fontSize: 11, marginTop: 4 }}>PNG, JPG, JPEG, SVG or PDF (first page) · up to 5 MB · automatically scaled to fit the header</div>
           </div>
           <input ref={logoInput} type="file" accept={ACCEPT} hidden onChange={(e) => { void upload("logo", e.target.files?.[0]); e.target.value = ""; }} />
-          {cfg.logo && <Button variant="ghost" size="sm" disabled={!!busy} onClick={() => removeAsset("logo")} style={{ marginTop: 8 }}>Remove logo</Button>}
 
-          <div style={{ marginTop: 16, display: "flex", flexDirection: "column", gap: 14 }}>
+          <div className="branding-title-row">
             <div>
-              <div className="muted" style={{ fontSize: 12, fontWeight: 600, marginBottom: 6 }}>Position</div>
+              <span className="muted branding-field-label">Position</span>
               <div className="branding-seg" role="group" aria-label="Logo alignment">
                 {(["left", "center", "right"] as Alignment[]).map((a) => (
                   <Button key={a} variant={alignment === a ? "primary" : "secondary"} size="sm" aria-pressed={alignment === a} onClick={() => setAlignment(a)}>
@@ -343,35 +355,26 @@ export default function BrandingPage({ setNotice }: Props) {
                 ))}
               </div>
             </div>
-
             <div>
-              <div className="muted" style={{ fontSize: 12, fontWeight: 600, marginBottom: 6 }}>Position fine-tuning</div>
-              <div style={{ display: "flex", gap: 16, alignItems: "center", flexWrap: "wrap" }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                  <label htmlFor="branding-offset-x" className="muted" style={{ fontSize: 12, fontWeight: 500, whiteSpace: "nowrap" }}>
-                    X offset (mm)
-                  </label>
-                  <div style={{ width: 90 }}>
-                    <Input id="branding-offset-x" type="number" min={-30} max={30} step={0.5} data-allow-wheel="true" value={offsetX} onChange={(e) => setOffsetX(e.target.value)} />
-                  </div>
-                </div>
-                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                  <label htmlFor="branding-offset-y" className="muted" style={{ fontSize: 12, fontWeight: 500, whiteSpace: "nowrap" }}>
-                    Y offset (mm)
-                  </label>
-                  <div style={{ width: 90 }}>
-                    <Input id="branding-offset-y" type="number" min={-30} max={30} step={0.5} data-allow-wheel="true" value={offsetY} onChange={(e) => setOffsetY(e.target.value)} />
-                  </div>
-                </div>
+              <label htmlFor="branding-offset-x" className="muted branding-field-label">X offset (mm)</label>
+              <div style={{ width: 84 }}>
+                <Input id="branding-offset-x" type="number" min={-30} max={30} step={0.5} data-allow-wheel="true" value={offsetX} onChange={(e) => setOffsetX(e.target.value)} />
               </div>
             </div>
-
             <div>
-              <label style={{ display: "inline-flex", gap: 8, alignItems: "center", fontSize: 12.5, color: "#334155", cursor: "pointer", userSelect: "none" }}>
-                <input type="checkbox" checked={autoFit} onChange={(e) => setAutoFit(e.target.checked)} style={{ width: 16, height: 16, cursor: "pointer" }} />
-                <span>Auto-fit scaling (resize into the header box, aspect ratio preserved)</span>
-              </label>
+              <label htmlFor="branding-offset-y" className="muted branding-field-label">Y offset (mm)</label>
+              <div style={{ width: 84 }}>
+                <Input id="branding-offset-y" type="number" min={-30} max={30} step={0.5} data-allow-wheel="true" value={offsetY} onChange={(e) => setOffsetY(e.target.value)} />
+              </div>
             </div>
+          </div>
+
+          <div className="branding-logo-foot">
+            <label>
+              <input type="checkbox" checked={autoFit} onChange={(e) => setAutoFit(e.target.checked)} />
+              <span>Auto-fit scaling (resize into the header box, aspect ratio preserved)</span>
+            </label>
+            {cfg.logo && <Button variant="secondary" size="sm" disabled={!!busy} onClick={() => removeAsset("logo")}>Remove logo</Button>}
           </div>
         </section>
 
@@ -390,7 +393,8 @@ export default function BrandingPage({ setNotice }: Props) {
             onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") footerInput.current?.click(); }}
           >
             <FiUpload size={20} className="branding-dropzone-icon" />
-            <div>{busy === "footer" ? "Uploading…" : cfg.footer ? "Drop or click to replace the footer image" : "Optional footer image (PNG, JPG or SVG)"}</div>
+            <div>{busy === "footer" ? "Uploading…" : cfg.footer ? "Drop or click to replace the footer image" : "Optional footer image"}</div>
+            <div className="muted" style={{ fontSize: 11, marginTop: 4 }}>PNG, JPG, JPEG, SVG or PDF (first page) · up to 5 MB</div>
           </div>
           <input ref={footerInput} type="file" accept={ACCEPT} hidden onChange={(e) => { void upload("footer", e.target.files?.[0]); e.target.value = ""; }} />
           {cfg.footer && <Button variant="ghost" size="sm" disabled={!!busy} onClick={() => removeAsset("footer")} style={{ marginTop: 8 }}>Remove footer image</Button>}

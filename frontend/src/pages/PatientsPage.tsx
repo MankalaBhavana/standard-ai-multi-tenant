@@ -242,6 +242,11 @@ export default function PatientsPage({
   };
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
   const [deletingPatient, setDeletingPatient] = useState(false);
+  const requestDelete = (patient: Patient) =>
+    setDeleteTarget({
+      patientId: patient.patient_id,
+      label: `${patient.name} ${patient.last_name || ""}`.trim() || patient.patient_id,
+    });
   const [query, setQuery] = useState("");
   const [visitStatus, setVisitStatus] = useState<"all" | "ip" | "op">("all");
   const [results, setResults] = useState<Patient[]>([]);
@@ -473,6 +478,21 @@ export default function PatientsPage({
                     >
                       {expanded ? "Hide" : "View"}
                     </Button>
+                    {canDelete && (
+                      <Button
+                        type="button"
+                        variant="destructive"
+                        size="sm"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          requestDelete(patient);
+                        }}
+                        title="Administrators only: permanently delete this patient and all their records"
+                        style={{ fontWeight: 700, marginLeft: 8, color: "#ffffff", background: "#dc2626", borderColor: "#b91c1c" }}
+                      >
+                        Delete
+                      </Button>
+                    )}
                   </TableCell>
                 </TableRow>
                 {expanded && (
@@ -485,13 +505,6 @@ export default function PatientsPage({
                       canReadLab={canReadLab}
                       ocrLanguage={ocrLanguage}
                       languages={languages}
-                      canDelete={canDelete}
-                      onRequestDelete={(fullPatient) =>
-                        setDeleteTarget({
-                          patientId: fullPatient.patient_id,
-                          label: `${fullPatient.name} ${fullPatient.last_name || ""}`.trim() || fullPatient.patient_id,
-                        })
-                      }
                       onPatientUpdated={onPatientUpdated}
                       refreshToken={refreshToken}
                       onNavigate={onNavigate}
@@ -537,6 +550,21 @@ export default function PatientsPage({
                   >
                     {expanded ? "Hide" : "View"}
                   </Button>
+                  {canDelete && (
+                    <Button
+                      type="button"
+                      variant="destructive"
+                      size="sm"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        requestDelete(patient);
+                      }}
+                      title="Administrators only: permanently delete this patient and all their records"
+                      style={{ fontWeight: 700, marginLeft: 8, color: "#ffffff", background: "#dc2626", borderColor: "#b91c1c" }}
+                    >
+                      Delete
+                    </Button>
+                  )}
                 </div>
                 {expanded && (
                   <div className="table-row-expand" style={{ marginTop: "1rem" }}>
@@ -548,13 +576,6 @@ export default function PatientsPage({
                       canReadLab={canReadLab}
                       ocrLanguage={ocrLanguage}
                       languages={languages}
-                      canDelete={canDelete}
-                      onRequestDelete={(fullPatient) =>
-                        setDeleteTarget({
-                          patientId: fullPatient.patient_id,
-                          label: `${fullPatient.name} ${fullPatient.last_name || ""}`.trim() || fullPatient.patient_id,
-                        })
-                      }
                       onPatientUpdated={onPatientUpdated}
                       refreshToken={refreshToken}
                       onNavigate={onNavigate}
@@ -603,8 +624,6 @@ type PatientDetailProps = {
   canReadLab: boolean;
   ocrLanguage: string;
   languages: Record<string, string>;
-  canDelete: boolean;
-  onRequestDelete: (patient: Patient) => void;
   onPatientUpdated: (patientId?: string) => Promise<void>;
   refreshToken?: number;
   onNavigate?: (pageId: string) => void;
@@ -665,8 +684,6 @@ function PatientDetail({
   canReadLab,
   ocrLanguage,
   languages,
-  canDelete,
-  onRequestDelete,
   onPatientUpdated,
   refreshToken = 0,
   onNavigate,
@@ -1477,16 +1494,6 @@ function PatientDetail({
           {isEditing ? "Cancel Edit" : "Edit Patient"}
         </Button>
         <PatientPortalAccess patientId={patient.patient_id} canWrite={canEdit} setNotice={setNotice} />
-        {canDelete && (
-          <button
-            type="button"
-            onClick={() => onRequestDelete(patient)}
-            title="Administrators only: permanently delete this patient and all their records"
-            style={{ background: "#dc2626", color: "#ffffff", border: "1px solid #b91c1c", borderRadius: "8px", padding: "0 16px", height: "38px", fontWeight: 700, cursor: "pointer" }}
-          >
-            Delete Patient
-          </button>
-        )}
         {canEdit && isEditing && (
           <Button variant="primary" onClick={() => void handleSaveEdit()} disabled={saving}>
             {saving ? "Saving..." : "Save Changes"}

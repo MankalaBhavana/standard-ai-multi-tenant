@@ -130,11 +130,10 @@ def draw_pdf_brand_header(pdf, left_margin: float, top_y: float, title_width: fl
         pdf_align = {"left": "L", "right": "R"}.get(t_align, "C")
         text_x += float((b or {}).get("title_offset_x_mm") or 0)
         start_y += float((b or {}).get("title_offset_y_mm") or 0)
-        line_h = 5.2 if len(raw_lines) > 2 else 6.2
+        line_h = max(5.2 if len(raw_lines) > 2 else 6.2, font_size * 0.4)
         for i, line in enumerate(raw_lines):
             pdf.set_xy(text_x, start_y + i * line_h)
-            sub_font = font_size if i == 0 else max(font_size - 3, 9.0)
-            pdf.set_font("Helvetica", "B", sub_font)
+            pdf.set_font("Helvetica", "B" if b.get("title_bold") is not False else "", font_size)
             pdf.cell(text_w, line_h, _latin(line), align=pdf_align)
     elif not drawn:
         logo_path = None if (b and b.get("hospital_title") and not b.get("logo_file")) else _frontend_logo_path()
@@ -856,7 +855,7 @@ def _generate_word(patient_name, doc_type, ocr_text, date_str=None) -> bytes:
     brand = doc.add_paragraph()
     brand.alignment = align_map.get((b or {}).get("logo_alignment") or "center", WD_ALIGN_PARAGRAPH.CENTER) if logo_done else WD_ALIGN_PARAGRAPH.CENTER
     brand_run = brand.add_run(brand_title())
-    brand_run.bold = True
+    brand_run.bold = (b or {}).get("title_bold") is not False
     brand_run.font.size = Pt(24)
     brand_run.font.color.rgb = RGBColor(20, 61, 94)
 

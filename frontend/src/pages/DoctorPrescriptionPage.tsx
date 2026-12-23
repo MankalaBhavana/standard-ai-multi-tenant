@@ -1,4 +1,6 @@
 import LabTestsInput from "../components/LabTestsInput";
+import VoiceAssistant from "../components/VoiceAssistant";
+import type { AssistantResult } from "../components/VoiceAssistant";
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { formatTimeIST } from "../lib/format";
 import { cleanCountryCode, splitStoredPhone, toWhatsAppNumber } from "../lib/phone";
@@ -642,8 +644,15 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
     if (ocrPreviewUrl) URL.revokeObjectURL(ocrPreviewUrl);
   }, [ocrPreviewUrl]);
 
-  const applyOcrPrescription = (f: OcrPrescriptionFields): string[] => {
+  // Also used by the voice assistant, which adds to the free-text fields instead of replacing them.
+  const applyOcrPrescription = (f: OcrPrescriptionFields, mode: "replace" | "add" = "replace"): string[] => {
     const filled: string[] = [];
+    const add = (value: string, setter: (v: string | ((old: string) => string)) => void, label: string) => {
+      if (!value) return;
+      setter((old) => (mode === "replace" || !old.trim() ? value
+        : old.toLowerCase().includes(value.toLowerCase()) ? old : `${old.trim().replace(/[,;]\s*$/, "")}, ${value}`));
+      filled.push(label);
+    };
     const put = (value: string, setter: (v: string) => void, label: string) => {
       if (value) {
         setter(value);
@@ -656,7 +665,7 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
       if (!patientAge.trim()) put(f.patient_age, setPatientAge, "Age");
       if (!patientGender.trim() || !patientUhid.trim()) put(f.patient_gender, setPatientGender, "Gender");
     }
-    put(f.symptoms, setSymptoms, "Symptoms");
+    add(f.symptoms, setSymptoms, "Symptoms");
     put(f.diagnosis, setDiagnosis, "Diagnosis");
     put(f.vitals.bp, setVitalsBp, "BP");
     put(f.vitals.pulse, setVitalsPulse, "Pulse");
@@ -672,8 +681,8 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
     put(f.labs.ldl, setLabLdl, "LDL");
     put(f.labs.tgl, setLabTgl, "TGL");
     put(f.labs.vitamin_d, setLabVitd, "Vit-D");
-    put(f.lab_tests, setLabTests, "Lab tests");
-    put(f.advice, setAdvice, "Advice");
+    add(f.lab_tests, setLabTests, "Lab tests");
+    add(f.advice, setAdvice, "Advice");
     put(f.follow_up_date, setFollowUpDate, "Follow-up date");
     if (f.medicines.length) {
       const stamp = Date.now();
@@ -683,6 +692,61 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
       filled.push(`${scanned.length} medicine${scanned.length > 1 ? "s" : ""}`);
     }
     return filled;
+  };
+
+  // ---- AI voice assistant ----
+  const assistantCurrent = () => ({
+    symptoms, diagnosis, lab_tests: labTests, advice, follow_up_date: followUpDate,
+    medicines: medicines.map((m) => m.medicine_name.trim()).filter(Boolean),
+  });
+
+  const applyAssistant = (result: AssistantResult<OcrPrescriptionFields>) => {
+    const before = { symptoms, diagnosis, vitalsBp, vitalsPulse, vitalsTemp, vitalsWeight, vitalsSpo2, labFbs, labPpbs, labHba1c, labTchol, labLdl, labTgl, labVitd, labTests, advice, followUpDate, medicines };
+    const undo = () => {
+      setSymptoms(before.symptoms); setDiagnosis(before.diagnosis);
+      setVitalsBp(before.vitalsBp); setVitalsPulse(before.vitalsPulse); setVitalsTemp(before.vitalsTemp); setVitalsWeight(before.vitalsWeight); setVitalsSpo2(before.vitalsSpo2);
+      setLabFbs(before.labFbs); setLabPpbs(before.labPpbs); setLabHba1c(before.labHba1c); setLabTchol(before.labTchol); setLabLdl(before.labLdl); setLabTgl(before.labTgl); setLabVitd(before.labVitd);
+      setLabTests(before.labTests); setAdvice(before.advice); setFollowUpDate(before.followUpDate); setMedicines(before.medicines);
+    };
+    const changes: string[] = [];
+
+    const clearers: Record<string, [string, (v: string) => void]> = {
+      symptoms: ["Symptoms", setSymptoms], diagnosis: ["Diagnosis", setDiagnosis], lab_tests: ["Lab tests", setLabTests],
+      advice: ["Advice", setAdvice], follow_up_date: ["Follow-up date", setFollowUpDate],
+    };
+    for (const key of result.clear) {
+      const [label, setter] = clearers[key] || [];
+      if (setter) { setter(""); changes.push(`${label} cleared`); }
+    }
+    const filled = applyOcrPrescription({ ...result.fields, medicines: [] }, "add");
+    if (filled.length) changes.push(`Filled: ${filled.join(", ")}`);
+
+    // "Tab Paracetamol 650mg" and "paracetamol" are the same medicine.
+    const key = (name: string) => name.toLowerCase().replace(/\b(tab|tablet|cap|capsule|syp|syrup|inj|injection)\b\.?/g, "").replace(/[^a-z0-9]/g, "");
+    const same = (a: string, b: string) => { const x = key(a); const y = key(b); return !!x && !!y && (x.startsWith(y) || y.startsWith(x)); };
+
+    let next = medicines.filter((m) => m.medicine_name.trim());
+    for (const name of result.remove_medicines) {
+      const gone = next.filter((m) => same(m.medicine_name, name));
+      next = next.filter((m) => !gone.includes(m));
+      gone.forEach((m) => changes.push(`Removed ${m.medicine_name}`));
+    }
+    const stamp = Date.now();
+    result.fields.medicines.forEach((med, i) => {
+      const at = next.findIndex((m) => same(m.medicine_name, med.medicine_name));
+      if (at >= 0) {
+        const said = Object.fromEntries(Object.entries({ dosage: med.dosage, frequency: med.frequency, duration: med.duration, instructions: med.instructions }).filter(([, v]) => v));
+        next = next.map((m, j) => (j === at ? { ...m, ...said, ...(med.frequency ? { is_custom: false } : {}) } : m));
+        if (Object.keys(said).length) changes.push(`Updated ${next[at].medicine_name}: ${Object.values(said).join(", ")}`);
+      } else {
+        next = [...next, toMedicineItem(med, `med-voice-${stamp}-${i}`)];
+        changes.push(`Added ${[med.medicine_name, med.frequency, med.duration].filter(Boolean).join(", ")}`);
+      }
+    });
+    if (result.remove_medicines.length || result.fields.medicines.length) {
+      setMedicines(next.length ? next : [{ id: `med-${stamp}`, medicine_name: "", dosage: "", frequency: "", duration: "", instructions: "" }]);
+    }
+    return { changes, undo };
   };
 
   const handleOcrUpload = async (file: File | undefined) => {
@@ -2933,6 +2997,14 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
               )}
             </div>
           )}
+
+          <VoiceAssistant<OcrPrescriptionFields>
+            key={patientUhid}
+            patientId={patientUhid.trim()}
+            getCurrent={assistantCurrent}
+            apply={applyAssistant}
+            setNotice={setNotice}
+          />
 
           {/* Clinical Assessment & Diagnosis Card */}
           <div className="doctor-rx-card" style={{ marginBottom: "16px" }}>

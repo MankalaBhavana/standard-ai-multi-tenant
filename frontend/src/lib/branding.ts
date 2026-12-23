@@ -12,6 +12,7 @@ export type BrandingConfig = {
   logo_offset_x_mm: number;
   logo_offset_y_mm: number;
   title_alignment?: "left" | "center" | "right";
+  title_bold?: boolean;
   title_offset_x_mm?: number;
   title_offset_y_mm?: number;
   auto_fit_scaling: boolean;
@@ -64,6 +65,11 @@ export async function loadBranding(): Promise<void> {
   } catch {
     applyBranding(null);
   }
+}
+
+/** Font weight of the hospital title, as chosen in Branding & Templates (bold unless set to normal). */
+export function titleWeight(b: Pick<BrandingConfig, "title_bold"> | null | undefined = getBranding()): number {
+  return b?.title_bold === false ? 400 : 800;
 }
 
 export function brandTitle(): string {

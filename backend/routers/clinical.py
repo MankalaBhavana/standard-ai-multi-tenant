@@ -7,7 +7,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from database import get_db
+from database import get_db, IST_TIMEZONE
 from deps import require_permissions, require_hospital_overview, current_hospital_id
 from access_scope import patient_scope, ensure_patient_allowed
 from common import rows_to_dicts, validate_required_fields, log_audit_event, client_ip, normalize_payment_mode, normalize_department_name
@@ -16,7 +16,7 @@ import legacy_sql
 import prescription_suggestions
 import role_dashboard
 import security
-from qwen_ocr import extract_prescription_fields, prescription_identity_check
+from qwen_ocr import extract_prescription_fields, prescription_identity_check, run_voice_assistant, check_allergies
 
 router = APIRouter(prefix="/api", tags=["clinical"])
 logger = logging.getLogger(__name__)
@@ -427,6 +427,47 @@ def prescription_ocr_fields(patient_id: str = Form(...), file: UploadFile = File
         # Nothing from the sheet is returned: it is not this patient's prescription.
         raise HTTPException(status_code=409, detail=identity["message"])
     return {"fields": fields, "identity": identity}
+
+
+@router.post("/voice/assistant")
+def prescription_voice_assistant(payload: dict = Body(...), db: Session = Depends(get_db),
+                                 user: dict = Depends(require_permissions("patients.write")),
+                                 scope: set | None = Depends(patient_scope), hospital_id: int = Depends(current_hospital_id)):
+    """Turns a doctor's spoken or typed instruction into changes to the open prescription. Nothing is saved here."""
+    transcript = str(payload.get("transcript") or "").strip()
+    if not transcript:
+        raise HTTPException(status_code=400, detail="Nothing was heard. Please try again.")
+    if len(transcript) > 5000:
+        raise HTTPException(status_code=400, detail="The instruction is too long. Give it in shorter parts.")
+    current = payload.get("current") if isinstance(payload.get("current"), dict) else {}
+
+    # Allergies come from the patient record, never from the browser.
+    allergies = ""
+    patient_id = str(payload.get("patient_id") or "").strip()
+    patient = lq.get_patient(db, patient_id, hospital_id=hospital_id) if patient_id else None
+    if patient:
+        ensure_patient_allowed(scope, patient["patient_id"])
+        allergies = str(patient.get("allergies") or "").strip()
+
+    try:
+        result = run_voice_assistant(transcript, datetime.now(IST_TIMEZONE).date().isoformat(), current, allergies)
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc))
+
+    # Check the whole prescription as it will stand against the recorded allergies.
+    ignored = {"none", "no", "nil", "nka", "nkda", "not recorded"}
+    if allergies and allergies.lower().strip(". ") not in ignored:
+        names = [n for n in (current.get("medicines") or []) if isinstance(n, str)]
+        names += [m["medicine_name"] for m in result["fields"]["medicines"]]
+        names = [n for n in dict.fromkeys(names) if n not in result["remove_medicines"]]
+        if names:
+            try:
+                for medicine, reason in check_allergies(allergies, names):
+                    result["warnings"].insert(0, f"Possible allergy: {medicine}. {reason}")
+            except RuntimeError:
+                result["warnings"].insert(0, "The allergy check could not be run. Check the medicines against the allergies yourself.")
+    result["allergies"] = allergies
+    return result
 
 
 @router.post("/prescriptions")

@@ -1,5 +1,5 @@
 import { PRINT_BRAND_HEADER_DATA_URI } from "./printBrand";
-import { brandSystemLabel, brandThanks, brandTitle, escapeBrandText, fitMm, getBranding, titleLayout } from "./branding";
+import { brandSystemLabel, brandThanks, brandTitle, escapeBrandText, fitMm, getBranding, titleLayout, titleWeight } from "./branding";
 
 /**
  * printViaIframe – shared print utility
@@ -103,8 +103,8 @@ function buildBrandRowHtml(): string {
     ? customPt
     : (maxLineLen <= 20 ? 18 : maxLineLen <= 32 ? 15.5 : maxLineLen <= 48 ? 13.5 : maxLineLen <= 65 ? 11.5 : 10);
   const titleContent = lines.length > 1
-    ? lines.map((l, idx) => `<div style="font: 800 ${idx === 0 ? fontSizePt : Math.max(fontSizePt - 3, 9.5)}pt Arial, Helvetica, sans-serif; color: ${idx === 0 ? "#000" : "#334155"}; text-transform: uppercase; line-height: 1.25; letter-spacing: -0.2px;">${escapeBrandText(l)}</div>`).join("")
-    : `<div style="font: 800 ${fontSizePt}pt Arial, Helvetica, sans-serif; color: #000; text-transform: uppercase; line-height: 1.25; letter-spacing: -0.2px;">${escapeBrandText(titleText)}</div>`;
+    ? lines.map((l) => `<div style="font: ${titleWeight(b)} ${fontSizePt}pt Arial, Helvetica, sans-serif; color: #000; text-transform: uppercase; line-height: 1.25; letter-spacing: -0.2px;">${escapeBrandText(l)}</div>`).join("")
+    : `<div style="font: ${titleWeight(b)} ${fontSizePt}pt Arial, Helvetica, sans-serif; color: #000; text-transform: uppercase; line-height: 1.25; letter-spacing: -0.2px;">${escapeBrandText(titleText)}</div>`;
   const tl = titleLayout(b);
   const titleHtml = `<div style="flex: 1; text-align: ${tl.textAlign}; display: flex; flex-direction: column; align-items: ${tl.alignItems}; justify-content: center; gap: 1mm; position: relative; left: ${tl.offsetX}mm; top: ${tl.offsetY}mm;">${titleContent}</div>`;
 

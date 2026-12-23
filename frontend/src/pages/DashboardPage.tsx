@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { brandTitle, escapeBrandText } from "../lib/branding";
+import { brandTitle, titleWeight, escapeBrandText } from "../lib/branding";
 import type { Dispatch, SetStateAction } from "react";
 import { Button, Card, CardContent, CardHeader, CardTitle, Modal } from "../components/ui";
 import { API_BASE } from "../lib/constants";
@@ -829,7 +829,7 @@ function ExecutiveDashboard({
             <header class="print-header">
               <img class="print-logo" src="${PRINT_BRAND_HEADER_DATA_URI}" alt="HospAI" />
               <div>
-                <p class="print-brand-title">${escapeBrandText(brandTitle())}</p>
+                <p class="print-brand-title" style="font-weight: ${titleWeight()}">${escapeBrandText(brandTitle())}</p>
                 <p class="print-brand-line">POLYCLINIC &amp;</p>
                 <p class="print-brand-line">DIAGNOSTICS</p>
                 
@@ -870,7 +870,7 @@ function ExecutiveDashboard({
 
   return (
     <section className="hosp-dashboard">
-      <div className="hosp-dashboard-top">
+      <div className="hosp-dashboard-top hosp-dashboard-top--compact">
         <div>
           <p className="hosp-dashboard-page-title">{dashboardHeadline}</p>
           <p className="hosp-dashboard-page-subtitle">Here's how HospAI is doing on {currentDateLabel}.</p>

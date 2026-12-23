@@ -73,6 +73,23 @@ def _svg_size(data: bytes):
     return int(round(w)), int(round(h))
 
 
+def _pdf_first_page(data: bytes) -> bytes:
+    """Documents need a picture, so a PDF upload is stored as an image of its first page."""
+    import pypdfium2 as pdfium
+    try:
+        doc = pdfium.PdfDocument(data)
+        try:
+            page = doc[0]
+            image = page.render(scale=RASTER_MAX_SIDE / max(page.get_size())).to_pil()
+        finally:
+            doc.close()
+    except Exception:
+        raise BrandingError("The PDF could not be read. Check that it is not password protected or damaged.")
+    out = io.BytesIO()
+    image.save(out, format="PNG")
+    return out.getvalue()
+
+
 def process_asset(data: bytes, filename: str):
     """Validate + normalise an upload. Returns (bytes, mime, width_px, height_px)."""
     if not data:
@@ -80,11 +97,13 @@ def process_asset(data: bytes, filename: str):
     if len(data) > MAX_UPLOAD_BYTES:
         raise BrandingError("The file is larger than 5 MB.")
     ext = os.path.splitext(filename or "")[1].lower()
-    if ext not in (".png", ".jpg", ".jpeg", ".svg"):
-        raise BrandingError("Only .png, .jpg and .svg files are supported.")
+    if ext not in (".png", ".jpg", ".jpeg", ".svg", ".pdf"):
+        raise BrandingError("Only .png, .jpg, .jpeg, .svg and .pdf files are supported.")
     if ext == ".svg":
         w, h = _svg_size(data)
         return data, "image/svg+xml", w, h
+    if ext == ".pdf":
+        data = _pdf_first_page(data)
 
     from PIL import Image, ImageChops
     try:
@@ -92,7 +111,7 @@ def process_asset(data: bytes, filename: str):
         probe.verify()
         img = Image.open(io.BytesIO(data))
         if img.format not in ("PNG", "JPEG"):
-            raise BrandingError("Only .png, .jpg and .svg files are supported.")
+            raise BrandingError("Only .png, .jpg, .jpeg, .svg and .pdf files are supported.")
         if img.width * img.height > MAX_PIXELS:
             raise BrandingError("The image dimensions are too large.")
         img.load()

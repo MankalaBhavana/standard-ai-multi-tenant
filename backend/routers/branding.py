@@ -45,6 +45,7 @@ def _serialize(row, with_data=False):
         "title_font_size_pt": float(row.get("title_font_size_pt")) if row.get("title_font_size_pt") is not None else None,
         "logo_alignment": row.get("logo_alignment") or "left",
         "title_alignment": row.get("title_alignment") or "center",
+        "title_bold": row.get("title_bold") is not False,
         "title_offset_x_mm": float(row.get("title_offset_x_mm") or 0),
         "title_offset_y_mm": float(row.get("title_offset_y_mm") or 0),
         "logo_offset_x_mm": float(row.get("logo_offset_x_mm") or 0),
@@ -120,10 +121,10 @@ def update_branding_settings(request: Request, payload: dict = Body(...), db: Se
     title, footer_text = (re.sub(r"[\x00-\x09\x0b\x0c\x0e-\x1f\x7f]", " ", v) for v in (title, footer_text))
     _ensure_row(db, hospital_id, user.get("username"))
     db.execute(text("""UPDATE document_branding SET hospital_title = :t, title_font_size_pt = :fs, footer_text = :f, logo_alignment = :a,
-                       logo_offset_x_mm = :ox, logo_offset_y_mm = :oy, title_alignment = :ta, title_offset_x_mm = :tox, title_offset_y_mm = :toy, auto_fit_scaling = :af,
+                       logo_offset_x_mm = :ox, logo_offset_y_mm = :oy, title_alignment = :ta, title_offset_x_mm = :tox, title_offset_y_mm = :toy, auto_fit_scaling = :af, title_bold = :tb,
                        version = version + 1, updated_by = :u, updated_at = NOW() WHERE hospital_id = :h"""),
                {"t": title or None, "fs": font_size_pt, "f": footer_text or None, "a": align, "ox": ox, "oy": oy, "ta": title_align, "tox": tox, "toy": toy,
-                "af": bool(payload.get("auto_fit_scaling", True)), "u": user.get("username"), "h": hospital_id})
+                "af": bool(payload.get("auto_fit_scaling", True)), "tb": bool(payload.get("title_bold", True)), "u": user.get("username"), "h": hospital_id})
     log_audit_event(db, user, client_ip(request), "update", "branding", str(hospital_id), {"title": title, "alignment": align})
     db.commit()
     svc.invalidate(hospital_id)

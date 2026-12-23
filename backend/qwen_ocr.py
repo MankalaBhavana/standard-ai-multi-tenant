@@ -117,6 +117,83 @@ Rules:
 - patient_gender: exactly "Male", "Female" or "Other", or "".
 - No code fences, no commentary, only the JSON object."""
 
+ASSISTANT_PROMPT = """You are the voice assistant of a doctor writing a prescription. The instruction below came from speech
+recognition or typing, so words may be misheard. Return ONLY a JSON object with exactly these keys:
+{
+  "symptoms": "", "diagnosis": "",
+  "vitals": {"bp": "", "pulse": "", "temperature": "", "weight": "", "spo2": ""},
+  "labs": {"fbs": "", "ppbs": "", "hba1c": "", "total_cholesterol": "", "ldl": "", "tgl": "", "vitamin_d": ""},
+  "medicines": [{"medicine_name": "", "dosage": "", "frequency": "", "duration": "", "instructions": ""}],
+  "lab_tests": "", "advice": "", "follow_up_date": "",
+  "remove_medicines": [], "clear": [], "warnings": []
+}
+
+Rules:
+- Only include what the doctor said now. Use "" or [] for everything else. Never add or guess a symptom, diagnosis, value,
+  medicine, dose or advice.
+- symptoms: complaints, comma separated. diagnosis: only if the doctor states one.
+- vitals and labs: numbers only, e.g. bp "120/80" (spoken as "120 over 80").
+- medicines: drugs to add, or to change. To change one already on the prescription, use its name exactly as listed below and
+  fill only what changes. frequency as morning-afternoon-night ("once a day"="1-0-0", "twice a day"="1-0-1",
+  "thrice a day"="1-1-1", "at night"="0-0-1"; keep "SOS"/"Stat"). duration like "5 Days". instructions like "After Food".
+- remove_medicines: names, as listed below, that the doctor asked to remove or stop.
+- clear: any of "symptoms", "diagnosis", "lab_tests", "advice", "follow_up_date" the doctor asked to erase.
+- follow_up_date: YYYY-MM-DD. Today is {today}; work out phrases such as "after five days".
+- warnings: short safety notes for the doctor, only for a clear problem between the recorded allergies and the medicines
+  (including the same drug class), or a drug given twice. Otherwise [].
+- No code fences, no commentary.
+
+Recorded allergies: {allergies}
+Prescription so far: {current}
+
+Doctor's instruction:
+"""
+
+ALLERGY_PROMPT = """You are checking a prescription for drug allergy. Return ONLY JSON: {"conflicts": [{"medicine": "", "reason": ""}]}.
+List every medicine below that the patient should not get because of the recorded allergies, including medicines of the same
+drug class or with known cross-reactivity (for example a penicillin allergy covers amoxicillin and ampicillin; a sulfa
+allergy covers sulfamethoxazole; an NSAID or aspirin allergy covers ibuprofen and diclofenac). reason: under 15 words.
+Return {"conflicts": []} if there are none.
+
+"""
+
+
+def check_allergies(allergies, medicines):
+    """A separate, single-purpose question: the model misses conflicts when it is also filling the form."""
+    parsed = _parse_json_object(_chat(f"{ALLERGY_PROMPT}Recorded allergies: {allergies}\nMedicines: {json.dumps(medicines)}", max_tokens=600))
+    conflicts = parsed.get("conflicts") if parsed else None
+    if not isinstance(conflicts, list):
+        raise RuntimeError("The allergy check did not return a usable answer.")
+    return [(_s(c.get("medicine")), _s(c.get("reason"))[:200]) for c in conflicts if isinstance(c, dict) and _s(c.get("medicine"))]
+
+
+_CLEARABLE = ("symptoms", "diagnosis", "lab_tests", "advice", "follow_up_date")
+
+
+def _strings(value, limit=10):
+    return [_s(v)[:300] for v in value if _s(v)][:limit] if isinstance(value, list) else []
+
+
+def run_voice_assistant(transcript, today, current, allergies):
+    """Turns a doctor's instruction into changes to the open prescription. Never returns the patient's identity."""
+    prompt = (ASSISTANT_PROMPT.replace("{today}", today).replace("{allergies}", allergies or "none recorded")
+              .replace("{current}", json.dumps(current, ensure_ascii=False)[:4000]))
+    parsed = _parse_json_object(_chat(prompt + transcript, max_tokens=2048))
+    if parsed is None:
+        raise RuntimeError("The AI model did not return a usable answer. Please try again.")
+    fields = _clean_prescription(parsed)
+    fields.update(patient_name="", patient_uhid="", patient_age="", patient_gender="")
+    removed = _strings(parsed.get("remove_medicines"))
+    gone = {name.lower() for name in removed}
+    fields["medicines"] = [m for m in fields["medicines"] if m["medicine_name"].lower() not in gone]
+    return {
+        "fields": fields,
+        "remove_medicines": removed,
+        "clear": [k for k in _strings(parsed.get("clear")) if k in _CLEARABLE],
+        "warnings": _strings(parsed.get("warnings"), 5),
+    }
+
+
 _VITAL_KEYS = ("bp", "pulse", "temperature", "weight", "spo2")
 _LAB_KEYS = ("fbs", "ppbs", "hba1c", "total_cholesterol", "ldl", "tgl", "vitamin_d")
 _MED_KEYS = ("medicine_name", "dosage", "frequency", "duration", "instructions")

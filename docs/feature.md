@@ -30,6 +30,7 @@ Hospital management software for outpatient, emergency, inpatient, diagnostics, 
 
 ### Doctor Prescription
 - Vitals and clinical assessment
+- AI voice assistant: speak (words appear as you talk) or type to fill the prescription, add, change or remove medicines, get allergy warnings and undo
 - Symptoms / chief complaint carried over from Queue Management, editable by the doctor and saved with the prescription
 - Medicine suggestions from pharmacy stock and from past prescriptions for a diagnosis
 - Lab test suggestions from the Test Catalogue, with free text for other tests
@@ -112,6 +113,8 @@ Hospital management software for outpatient, emergency, inpatient, diagnostics, 
 
 ### Branding and Settings
 - Hospital logo, header and footer on printed documents, with live preview
+- Upload the logo and footer as JPG, JPEG, PNG, SVG or PDF (first page)
+- Choose whether the hospital title is printed in normal or bold text
 - Settings and audit trail
 
 ## 11. Platform and Multi-hospital
@@ -128,5 +131,6 @@ Hospital management software for outpatient, emergency, inpatient, diagnostics, 
 - PDF, Word, CSV and Excel exports
 
 ## Notes
-- AI drafting and document reading need the AI model server to be running.
+- AI drafting, document reading and the voice assistant need the AI model server to be running.
+- Speaking to the assistant needs Chrome or Edge, an internet connection and a secure (https or localhost) address.
 - Which modules a hospital sees depends on the modules enabled for it.

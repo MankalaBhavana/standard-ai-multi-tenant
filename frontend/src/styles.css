@@ -2081,7 +2081,7 @@ main {
 
 .patient-list-table .table-head,
 .patient-list-table .table-row {
-  grid-template-columns: 1.6fr 1.6fr 0.7fr 0.8fr 1.1fr 1fr 0.8fr;
+  grid-template-columns: 1.6fr 1.6fr 0.7fr 0.8fr 1.1fr 1fr minmax(150px, 0.8fr);
 }
 
 .patient-list-table .table-row {
@@ -2113,6 +2113,15 @@ main {
   align-items: center;
   gap: 0.46rem;
   flex-wrap: wrap;
+}
+
+/* View and Delete stay side by side. */
+.patient-list-table .row-actions {
+  flex-wrap: nowrap;
+}
+
+.patient-list-table .row-actions button {
+  margin-left: 0 !important;
 }
 
 .confirm-inline {
@@ -5669,7 +5678,7 @@ main {
 
   .patient-list-table .table-head,
   .patient-list-table .table-row {
-    grid-template-columns: 1.8fr 1.8fr 0.8fr 0.8fr 1fr 1fr 1.2fr;
+    grid-template-columns: 1.8fr 1.8fr 0.8fr 0.8fr 1fr 1fr minmax(150px, 1.2fr);
   }
 
   .patient-list-table {
@@ -16433,10 +16442,77 @@ label,
   gap: 6px;
 }
 
+.branding-size-presets {
+  flex: 1;
+  min-width: 0;
+}
+
+.branding-size-presets .ui-button {
+  padding: 0 9px;
+}
+
+/* Title style, position and offsets share one row, lined up along the bottom. */
+.branding-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px 16px;
+  margin-top: 12px;
+}
+
+.branding-field-label {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Same height for the toggle groups and the number boxes beside them. */
+.branding-title-row .branding-seg,
+.branding-title-row input {
+  box-sizing: border-box;
+  height: 40px;
+  min-height: 40px;
+  margin: 0;
+}
+
+.branding-title-row .branding-seg .ui-button {
+  height: 32px;
+  min-height: 32px;
+}
+
+.branding-logo-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.branding-logo-foot label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 12.5px;
+  color: #334155;
+  cursor: pointer;
+  user-select: none;
+}
+
+.branding-logo-foot input {
+  width: 16px;
+  height: 16px;
+  min-height: 0;
+  margin: 0;
+}
+
 .branding-dropzone {
   border: 2px dashed #D5DEE7;
   border-radius: 10px;
-  padding: 18px 16px;
+  padding: 10px 16px;
   text-align: center;
   cursor: pointer;
   background: #EFF3F7;
@@ -16454,7 +16530,7 @@ label,
 
 .branding-dropzone-icon {
   color: #1B3B5A;
-  margin-bottom: 6px;
+  margin-bottom: 0;
 }
 
 .branding-actions {
@@ -19362,6 +19438,30 @@ label.pp-sv-opt:has(input:focus-visible) { outline: 2px solid #0298d1; outline-o
     flex: 0 1 auto;
   }
   .hosp-dashboard > .hosp-dashboard-top .hosp-dashboard-user { min-height: 44px; }
+}
+
+/* Overview header in two full rows: greeting + profile, then live clock + date / print / PDF. */
+@media (min-width: 761px) {
+  .hosp-dashboard > .hosp-dashboard-top.hosp-dashboard-top--compact {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) auto auto auto;
+    align-items: center !important;
+    gap: 2px 10px !important;
+    padding: 14px 20px !important;
+  }
+  .hosp-dashboard > .hosp-dashboard-top--compact > div:first-child,
+  .hosp-dashboard > .hosp-dashboard-top--compact > .hosp-dashboard-top-actions { display: contents !important; }
+  .hosp-dashboard > .hosp-dashboard-top--compact .hosp-dashboard-page-title { grid-area: 1 / 1; }
+  .hosp-dashboard > .hosp-dashboard-top--compact .hosp-dashboard-page-subtitle { grid-area: 2 / 1; }
+  .hosp-dashboard > .hosp-dashboard-top--compact .hosp-live-telemetry-pill { grid-area: 3 / 1; justify-self: start; margin-top: 8px; }
+  .hosp-dashboard > .hosp-dashboard-top--compact > .hosp-dashboard-top-actions > * { grid-row: 3; margin-top: 8px; }
+  .hosp-dashboard > .hosp-dashboard-top--compact > .hosp-dashboard-top-actions > .hosp-dashboard-profile-wrap {
+    grid-area: 1 / 2 / 3 / -1;
+    justify-self: end;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+  }
 }
 
 /* Employees: expanded row — two equal cards across the full width, compact lines, one action row (Edit / Deactivate / Delete). */
