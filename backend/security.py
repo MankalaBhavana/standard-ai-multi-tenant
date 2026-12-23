@@ -168,6 +168,44 @@ CORE_MODULES = ("dashboard", "settings")  # always on
 LICENSABLE_MODULES = tuple(key for key, *_ in MODULE_CATALOG)
 
 
+# Modules made of several screens; the platform admin can switch each screen on or off. A screen that is
+# off is stored beside the module keys as "!<page id>" (page ids match the frontend menu).
+MODULE_PAGES = {
+    "ip-management": [("ip-admission", "Inpatient Admission"), ("inpatient-patients", "Inpatient Patients"),
+                      ("doctor-clinicals", "Doctor Clinicals"), ("nurse-station", "Nursing Station"),
+                      ("discharge-summary", "Discharge Summary")],
+    "lab-diagnostics": [("diag-overview", "Lab Overview"), ("diag-orders-billing", "Orders & Billing"),
+                        ("diag-laboratory", "Laboratory"), ("diag-imaging", "Imaging / Radiology"),
+                        ("diag-reports-approval", "Reports & Approval"), ("diag-reports-history", "Reports History"),
+                        ("diag-quality-equipment", "Quality & Equipment"), ("diag-catalogue", "Test Catalogue")],
+    "pharmacy": [("pharmacy-overview", "Pharmacy Overview"), ("pharmacy-op-dispense", "OP Dispense"),
+                 ("pharmacy-ip-dispense", "IP Dispense"), ("pharmacy-inventory", "Inventory / Stock"),
+                 ("pharmacy-purchases", "Purchase & GRN"), ("pharmacy-suppliers", "Suppliers"),
+                 ("pharmacy-insurance-claims", "Insurance Claims"), ("pharmacy-reports", "Pharmacy Reports"),
+                 ("pharmacy-profit-analysis", "Profit & Loss Analysis"), ("pharmacy-settings", "Pharmacy Settings")],
+    "billing": [("billing-overview", "Billing Overview"), ("billing-patient-bills", "Patient Bills & Payments"),
+                ("billing-ip-discharge", "IP Discharge Billing"), ("billing-advances-refunds", "Advances & Refunds")],
+    "patient-reach-ai": [("patient-reach-ai", "Outreach"), ("reach-survey-management", "Survey Management"),
+                         ("reach-survey-templates", "Survey Templates"), ("reach-whatsapp-templates", "WhatsApp Templates"),
+                         ("reach-survey-reports", "Survey Reports")],
+}
+_PAGE_MODULE = {page: module for module, pages in MODULE_PAGES.items() for page, _ in pages}
+PAGE_OFF_KEYS = tuple(f"!{page}" for page in _PAGE_MODULE)
+
+
+def parse_disabled_pages(raw) -> list[str]:
+    """Stored value -> ids of screens switched off inside licensed modules."""
+    if isinstance(raw, str):
+        try:
+            raw = json.loads(raw) if raw.strip() else None
+        except json.JSONDecodeError:
+            return []
+    if not isinstance(raw, list):
+        return []
+    keys = {str(k).strip().lower() for k in raw}
+    return [page for page, module in _PAGE_MODULE.items() if f"!{page}" in keys and module in keys]
+
+
 def parse_enabled_modules(raw) -> Optional[list[str]]:
     """Stored value -> list of licensed module keys (core modules always included), or None for 'all'."""
     if raw is None:
@@ -187,10 +225,12 @@ def parse_enabled_modules(raw) -> Optional[list[str]]:
 
 def enabled_modules_to_storage(modules) -> Optional[str]:
     """Selection from the platform console -> storage value. Selecting every module stores NULL (= all)."""
-    chosen = parse_enabled_modules(list(modules or []))
-    if chosen is None or set(LICENSABLE_MODULES) <= set(chosen):
+    modules = list(modules or [])
+    chosen = parse_enabled_modules(modules)
+    off = [f"!{page}" for page in parse_disabled_pages(modules)]
+    if chosen is None or (set(LICENSABLE_MODULES) <= set(chosen) and not off):
         return None
-    return json.dumps([k for k in chosen if k not in CORE_MODULES], separators=(",", ":"))
+    return json.dumps([k for k in chosen if k not in CORE_MODULES] + off, separators=(",", ":"))
 
 
 def apply_hospital_modules(profile: dict, enabled_raw) -> dict:
@@ -198,6 +238,7 @@ def apply_hospital_modules(profile: dict, enabled_raw) -> dict:
     hospital is not licensed for. Super admins and admins are restricted too."""
     enabled = parse_enabled_modules(enabled_raw)
     profile["hospital_modules"] = enabled if enabled is not None else None
+    profile["hospital_disabled_pages"] = parse_disabled_pages(enabled_raw)
     if enabled is None:
         return profile
     profile["module_access"] = [m for m in profile.get("module_access", []) if m in enabled]

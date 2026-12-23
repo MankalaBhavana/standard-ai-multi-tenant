@@ -1,51 +1,73 @@
 import { useMemo } from "react";
 
-export type ModuleInfo = { key: string; label: string; group: string; description: string };
+export type ModuleInfo = { key: string; label: string; group: string; description: string; pages?: { key: string; label: string }[] };
 
 type Props = {
   catalog: ModuleInfo[];
+  /** Module keys, plus "!<page id>" for a screen switched off inside a module. */
   selected: Set<string>;
   onChange: (next: Set<string>) => void;
 };
 
-/** Grouped checklist for choosing which modules a hospital may use. */
-export default function ModulePicker({ catalog, selected, onChange }: Props) {
-  const groups = useMemo(() => {
-    const map = new Map<string, ModuleInfo[]>();
-    catalog.forEach((m) => map.set(m.group, [...(map.get(m.group) || []), m]));
-    return [...map.entries()];
-  }, [catalog]);
+type Item = { id: string; module: string; page?: string; label: string; description: string; group: string };
 
-  const setMany = (keys: string[], on: boolean) => {
-    const next = new Set(selected);
-    keys.forEach((k) => (on ? next.add(k) : next.delete(k)));
+/** How many of the catalogue's modules a hospital's saved selection includes. */
+export const countModules = (selection: string[]) => selection.filter((k) => !k.startsWith("!")).length;
+
+/** Grouped checklist with one box per screen, for choosing what a hospital may use. */
+export default function ModulePicker({ catalog, selected, onChange }: Props) {
+  // A module made of several screens is listed screen by screen.
+  const items = useMemo<Item[]>(
+    () => catalog.flatMap((m) => (m.pages?.length
+      ? m.pages.map((p) => ({ id: `${m.key}/${p.key}`, module: m.key, page: p.key, label: p.label, description: m.label, group: m.group }))
+      : [{ id: m.key, module: m.key, label: m.label, description: m.description, group: m.group }])),
+    [catalog],
+  );
+  const groups = useMemo(() => {
+    const map = new Map<string, Item[]>();
+    items.forEach((i) => map.set(i.group, [...(map.get(i.group) || []), i]));
+    return [...map.entries()];
+  }, [items]);
+
+  const isOn = (i: Item) => selected.has(i.module) && !(i.page && selected.has(`!${i.page}`));
+  const onCount = items.filter(isOn).length;
+
+  const setMany = (changed: Item[], on: boolean) => {
+    const ids = new Set(changed.map((i) => i.id));
+    const checked = new Set(items.filter((i) => (ids.has(i.id) ? on : isOn(i))).map((i) => i.id));
+    const next = new Set<string>();
+    items.forEach((i) => {
+      if (checked.has(i.id)) next.add(i.module);
+    });
+    // Screens left unticked inside a module that still has at least one ticked.
+    items.forEach((i) => {
+      if (i.page && !checked.has(i.id) && next.has(i.module)) next.add(`!${i.page}`);
+    });
     onChange(next);
   };
-  const toggle = (key: string) => setMany([key], !selected.has(key));
 
   return (
     <div className="pc-mod">
       <div className="pc-mod-bar">
-        <span><b>{selected.size}</b> of {catalog.length} modules selected</span>
+        <span><b>{onCount}</b> of {items.length} modules selected</span>
         <span className="pc-mod-links">
-          <button type="button" onClick={() => setMany(catalog.map((m) => m.key), true)}>Select all</button>
-          <button type="button" onClick={() => setMany(catalog.map((m) => m.key), false)}>Clear</button>
+          <button type="button" onClick={() => setMany(items, true)}>Select all</button>
+          <button type="button" onClick={() => setMany(items, false)}>Clear</button>
         </span>
       </div>
-      {groups.map(([group, items]) => {
-        const keys = items.map((m) => m.key);
-        const all = keys.every((k) => selected.has(k));
+      {groups.map(([group, list]) => {
+        const all = list.every(isOn);
         return (
           <fieldset key={group} className="pc-mod-group">
             <legend>
               {group}
-              <button type="button" onClick={() => setMany(keys, !all)}>{all ? "Clear group" : "Select group"}</button>
+              <button type="button" onClick={() => setMany(list, !all)}>{all ? "Clear group" : "Select group"}</button>
             </legend>
             <div className="pc-mod-grid">
-              {items.map((m) => (
-                <label key={m.key} className={`pc-mod-item${selected.has(m.key) ? " on" : ""}`}>
-                  <input type="checkbox" style={{ width: "auto", flexShrink: 0 }} checked={selected.has(m.key)} onChange={() => toggle(m.key)} />
-                  <span><strong>{m.label}</strong><small>{m.description}</small></span>
+              {list.map((i) => (
+                <label key={i.id} className={`pc-mod-item${isOn(i) ? " on" : ""}`}>
+                  <input type="checkbox" style={{ width: "auto", flexShrink: 0 }} checked={isOn(i)} onChange={() => setMany([i], !isOn(i))} />
+                  <span><strong>{i.label}</strong><small>{i.description}</small></span>
                 </label>
               ))}
             </div>

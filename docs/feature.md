@@ -118,7 +118,7 @@ Hospital management software for outpatient, emergency, inpatient, diagnostics, 
 - Settings and audit trail
 
 ## 11. Platform and Multi-hospital
-- Platform console to add, disable and manage hospitals and their licensed modules
+- Platform console to add, disable and manage hospitals and their licensed modules, choosing each screen individually
 - A separate database for each hospital
 - Encrypted backup and restore per hospital
 - Organization portal for groups that run several hospitals, with consolidated reports

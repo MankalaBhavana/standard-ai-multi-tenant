@@ -626,6 +626,7 @@ function App() {
     return false;
   };
   const canAccessNavItem = (itemId: string, permission?: string, moduleId?: import("./types").ModuleId) => {
+    if (user?.hospital_disabled_pages?.includes(itemId)) return false;
     if (itemId === "employees") return isLicensed("employees") && hasPermission("admin.users.read");
     // Doctor Clinicals: attending doctors (linked login) and admins only.
     if (itemId === "doctor-clinicals" && !scopedDoctor && !isNurseUser(user) && !isAdmin) return false;
@@ -696,6 +697,7 @@ function App() {
       const navItem = NAV_ITEMS.find((item) => item.id === candidate);
       if (!navItem) continue;
       if (navItem.module && currentUser?.hospital_modules && !currentUser.hospital_modules.includes(navItem.module)) continue;
+      if (currentUser?.hospital_disabled_pages?.includes(navItem.id)) continue;
       const assigned = new Set(currentUser?.module_access || []);
       const moduleAllowed = currentUser?.user_type === "super_admin" || currentUser?.user_type === "admin" || !navItem.module || assigned.has(navItem.module) || (navItem.module === "dashboard" && isDoctorUser(currentUser)) || (navItem.module === "finance" && assigned.has("accounts")) || (navItem.module === "laboratory" && assigned.has("lab" as any)) || (navItem.module === "lab-diagnostics" && (assigned.has("laboratory") || assigned.has("lab" as any) || assigned.has("diag" as any) || assigned.has("lab-diagnostics")));
       const pageBlocked = currentUser?.user_type !== "super_admin" && currentUser?.user_type !== "admin" && pageBlockedByAccess(currentUser?.module_access as string[] | undefined, navItem.id, navItem.module);

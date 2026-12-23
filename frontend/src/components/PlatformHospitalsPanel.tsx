@@ -1,7 +1,7 @@
 import type { FormEvent } from "react";
 import { useCallback, useEffect, useState } from "react";
 import { Button, Input, Label } from "./ui";
-import ModulePicker, { type ModuleInfo } from "./ModulePicker";
+import ModulePicker, { countModules, type ModuleInfo } from "./ModulePicker";
 import { PlatformApiError, platformFetch } from "../lib/platformApi";
 
 export type HospitalRow = {
@@ -230,7 +230,7 @@ export default function PlatformHospitalsPanel({ isRoot, onUnauthorized }: Props
             { label: h.database_healthy === false ? "Database unreachable" : "Database healthy", bad: h.database_healthy === false, title: "" },
             { label: `Provisioning: ${h.provision_status || "ready"}`, bad: (h.provision_status || "ready") !== "ready", title: "" },
             { label: `Migrations: ${h.migration_status || "n/a"}`, bad: h.migration_status === "failed", title: h.migration_error || h.schema_version || "" },
-            { label: h.modules == null ? "All modules" : `${h.modules.length} of ${catalog.length || "?"} modules`, bad: false, title: "Modules this hospital may use" },
+            { label: h.modules == null ? "All modules" : `${countModules(h.modules)} of ${catalog.length || "?"} modules`, bad: false, title: "Modules this hospital may use" },
           ];
           return (
             <article key={h.id} className="pc-card" style={{ opacity: active ? 1 : 0.88 }}>

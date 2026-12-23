@@ -49,7 +49,8 @@ def row_to_dict(hospital) -> Optional[dict]:
         value = getattr(hospital, name, None)
         out[name] = value.isoformat() if hasattr(value, "isoformat") else value
     licensed = security.parse_enabled_modules(getattr(hospital, "enabled_modules", None))
-    out["modules"] = None if licensed is None else [m for m in licensed if m not in security.CORE_MODULES]  # None = every module
+    off = [f"!{page}" for page in security.parse_disabled_pages(getattr(hospital, "enabled_modules", None))]
+    out["modules"] = None if licensed is None else [m for m in licensed if m not in security.CORE_MODULES] + off  # None = every module
     return out
 
 
@@ -283,7 +284,9 @@ def platform_hospital_update(hospital_code: str, request: Request, payload: dict
 @router.get("/modules")
 def platform_modules(admin: dict = Depends(require_platform_admin)):
     """The module catalogue a hospital can be licensed for, grouped for the console."""
-    return {"modules": [{"key": k, "label": label, "group": group, "description": desc} for k, label, group, desc in security.MODULE_CATALOG],
+    return {"modules": [{"key": k, "label": label, "group": group, "description": desc,
+                         "pages": [{"key": p, "label": name} for p, name in security.MODULE_PAGES.get(k, [])]}
+                        for k, label, group, desc in security.MODULE_CATALOG],
             "always_on": list(security.CORE_MODULES)}
 
 
@@ -297,16 +300,18 @@ def platform_hospital_modules(hospital_code: str, request: Request, payload: dic
     modules = payload.get("modules")
     if not isinstance(modules, list):
         raise HTTPException(status_code=400, detail="Send the list of modules to enable.")
-    unknown = sorted({str(m) for m in modules} - set(security.LICENSABLE_MODULES))
+    unknown = sorted({str(m) for m in modules} - set(security.LICENSABLE_MODULES) - set(security.PAGE_OFF_KEYS))
     if unknown:
         raise HTTPException(status_code=400, detail=f"Unknown module(s): {', '.join(unknown)}")
     before = security.parse_enabled_modules(hospital.enabled_modules)
+    off_before = security.parse_disabled_pages(hospital.enabled_modules)
     stored = security.enabled_modules_to_storage(modules)
     hospital.enabled_modules = stored
     db.commit()
     _sync_tenant_row(hospital.id, "UPDATE hospitals SET enabled_modules = :m WHERE id = :i", {"m": stored, "i": hospital.id})
     ps.audit(admin, "hospital.modules", hospital_code=hospital.code, ip=client_ip(request),
-             details={"from": "all" if before is None else sorted(before), "to": "all" if stored is None else sorted(security.parse_enabled_modules(stored))})
+             details={"from": "all" if before is None else sorted(before), "to": "all" if stored is None else sorted(security.parse_enabled_modules(stored)),
+                      "screens_off_from": off_before, "screens_off_to": security.parse_disabled_pages(stored)})
     return {"success": True, "hospital": row_to_dict(hospital)}
 
 

@@ -75,6 +75,8 @@ export interface User {
   /** True when a platform admin opened this hospital for support: every action is logged under their name. */
   /** Modules the hospital is licensed for; null/undefined = all. */
   hospital_modules?: string[] | null;
+  /** Screens the platform admin has switched off inside licensed modules. */
+  hospital_disabled_pages?: string[];
   /** True while a hospital-group admin works inside one of their hospitals. */
   org_session?: boolean;
   organization_name?: string;
