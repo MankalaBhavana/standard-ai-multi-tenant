@@ -2747,15 +2747,38 @@ def apply_percent_discount(amount, percent):
     return discount, round(gross - discount, 2)
 
 
+def apply_flat_discount(amount, flat):
+    """(discount_amount, net_amount) for a flat rupee discount. It cannot be negative or exceed the
+    amount; a free visit (amount 0) takes no discount."""
+    try:
+        value = float(flat or 0)
+    except (TypeError, ValueError):
+        raise ValueError("Discount amount must be a number.")
+    if value < 0 or value != value:
+        raise ValueError("Discount amount cannot be negative.")
+    gross = float(amount or 0)
+    if gross <= 0:
+        return 0.0, gross
+    if round(value, 2) > round(gross, 2):
+        raise ValueError("Discount cannot exceed the fee.")
+    discount = round(value, 2)
+    return discount, round(gross - discount, 2)
+
+
 def create_op_appointment_with_invoice(db, payload, consultation_fee, username):
     """Atomically creates appointment, syncs patient data, creates invoice and payment.
-    An optional payload["discount_percent"] reduces the fee: the invoice keeps the gross as
+    An optional payload["discount_percent"] or flat payload["discount_amount"] reduces the fee: the invoice keeps the gross as
     subtotal, the discount amount, and the net as the amount billed and collected."""
     import re
     from datetime import datetime
     gross_fee = float(consultation_fee or 0)
     discount_pct = float(payload.get("discount_percent") or 0)
-    discount_amount, consultation_fee = apply_percent_discount(gross_fee, discount_pct)
+    flat_discount = payload.get("discount_amount")
+    if flat_discount:
+        discount_pct = 0.0
+        discount_amount, consultation_fee = apply_flat_discount(gross_fee, flat_discount)
+    else:
+        discount_amount, consultation_fee = apply_percent_discount(gross_fee, discount_pct)
     with get_connection(db) as conn:
         # 1. Create Appointment (Inlined logic to avoid nested commits)
         appointment_date = payload["appointment_date"]
@@ -2878,13 +2901,14 @@ def create_op_appointment_with_invoice(db, payload, consultation_fee, username):
                 appointment_date,
                 token_no,
                 _normalize_appointment_status(payload.get("status", "scheduled")),
-                (f"{payload.get('notes') or ''} | Discount: {discount_pct:g}% (₹{discount_amount:.2f})".strip(" |")
+                (f"{payload.get('notes') or ''} | Discount: {f'{discount_pct:g}% ' if discount_pct else ''}(₹{discount_amount:.2f})".strip(" |")
                  if discount_amount > 0 else payload.get("notes")),
                 appointment_kind,
                 payload.get("follow_up_for"),
                 payload.get("reminder_sent_at"),
                 1 if payload.get("no_show_marked") else 0,
-                apply_percent_discount(resolved_fee, discount_pct)[1],
+                (apply_flat_discount(resolved_fee, min(discount_amount, float(resolved_fee or 0)))[1] if flat_discount
+                 else apply_percent_discount(resolved_fee, discount_pct)[1]),
             ),
         )
         appointment_id = cursor.lastrowid

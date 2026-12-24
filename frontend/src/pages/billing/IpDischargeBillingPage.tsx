@@ -2,6 +2,8 @@ import React, { useEffect, useState } from "react";
 import type { Dispatch, SetStateAction } from "react";
 import { apiFetch, reportError } from "../../lib/api";
 import { filterDecimal, preventNonNumericDiscountKeys } from "../../lib/format";
+import DiscountToggle from "../../components/DiscountToggle";
+import { applyDiscount, cleanDiscount, type DiscountMode } from "../../lib/discount";
 import type { Notice } from "../../types";
 import { Button, Modal } from "../../components/ui";
 import { printViaIframe } from "../../lib/printViaIframe";
@@ -74,6 +76,7 @@ export default function IpDischargeBillingPage({
   const [payerDraft, setPayerDraft] = useState<AdmissionPayer>(EMPTY_PAYER);
   const [savingPayer, setSavingPayer] = useState(false);
   const [discountAmount, setDiscountAmount] = useState<string>("500");
+  const [discountMode, setDiscountMode] = useState<DiscountMode>("flat");
   const [paymentMode, setPaymentMode] = useState<string>("");
   const [paymentAmount, setPaymentAmount] = useState<string>("");
   const [transactionRef, setTransactionRef] = useState<string>("");
@@ -142,6 +145,7 @@ export default function IpDischargeBillingPage({
           localStorage.setItem("selected_discharge_admission", String(res.admission.id ?? cleanKey));
         } catch { /* storage unavailable */ }
         const summ = res.charges_summary || {};
+        setDiscountMode("flat");
         setDiscountAmount(String(summ.approved_discount ?? 0));
         setPaymentAmount(String(summ.balance_to_collect ?? 0));
         if (onSelectPatient && res.patient) {
@@ -214,7 +218,7 @@ export default function IpDischargeBillingPage({
   // Once the stay is discharged and billed, the figures come from its discharge invoice(s) (what was
   // really billed and paid). Before that they are a live calculation from the charges.
   const isSettled = Boolean(charges.settled);
-  const discVal = isSettled ? Number(charges.billed_discount || 0) : Math.max(0, parseFloat(discountAmount) || 0);
+  const discVal = isSettled ? Number(charges.billed_discount || 0) : applyDiscount(charges.gross_charges, discountMode, discountAmount).discount;
   const grossShown = isSettled ? Number(charges.billed_gross ?? charges.gross_charges) : charges.gross_charges;
   const liveNetBill = isSettled ? Number(charges.net_bill || 0) : Math.max(0, charges.gross_charges - discVal);
   const liveBalance = isSettled
@@ -1409,7 +1413,10 @@ export default function IpDischargeBillingPage({
                 </div>
 
                 <div className="billing-form-group">
-                  <label className="billing-form-label">Approved Discount / Concession (₹)</label>
+                  <div className="discount-head">
+                    <label className="billing-form-label">Approved Discount / Concession ({discountMode === "percent" ? "%" : "₹"})</label>
+                    <DiscountToggle mode={discountMode} onChange={(m) => { setDiscountMode(m); setDiscountAmount(""); }} />
+                  </div>
                   <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
                     <input
                       type="number"
@@ -1417,7 +1424,8 @@ export default function IpDischargeBillingPage({
                       className="billing-form-input"
                       value={discountAmount}
                       onKeyDown={preventNonNumericDiscountKeys}
-                      onChange={(e) => setDiscountAmount(filterDecimal(e.target.value))}
+                      aria-label="Discount"
+                      onChange={(e) => setDiscountAmount(cleanDiscount(e.target.value, discountMode))}
                     />
                     <button
                       type="button"
@@ -1727,14 +1735,18 @@ export default function IpDischargeBillingPage({
             </div>
 
             <div className="billing-form-group">
-              <label className="billing-form-label">Approved Hospital Discount (₹)</label>
+              <div className="discount-head">
+                <label className="billing-form-label">Approved Hospital Discount ({discountMode === "percent" ? "%" : "₹"})</label>
+                <DiscountToggle mode={discountMode} onChange={(m) => { setDiscountMode(m); setDiscountAmount(""); }} />
+              </div>
               <input
                 type="number"
                 step="0.01"
                 className="billing-form-input"
                 value={discountAmount}
                 onKeyDown={preventNonNumericDiscountKeys}
-                onChange={(e) => setDiscountAmount(filterDecimal(e.target.value))}
+                aria-label="Discount"
+                      onChange={(e) => setDiscountAmount(cleanDiscount(e.target.value, discountMode))}
               />
             </div>
 

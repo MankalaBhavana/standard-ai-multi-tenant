@@ -19481,3 +19481,7 @@ label.pp-sv-opt:has(input:focus-visible) { outline: 2px solid #0298d1; outline-o
 .emp-row > .detail-grid > div p { margin: 0; line-height: 1.45; overflow-wrap: anywhere; }
 @media (max-width: 760px) { .emp-row > .detail-grid { grid-template-columns: minmax(0, 1fr); } }
 .emp-row > .form-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px; }
+
+.discount-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.lab-ob-segment.discount-toggle { padding: 2px; flex-wrap: nowrap; }
+.lab-ob-segment.discount-toggle button { padding: 1px 10px; font-size: 0.78rem; white-space: nowrap; }

@@ -18,3 +18,23 @@ export function applyPercentDiscount(fee: number | string | null | undefined, pe
 }
 
 export const formatRupees = (n: number) => `₹${n.toFixed(2).replace(/\.00$/, "")}`;
+
+export type DiscountMode = "percent" | "flat";
+
+/** Keeps a typed discount valid for the chosen mode: a 0-100 percentage, or a rupee amount with two decimals. */
+export function cleanDiscount(raw: string, mode: DiscountMode): string {
+  if (mode === "percent") return cleanPercent(raw);
+  const [whole, ...rest] = raw.replace(/[^0-9.]/g, "").split(".");
+  return rest.length ? `${whole || "0"}.${rest.join("").slice(0, 2)}` : whole;
+}
+
+/** Discount and payable amount for either mode. A flat discount never exceeds the fee. */
+export function applyDiscount(fee: number | string | null | undefined, mode: DiscountMode, value: number | string | null | undefined) {
+  if (mode === "percent") {
+    const result = applyPercentDiscount(fee, value);
+    return { ...result, label: `${result.pct}%` };
+  }
+  const gross = Number(fee) || 0;
+  const discount = Math.round(Math.min(gross, Math.max(0, Number(value) || 0)) * 100) / 100;
+  return { gross, pct: 0, discount, net: Math.round((gross - discount) * 100) / 100, label: formatRupees(discount) };
+}

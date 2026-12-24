@@ -1,3 +1,5 @@
+import DiscountToggle from "../components/DiscountToggle";
+import { applyDiscount, cleanDiscount, type DiscountMode } from "../lib/discount";
 import { useEffect, useState } from "react";
 import type { Dispatch, SetStateAction } from "react";
 import { Button, Input, Label, Modal, Select } from "../components/ui";
@@ -86,6 +88,7 @@ export default function InpatientPatientsPage({ setNotice, onNavigate }: Props) 
   const [loadingDischargePreview, setLoadingDischargePreview] = useState(false);
   const [dischargeForm, setDischargeForm] = useState({
     discount: "",
+    discountMode: "flat" as DiscountMode,
     return_excess: true,
     refund_method: "",
     payment_mode: "",
@@ -166,6 +169,7 @@ export default function InpatientPatientsPage({ setNotice, onNavigate }: Props) 
     setDischargePreview(null);
     setDischargeForm({
       discount: "",
+      discountMode: "flat" as DiscountMode,
       return_excess: true,
       refund_method: "",
       // An insured stay is billed to the insurer; nothing is collected from the patient by default.
@@ -185,10 +189,13 @@ export default function InpatientPatientsPage({ setNotice, onNavigate }: Props) 
     }
   };
 
+  // The discount is typed as a percentage or a flat amount; the bill always works with the rupee figure.
+  const flatDiscount = applyDiscount(dischargePreview?.grand_total, dischargeForm.discountMode, dischargeForm.discount).discount;
+
   const confirmDischargeBill = async (bed: OccupiedBed) => {
     if (dischargePreview) {
-      const adv = advanceFigures(dischargePreview, dischargeForm.discount);
-      const toCollect = Math.max(0, dischargePreview.grand_total - (Number(dischargeForm.discount) || 0) - adv.applied);
+      const adv = advanceFigures(dischargePreview, String(flatDiscount));
+      const toCollect = Math.max(0, dischargePreview.grand_total - flatDiscount - adv.applied);
       if (toCollect > 0 && dischargeForm.payment_mode !== "insurance" && !dischargeForm.pay_choice) {
         setNotice({ type: "warning", message: "Choose whether to pay here or at Patient Bills & Payments." });
         return;
@@ -209,7 +216,7 @@ export default function InpatientPatientsPage({ setNotice, onNavigate }: Props) 
         {
           method: "POST",
           body: JSON.stringify({
-            discount: Number(dischargeForm.discount) || 0,
+            discount: flatDiscount,
             return_excess: dischargeForm.return_excess,
             refund_method: dischargeForm.refund_method,
             payment_mode: dischargeForm.pay_choice === "later" && dischargeForm.payment_mode !== "insurance" ? "" : dischargeForm.payment_mode,
@@ -439,25 +446,27 @@ export default function InpatientPatientsPage({ setNotice, onNavigate }: Props) 
 
                 <div className="resp-grid-2" style={{ gap: 12 }}>
                   <div>
-                    <Label>Discount (₹)</Label>
+                    <div className="discount-head">
+                      <Label>Discount ({dischargeForm.discountMode === "percent" ? "%" : "₹"})</Label>
+                      <DiscountToggle mode={dischargeForm.discountMode} onChange={(discountMode) => setDischargeForm((p) => ({ ...p, discountMode, discount: "" }))} />
+                    </div>
                     <Input
-                      type="number"
+                      inputMode="decimal"
                       name="discount"
                       aria-label="Discount"
-                      min={0}
                       value={dischargeForm.discount}
-                      onChange={(e) => setDischargeForm((p) => ({ ...p, discount: e.target.value.replace(/[^0-9.]/g, "") }))}
+                      onChange={(e) => setDischargeForm((p) => ({ ...p, discount: cleanDiscount(e.target.value, p.discountMode) }))}
                     />
                   </div>
                   <div>
                     <Label>Advance paid (₹)</Label>
-                    <Input type="number" readOnly value={advanceFigures(dischargePreview, dischargeForm.discount).avail} style={{ background: "#f1f5f9" }} title="Taken automatically from the patient's advance deposits" />
+                    <Input type="number" readOnly value={advanceFigures(dischargePreview, String(flatDiscount)).avail} style={{ background: "#f1f5f9" }} title="Taken automatically from the patient's advance deposits" />
                   </div>
 
                 </div>
 
                 {(() => {
-                  const adv = advanceFigures(dischargePreview, dischargeForm.discount);
+                  const adv = advanceFigures(dischargePreview, String(flatDiscount));
                   if (adv.avail <= 0) return null;
                   return (
                     <div style={{ background: "#f0fdf4", border: "1px solid #bbf7d0", borderRadius: 8, padding: "10px 12px", fontSize: 12.5, color: "#166534", marginBottom: 12 }}>
@@ -527,13 +536,13 @@ export default function InpatientPatientsPage({ setNotice, onNavigate }: Props) 
                     <>
                       Billed to {viewPatient?.insurance_provider || "the insurer"}
                       {viewPatient?.insurance_policy_no ? ` (Policy ${viewPatient.insurance_policy_no})` : ""}:{" "}
-                      <strong>₹{Math.max(0, dischargePreview.grand_total - (Number(dischargeForm.discount) || 0) - advanceFigures(dischargePreview, dischargeForm.discount).applied).toFixed(2)}</strong>.
+                      <strong>₹{Math.max(0, dischargePreview.grand_total - flatDiscount - advanceFigures(dischargePreview, String(flatDiscount)).applied).toFixed(2)}</strong>.
                       Nothing is collected from the patient now; a claim is raised and the insurer's payment is recorded later in Insurance Claims.
                     </>
                   ) : dischargeForm.pay_choice === "later" ? (
-                    <>Balance to pay later at Patient Bills &amp; Payments: <strong>₹{Math.max(0, dischargePreview.grand_total - (Number(dischargeForm.discount) || 0) - advanceFigures(dischargePreview, dischargeForm.discount).applied).toFixed(2)}</strong>. Nothing is collected now.</>
+                    <>Balance to pay later at Patient Bills &amp; Payments: <strong>₹{Math.max(0, dischargePreview.grand_total - flatDiscount - advanceFigures(dischargePreview, String(flatDiscount)).applied).toFixed(2)}</strong>. Nothing is collected now.</>
                   ) : (
-                    <>Amount to collect now: <strong>₹{Math.max(0, dischargePreview.grand_total - (Number(dischargeForm.discount) || 0) - advanceFigures(dischargePreview, dischargeForm.discount).applied).toFixed(2)}</strong>.</>
+                    <>Amount to collect now: <strong>₹{Math.max(0, dischargePreview.grand_total - flatDiscount - advanceFigures(dischargePreview, String(flatDiscount)).applied).toFixed(2)}</strong>.</>
                   )}{" "}
                   Confirming will generate the final invoice, mark this admission discharged, and free the bed.
                 </div>

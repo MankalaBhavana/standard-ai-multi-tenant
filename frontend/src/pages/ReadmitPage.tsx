@@ -12,7 +12,8 @@ import { formatDateTimeIST, getISTDateTimeKey, getTimestamp, stripUploadTimestam
 import { printViaIframe, brandHeaderRowHtml } from "../lib/printViaIframe";
 import { PRINT_BRAND_HEADER_DATA_URI, PRINT_WATERMARK_DATA_URI } from "../lib/printBrand";
 import type { DocumentItem, Notice, Patient } from "../types";
-import { applyPercentDiscount, cleanPercent, formatRupees } from "../lib/discount";
+import DiscountToggle from "../components/DiscountToggle";
+import { applyDiscount, cleanDiscount, formatRupees, type DiscountMode } from "../lib/discount";
 
 type ProfileUpdates = {
   age: number | string;
@@ -158,8 +159,9 @@ export default function ReadmitPage({ onSelect, setNotice, onReadmitComplete, oc
   const [doctorName, setDoctorName] = useState("");
   const [doctorDepartment, setDoctorDepartment] = useState("");
   const [reviewFee, setReviewFee] = useState("");
-  const [discountPercent, setDiscountPercent] = useState("");
-  const feeCalc = applyPercentDiscount(reviewFee, discountPercent);
+  const [discountValue, setDiscountValue] = useState("");
+  const [discountMode, setDiscountMode] = useState<DiscountMode>("percent");
+  const feeCalc = applyDiscount(reviewFee, discountMode, discountValue);
   const [paymentMode, setPaymentMode] = useState("");
   const [readmitValidationErrors, setReadmitValidationErrors] = useState<Record<string, string>>({});
   const [doctorSchedules, setDoctorSchedules] = useState<DoctorSchedule[]>([]);
@@ -413,7 +415,7 @@ export default function ReadmitPage({ onSelect, setNotice, onReadmitComplete, oc
     setOcrStatus({});
     setProfileUpdates(normalizeProfile(patient));
     setPaymentMode("");
-    setDiscountPercent("");
+    setDiscountValue("");
     setReadmitValidationErrors({});
     // Fetch full patient details and auto-fill previous consultation details
     try {
@@ -660,8 +662,8 @@ export default function ReadmitPage({ onSelect, setNotice, onReadmitComplete, oc
             
             <div class="totals-wrap">
               <table class="totals-table">
-                ${feeCalc.pct > 0 ? `<tr>
-                  <td style="text-align: left;">Discount (${safeText(feeCalc.pct)}%)</td>
+                ${feeCalc.discount > 0 ? `<tr>
+                  <td style="text-align: left;">Discount${feeCalc.pct > 0 ? ` (${safeText(feeCalc.pct)}%)` : ""}</td>
                   <td style="text-align: center; width: 10mm;">:</td>
                   <td style="text-align: right; font-weight: bold;">- ${safeText(feeCalc.discount.toFixed(2))}</td>
                 </tr>` : ""}
@@ -752,7 +754,7 @@ export default function ReadmitPage({ onSelect, setNotice, onReadmitComplete, oc
         doctorName ? `Doctor: ${doctorName}` : "",
         doctorDepartment ? `Department: ${doctorDepartment}` : "",
         `Review Fee: ${reviewFee}`,
-        feeCalc.pct > 0 ? `Discount: ${feeCalc.pct}% (₹${feeCalc.discount.toFixed(2)})` : "",
+        feeCalc.discount > 0 ? (feeCalc.pct > 0 ? `Discount: ${feeCalc.pct}% (₹${feeCalc.discount.toFixed(2)})` : `Discount: ₹${feeCalc.discount.toFixed(2)}`) : "",
         paymentMode ? `Payment Mode: ${paymentMode}` : ""
       ].filter(Boolean).join(" | ");
       const finalNotes = [additionalNotes, notes ? `[Admission Notes]\n${notes}` : ""].filter(Boolean).join("\n\n");
@@ -775,6 +777,7 @@ export default function ReadmitPage({ onSelect, setNotice, onReadmitComplete, oc
           notes: finalNotes,
           consultation_fee: freeFollowUp ? 0 : Number(reviewFee) || 0,
           discount_percent: feeCalc.pct || undefined,
+          discount_amount: discountMode === "flat" && !freeFollowUp ? feeCalc.discount || undefined : undefined,
           payment_mode: paymentMode || "cash",
         }),
       });
@@ -1062,7 +1065,7 @@ export default function ReadmitPage({ onSelect, setNotice, onReadmitComplete, oc
                           onChange={(event) => {
                             const value = event.target.value;
                             setDoctorName(value);
-                            setDiscountPercent("");
+                            setDiscountValue("");
                             const match = getDoctorScheduleForName(value);
                             if (match) {
                               setReviewFee(String(match.review_fee ?? match.consultation_fee ?? ""));
@@ -1107,15 +1110,18 @@ export default function ReadmitPage({ onSelect, setNotice, onReadmitComplete, oc
                         />
                         {readmitValidationErrors.reviewFee && <span className="field-error">{readmitValidationErrors.reviewFee}</span>}
                       </Label>
-                      <Label>
-                        <span className="label-text">Discount (%)</span>
-                        <Input value={discountPercent} onChange={(event) => setDiscountPercent(cleanPercent(event.target.value))} placeholder="0" inputMode="decimal" aria-label="Discount percent" disabled={!(Number(reviewFee) > 0)} />
+                      <div className="ui-label">
+                        <div className="discount-head">
+                          <span className="label-text">Discount ({discountMode === "percent" ? "%" : "₹"})</span>
+                          <DiscountToggle mode={discountMode} onChange={(m) => { setDiscountMode(m); setDiscountValue(""); }} />
+                        </div>
+                        <Input value={discountValue} onChange={(event) => setDiscountValue(cleanDiscount(event.target.value, discountMode))} placeholder="0" inputMode="decimal" aria-label="Discount" disabled={!(Number(reviewFee) > 0)} />
                         {Number(reviewFee) > 0 && (
                           <span style={{ display: "block", marginTop: 4, fontSize: 12, fontWeight: 700, color: "#1B3B5A" }}>
-                            {feeCalc.pct > 0 ? `${formatRupees(feeCalc.gross)} − ${feeCalc.pct}% = ` : ""}Payable {formatRupees(feeCalc.net)}
+                            {feeCalc.discount > 0 ? `${formatRupees(feeCalc.gross)} − ${feeCalc.label} = ` : ""}Payable {formatRupees(feeCalc.net)}
                           </span>
                         )}
-                      </Label>
+                      </div>
                       <Label>
                         <span className="label-text">Payment Mode <span className="required-marker">*</span></span>
                         <Select

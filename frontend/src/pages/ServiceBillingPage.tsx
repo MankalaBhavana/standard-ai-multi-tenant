@@ -5,6 +5,8 @@ import { apiFetch, reportError } from "../lib/api";
 import { fullPatientName, lookupPatientByUhid } from "../lib/patientLookup";
 import { printViaIframe } from "../lib/printViaIframe";
 import type { Notice, Patient } from "../types";
+import DiscountToggle from "../components/DiscountToggle";
+import { applyDiscount, cleanDiscount, type DiscountMode } from "../lib/discount";
 
 type Props = { setNotice: Dispatch<SetStateAction<Notice | null>>; canEdit: boolean };
 type Service = { id: number; service_name: string; price: number };
@@ -48,6 +50,7 @@ export default function ServiceBillingPage({ setNotice, canEdit }: Props) {
   const [active, setActive] = useState(0);
   const [lines, setLines] = useState<Line[]>([]);
   const [discount, setDiscount] = useState("");
+  const [discountMode, setDiscountMode] = useState<DiscountMode>("flat");
   const [mode, setMode] = useState("cash");
   const [paid, setPaid] = useState("");
   const [paidEdited, setPaidEdited] = useState(false);
@@ -69,7 +72,7 @@ export default function ServiceBillingPage({ setNotice, canEdit }: Props) {
   }, [setNotice, loadBills]);
 
   const subtotal = useMemo(() => lines.reduce((a, l) => a + l.price * l.quantity, 0), [lines]);
-  const disc = Math.min(Math.max(Number(discount) || 0, 0), subtotal);
+  const disc = applyDiscount(subtotal, discountMode, discount).discount;
   const total = Math.round((subtotal - disc) * 100) / 100;
   // The amount received follows the bill total until the user types their own figure.
   const paidText = paidEdited ? paid : (total > 0 ? String(total) : "");
@@ -105,7 +108,7 @@ export default function ServiceBillingPage({ setNotice, canEdit }: Props) {
     setActive(0);
   };
 
-  const reset = () => { setLines([]); setDiscount(""); setPaid(""); setPaidEdited(false); setMode("cash"); };
+  const reset = () => { setLines([]); setDiscount(""); setDiscountMode("flat"); setPaid(""); setPaidEdited(false); setMode("cash"); };
 
   const submit = async () => {
     if (!patient) return;
@@ -195,7 +198,13 @@ export default function ServiceBillingPage({ setNotice, canEdit }: Props) {
                 ))}
               </Table>
               <div className="module-inline-actions" style={{ margin: "12px 0", flexWrap: "wrap", alignItems: "flex-end" }}>
-                <label>Discount (₹)<Input type="number" min="0" step="0.01" value={discount} onChange={(e) => setDiscount(e.target.value)} style={{ width: 140 }} /></label>
+                <div>
+                  <div className="discount-head">
+                    <span>Discount ({discountMode === "percent" ? "%" : "₹"})</span>
+                    <DiscountToggle mode={discountMode} onChange={(m) => { setDiscountMode(m); setDiscount(""); }} />
+                  </div>
+                  <Input inputMode="decimal" aria-label="Discount" value={discount} onChange={(e) => setDiscount(cleanDiscount(e.target.value, discountMode))} style={{ width: 200 }} />
+                </div>
                 <label>Payment mode
                   <Select value={mode} onChange={(e) => setMode(e.target.value)}>
                     <option value="cash">Cash</option><option value="upi">UPI</option><option value="card">Card</option><option value="bank">Bank</option>

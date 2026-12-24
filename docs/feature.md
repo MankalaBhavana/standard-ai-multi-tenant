@@ -83,6 +83,7 @@ Hospital management software for outpatient, emergency, inpatient, diagnostics, 
 - Settings for dosage forms, categories, rack locations and label printing
 
 ## 7. Billing & Accounts
+- Give a discount as a percentage or a flat rupee amount on consultation booking and readmission, service bills, pharmacy OP sales, lab orders and inpatient discharge bills
 - Billing overview and worklist
 - Patient bills and payments, including payment across several bills and split tender
 - Online payment through Razorpay, when configured
