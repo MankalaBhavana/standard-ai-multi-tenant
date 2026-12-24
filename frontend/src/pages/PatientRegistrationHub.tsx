@@ -15,9 +15,9 @@ export default function PatientRegistrationHub({ setNotice, canBill, children }:
   const [tab, setTab] = useState<"registration" | "billing">("registration");
   return (
     <section className="module-page">
-      <div className="module-inline-actions" style={{ marginBottom: 12 }} role="tablist" aria-label="Patient registration">
-        <Button type="button" role="tab" aria-selected={tab === "registration"} variant={tab === "registration" ? "primary" : "secondary"} onClick={() => setTab("registration")}>Patient Registration</Button>
-        <Button type="button" role="tab" aria-selected={tab === "billing"} variant={tab === "billing" ? "primary" : "secondary"} onClick={() => setTab("billing")}>Service Billing</Button>
+      <div className="module-inline-actions" style={{ marginTop: 16, marginBottom: 14, alignItems: "stretch", gap: 10 }} role="tablist" aria-label="Patient registration">
+        <Button type="button" style={{ width: 210 }} role="tab" aria-selected={tab === "registration"} variant={tab === "registration" ? "primary" : "secondary"} onClick={() => setTab("registration")}>Patient Registration</Button>
+        <Button type="button" style={{ width: 210 }} role="tab" aria-selected={tab === "billing"} variant={tab === "billing" ? "primary" : "secondary"} onClick={() => setTab("billing")}>Service Billing</Button>
       </div>
       <div style={{ display: tab === "registration" ? "block" : "none" }}>{children}</div>
       {tab === "billing" ? <ServiceBillingPage setNotice={setNotice} canEdit={canBill} /> : null}

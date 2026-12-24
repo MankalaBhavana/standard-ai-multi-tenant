@@ -137,9 +137,9 @@ function buildAnalysisReportHtml(data: AnalysisReportData): string {
   `;
 }
 
-const kpiLabelStyle: CSSProperties = { fontSize: "12px", fontWeight: 600, color: "#64748b", textTransform: "uppercase", letterSpacing: "0.5px" };
-const kpiBadgeStyle = (bg: string, color: string): CSSProperties => ({ background: bg, color, fontSize: "11px", fontWeight: 700, padding: "2px 8px", borderRadius: "12px" });
-const kpiValueStyle: CSSProperties = { fontSize: "24px", fontWeight: 800, color: "#0f172a", marginTop: "6px" };
+const kpiLabelStyle: CSSProperties = { fontSize: "11px", lineHeight: 1.3, fontWeight: 600, color: "#64748b", textTransform: "uppercase", letterSpacing: "0.3px" };
+const kpiBadgeStyle = (bg: string, color: string): CSSProperties => ({ background: bg, color, fontSize: "10.5px", lineHeight: 1.4, fontWeight: 700, padding: "1px 7px", borderRadius: "12px", whiteSpace: "nowrap" });
+const kpiValueStyle: CSSProperties = { fontSize: "19px", lineHeight: 1.25, fontWeight: 800, color: "#0f172a", marginTop: "3px" };
 
 type KpiTileProps = {
   label: string;
@@ -163,12 +163,12 @@ function KpiTile({ label, badgeText, badgeBg, badgeColor, value, footnote, footn
       tabIndex={onClick ? 0 : undefined}
       title={onClick ? "Click to see the records" : undefined}
     >
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "6px" }}>
         <span style={kpiLabelStyle}>{label}</span>
         <span style={kpiBadgeStyle(badgeBg, badgeColor)}>{badgeText}</span>
       </div>
       <div style={kpiValueStyle}>{value}</div>
-      <span style={{ fontSize: "12px", color: footnoteColor, fontWeight: footnoteColor === "#94a3b8" ? 400 : 600 }}>{footnote}</span>
+      <span style={{ display: "block", marginTop: "2px", fontSize: "11px", lineHeight: 1.35, color: footnoteColor, fontWeight: footnoteColor === "#94a3b8" ? 400 : 600 }}>{footnote}</span>
     </div>
   );
 }
@@ -444,7 +444,7 @@ export default function AnalysisPage({ setNotice, onNavigate, hospitalSummary, d
       {loading && <p style={{ fontSize: "12.5px", color: "#94a3b8", marginBottom: "10px" }}>Refreshing analysis…</p>}
 
       {/* KPI Highlight Strip */}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 190px), 1fr))", gap: "16px", marginBottom: "24px" }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 165px), 1fr))", gap: "12px", marginBottom: "18px" }}>
         <KpiTile
           label={`Gross Revenue (${range.short})`}
           badgeText={range.short}

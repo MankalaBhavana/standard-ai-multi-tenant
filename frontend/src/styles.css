@@ -18185,20 +18185,20 @@ label,
 .pharm-ov-kpi-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 16px;
+  gap: 12px;
   align-items: stretch;
 }
 
 .pharm-ov-kpi-card {
   background: #ffffff;
   border: 1px solid #d5dee7;
-  border-radius: 14px;
-  padding: 20px;
+  border-radius: 12px;
+  padding: 12px 14px;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   text-align: left;
-  gap: 8px;
+  gap: 3px;
   height: 100%;
   width: 100%;
   box-sizing: border-box;
@@ -18213,13 +18213,18 @@ label,
 }
 
 .pharm-ov-kpi-icon {
-  width: 36px;
-  height: 36px;
+  width: 28px;
+  height: 28px;
   border-radius: 9999px;
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+}
+
+.pharm-ov-kpi-icon svg {
+  width: 15px;
+  height: 15px;
 }
 
 .pharm-ov-kpi-icon--primary {
@@ -18253,7 +18258,7 @@ label,
 
 .pharm-ov-kpi-val {
   margin: 0;
-  font-size: 28px;
+  font-size: 21px;
   font-weight: 700;
   line-height: 1.15;
   color: #181c1c;
@@ -18261,7 +18266,7 @@ label,
 }
 
 .pharm-ov-kpi-sub {
-  font-size: 12px;
+  font-size: 11.5px;
   color: #434c56;
   font-variant-numeric: tabular-nums;
 }
@@ -18292,7 +18297,7 @@ label,
 
 .analysis-kpi-tile {
   background: #ffffff;
-  padding: 18px 20px;
+  padding: 10px 12px;
   border-radius: 12px;
   border: 1px solid #e2e8f0;
   box-shadow: 0 1px 3px rgba(15, 29, 46, 0.05);
