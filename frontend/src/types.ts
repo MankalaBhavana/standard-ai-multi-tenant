@@ -570,6 +570,8 @@ export interface SignupForm {
   department?: string;
   address: string;
   emergency_contact: string;
+  can_edit_bills?: boolean;
+  can_edit_registration_date?: boolean;
 }
 
 export interface PatientForm {
@@ -629,6 +631,8 @@ export interface Employee {
   module_access?: ModuleId[];
   date_joined?: string;
   doctor_name?: string | null;
+  can_edit_bills?: boolean;
+  can_edit_registration_date?: boolean;
 }
 
 export interface Alert {

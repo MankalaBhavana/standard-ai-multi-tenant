@@ -997,7 +997,7 @@ export default function BillingOverviewPage({ setNotice, onNavigate }: Props) {
             </div>
 
             <div className="billing-form-group">
-              <label className="billing-form-label">Physical Counted Cash (₹) *</label>
+              <label className="billing-form-label">Physical Counted Cash (₹) <span className="required-star">*</span></label>
               <input
                 type="number"
                 step="0.01"

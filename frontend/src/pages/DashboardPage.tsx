@@ -14,6 +14,7 @@ import { apiFetch, reportError } from "../lib/api";
 import { buildPrintDocumentHtml } from "../lib/printTemplates";
 import DateCalendarPicker, { toIsoDate, parseIsoDate } from "../components/DateCalendarPicker";
 import { KpiCard } from "../components/DashboardWidgets";
+import QuickActions from "../components/QuickActions";
 import { brandSystemLabel } from "../lib/branding";
 import SnapshotIcon, { paymentIconFor } from "../components/SnapshotIcons";
 import type { SnapshotIconName } from "../components/SnapshotIcons";
@@ -1023,38 +1024,22 @@ function ExecutiveDashboard({
       </div>
 
       {/* Row 2: Quick Actions */}
-      <Card className="panel hosp-section-card">
-        <CardHeader style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.5rem" }}>
-          <CardTitle>Quick Actions</CardTitle>
-          <span className="hosp-quick-subtitle">Direct access to OP, pharmacy, and billing workflows</span>
-        </CardHeader>
-        <CardContent>
-          <div className="hosp-quick-actions">
-            {[
-              { label: "Patient Registration", icon: "👤", page: "add" },
-              { label: "Patients", icon: "🔍", page: "patients" },
-              { label: "Queue Management", icon: "🏥", page: "op-queue-management" },
-              { label: "Patient 360°", icon: "🗺️", page: "patient-journey" },
-              { label: "Master Setup", icon: "🩺", page: "op-desk" },
-              { label: "Re-visit", icon: "🔄", page: "readmit" },
-              { label: "Bed Management", icon: "🛏️", page: "bed-management" },
-              { label: "Pharmacy Operations", icon: "💊", page: "pharmacy-overview" },
-              { label: "Lab & Diagnostic Billing", icon: "🧪", page: "diag-orders-billing" },
-              { label: "Revenue Reports", icon: "📊", page: "billing-module-collections" },
-            ].map((action) => (
-              <button
-                key={action.label}
-                className="hosp-quick-btn"
-                onClick={() => go(action.page)}
-              >
-                <span className="hosp-quick-icon">{action.icon}</span>
-                <span>{action.label}</span>
-                <span className="hosp-quick-arrow">›</span>
-              </button>
-            ))}
-          </div>
-        </CardContent>
-      </Card>
+      <QuickActions
+        subtitle="Direct access to OP, pharmacy, and billing workflows"
+        onSelect={go}
+        actions={[
+          { label: "Patient Registration", page: "add" },
+          { label: "Patients", page: "patients" },
+          { label: "Queue Management", page: "op-queue-management" },
+          { label: "Patient 360°", page: "patient-journey" },
+          { label: "Master Setup", page: "op-desk" },
+          { label: "Re-visit", page: "readmit" },
+          { label: "Bed Management", page: "bed-management" },
+          { label: "Pharmacy Operations", page: "pharmacy-overview" },
+          { label: "Lab & Diagnostic Billing", page: "diag-orders-billing" },
+          { label: "Revenue Reports", page: "billing-module-collections" },
+        ]}
+      />
 
       {/* Row 3: Revenue Snapshot | Payment Summary */}
       <div className="hosp-row-4col hosp-row-snap">

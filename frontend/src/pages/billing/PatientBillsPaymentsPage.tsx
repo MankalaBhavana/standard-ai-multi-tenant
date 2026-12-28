@@ -7,6 +7,7 @@ import { printViaIframe } from "../../lib/printViaIframe";
 import { buildPrintDocumentHtml } from "../../lib/printTemplates";
 import { billInvoiceCombinedHtml, billInvoiceDocumentHtml } from "../../lib/billInvoicePrint";
 import { splitStoredPhone, toWhatsAppNumber } from "../../lib/phone";
+import EditBillModal from "../../components/EditBillModal";
 import "./billingTheme.css";
 
 type Props = {
@@ -14,6 +15,7 @@ type Props = {
   onNavigate?: (pageId: string) => void;
   selectedPatient?: any;
   onSelectPatient?: (p: any) => void;
+  canEditBills?: boolean;
 };
 
 const fmt = (n: number) =>
@@ -105,7 +107,8 @@ function BillCalendar({ value, onChange, paidDates, dueDates }: {
   );
 }
 
-export default function PatientBillsPaymentsPage({ setNotice, onNavigate, selectedPatient, onSelectPatient }: Props) {
+export default function PatientBillsPaymentsPage({ setNotice, onNavigate, selectedPatient, onSelectPatient, canEditBills }: Props) {
+  const [editingBill, setEditingBill] = useState<any>(null);
   const [patientSearch, setPatientSearch] = useState("");
   const [targetDate, setTargetDate] = useState(() => new Date().toISOString().split("T")[0]);
   const [loading, setLoading] = useState(false);
@@ -531,39 +534,39 @@ export default function PatientBillsPaymentsPage({ setNotice, onNavigate, select
       {!patientData && !loading ? (
         <>
           {/* Landing: shown until a patient is opened */}
-          <section style={{ background: "linear-gradient(135deg, #1B3B5A 0%, #24527d 100%)", borderRadius: "16px", padding: "34px 28px 30px", marginBottom: "1.25rem", boxShadow: "0 8px 24px rgba(27, 59, 90, 0.18)" }}>
+          <section style={{ borderRadius: "16px", padding: "34px 28px 30px", marginBottom: "1.25rem", }}>
             <form onSubmit={handleSearchSubmit} style={{ maxWidth: "720px", margin: "0 auto", textAlign: "center" }}>
-              <div style={{ width: 52, height: 52, borderRadius: "50%", background: "rgba(255,255,255,0.14)", display: "inline-flex", alignItems: "center", justifyContent: "center", marginBottom: 14 }}>
-                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <div style={{ width: 52, height: 52, borderRadius: "50%", background: "#e2ebf3", display: "inline-flex", alignItems: "center", justifyContent: "center", marginBottom: 14 }}>
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#1B3B5A" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <rect x="2" y="5" width="20" height="14" rx="2" />
                   <line x1="2" y1="10" x2="22" y2="10" />
                 </svg>
               </div>
-              <h2 style={{ margin: 0, fontSize: "1.5rem", fontWeight: 800, letterSpacing: "-0.02em", color: "#ffffff" }}>Find a patient to start billing</h2>
-              <p style={{ margin: "6px 0 22px", fontSize: "14px", color: "rgba(255,255,255,0.8)" }}>
+              <h2 style={{ margin: 0, fontSize: "1.5rem", fontWeight: 800, letterSpacing: "-0.02em", color: "#000000" }}>Find a patient to start billing</h2>
+              <p style={{ margin: "6px 0 22px", fontSize: "14px", color: "#000000" }}>
                 Search by name, UHID or bill number to review bills and record a payment.
               </p>
               <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", justifyContent: "center" }}>
                 <div style={{ position: "relative", flex: "1 1 280px", minWidth: 0, maxWidth: "520px" }}>
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#64748b" strokeWidth="2" strokeLinecap="round" aria-hidden="true" style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", pointerEvents: "none" }}>
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#475569" strokeWidth="2" strokeLinecap="round" aria-hidden="true" style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", pointerEvents: "none" }}>
                     <circle cx="11" cy="11" r="7" /><line x1="21" y1="21" x2="16.65" y2="16.65" />
                   </svg>
                   <input
                     type="text"
                     aria-label="Search patient"
-                    className="search-input-with-icon"
+                    className="search-input-with-icon hero-search-input"
                     autoFocus
                     placeholder="Name, UHID or bill number"
                     value={patientSearch}
                     onChange={(e) => setPatientSearch(e.target.value)}
-                    style={{ width: "100%", height: "48px", padding: "0 16px 0 44px", borderRadius: "12px", border: "none", outline: "none", fontSize: "14.5px", fontWeight: 500, boxSizing: "border-box", background: "#ffffff", color: "#0f172a" }}
+                    style={{ width: "100%", height: "48px", padding: "0 16px 0 44px", borderRadius: "12px", fontSize: "14.5px", fontWeight: 500, boxSizing: "border-box", }}
                   />
                 </div>
-                <button type="submit" style={{ height: "48px", padding: "0 28px", borderRadius: "12px", border: "none", background: "#ffffff", color: "#1B3B5A", fontWeight: 800, fontSize: "14.5px", cursor: "pointer" }}>
+                <button className="hero-search-btn" type="submit" style={{ height: "48px", padding: "0 28px", borderRadius: "12px", fontWeight: 800, fontSize: "14.5px", cursor: "pointer" }}>
                   Search
                 </button>
               </div>
-              {error && <p role="alert" style={{ margin: "14px 0 0", color: "#fecaca", fontSize: "13px", fontWeight: 600 }}>{error}</p>}
+              {error && <p role="alert" style={{ margin: "14px 0 0", color: "#b91c1c", fontSize: "13px", fontWeight: 600 }}>{error}</p>}
             </form>
           </section>
 
@@ -877,6 +880,11 @@ export default function PatientBillsPaymentsPage({ setNotice, onNavigate, select
                   {expandedBill.module} bill details ({expandedBill.invoice_no})
                 </h3>
                 <div style={{ display: "flex", flexWrap: "wrap", gap: "12px", alignItems: "center" }}>
+                  {canEditBills && (
+                    <button type="button" className="billing-btn-outline" style={{ fontSize: "0.8125rem" }} onClick={() => setEditingBill(expandedBill)}>
+                      Edit bill
+                    </button>
+                  )}
                   <span
                     style={{ fontSize: "0.8125rem", color: "#16a34a", fontWeight: 600, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "4px" }}
                     onClick={() => handleShareWhatsAppBill(expandedBill)}
@@ -958,7 +966,7 @@ export default function PatientBillsPaymentsPage({ setNotice, onNavigate, select
 
                   {/* Form: Amount received */}
                   <div className="billing-form-group">
-                    <label className="billing-form-label">Amount received *</label>
+                    <label className="billing-form-label">Amount received <span className="required-star">*</span></label>
                     <div style={{ display: "flex", alignItems: "center", background: "#ffffff", border: "1px solid #cbd5e1", borderRadius: "8px", padding: "0 12px" }}>
                       <span style={{ fontWeight: 600, color: "#64748b", marginRight: "6px" }}>₹</span>
                       <input
@@ -977,7 +985,7 @@ export default function PatientBillsPaymentsPage({ setNotice, onNavigate, select
 
                   {/* Form: Payment mode */}
                   <div className="billing-form-group">
-                    <label className="billing-form-label">Payment mode *</label>
+                    <label className="billing-form-label">Payment mode <span className="required-star">*</span></label>
                     <select
                       className="billing-form-input"
                       value={paymentMode}
@@ -1397,6 +1405,14 @@ export default function PatientBillsPaymentsPage({ setNotice, onNavigate, select
             </div>
           </div>
         </Modal>
+      )}
+      {editingBill && (
+        <EditBillModal
+          bill={editingBill}
+          setNotice={setNotice}
+          onClose={() => setEditingBill(null)}
+          onSaved={() => { setEditingBill(null); void fetchPatientBills(patientData?.patient?.patient_id || patientSearch); }}
+        />
       )}
     </div>
   );

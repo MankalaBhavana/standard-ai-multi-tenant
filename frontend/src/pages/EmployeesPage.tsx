@@ -36,6 +36,8 @@ type EditForm = {
   doctor_name: string;
   user_type: SignupForm["user_type"];
   module_access: ModuleId[];
+  can_edit_bills: boolean;
+  can_edit_registration_date: boolean;
 };
 
 
@@ -86,6 +88,28 @@ function accessSummary(access: string[]): string {
     return pages.length ? `${m.label} (${pages.join(", ")})` : m.label;
   });
   return parts.length ? parts.join(", ") : "None";
+}
+
+type EditRights = { can_edit_bills?: boolean; can_edit_registration_date?: boolean };
+
+/** Rights an Admin or Super Admin grants per employee. Super Admin always has both. */
+function EditRightsPanel({ userType, value, onChange }: { userType?: string; value: EditRights; onChange: (change: EditRights) => void }) {
+  const always = userType === "super_admin";
+  const options = [
+    { key: "can_edit_bills" as const, label: "Can edit bills", hint: "Change the amount, discount and tax of a bill (needs Billing access)." },
+    { key: "can_edit_registration_date" as const, label: "Can change registration date & time", hint: "Set or correct when a patient was registered (needs Patient Registration access)." },
+  ];
+  return (
+    <fieldset className="span-3 edit-rights">
+      <legend>Edit permissions{always ? " (Super Admin always has these)" : ""}</legend>
+      {options.map((o) => (
+        <label key={o.key} htmlFor={o.key}>
+          <Checkbox id={o.key} checked={always || Boolean(value[o.key])} disabled={always} onChange={(e) => onChange({ [o.key]: e.target.checked })} />
+          <span><strong>{o.label}</strong><small>{o.hint}</small></span>
+        </label>
+      ))}
+    </fieldset>
+  );
 }
 
 type ModuleAccessPanelProps = {
@@ -525,6 +549,8 @@ export default function EmployeesPage({ setNotice, canWriteEmployees, isSuperAdm
       job_role: employee.job_role || "",
       doctor_name: employee.doctor_name || "",
       user_type: employee.user_type || "normal",
+      can_edit_bills: Boolean(employee.can_edit_bills),
+      can_edit_registration_date: Boolean(employee.can_edit_registration_date),
       module_access: employee.module_access && employee.module_access.length > 0 ? employee.module_access.filter(mId => ALL_ASSIGNABLE_MODULES.includes(mId) || String(mId).startsWith("page:")) : DEFAULT_MODULE_ACCESS,
     });
   };
@@ -688,6 +714,7 @@ export default function EmployeesPage({ setNotice, canWriteEmployees, isSuperAdm
                             onChange={(modules) => setEditForm((p) => ({ ...p, module_access: modules }))}
                           />
                         )}
+                        <EditRightsPanel userType={editForm.user_type} value={editForm} onChange={(change) => setEditForm((p) => ({ ...p, ...change }))} />
                         <Label className="span-3">Address<Textarea rows={2} value={editForm.address || ""} onChange={(e) => setEditForm((p) => ({ ...p, address: e.target.value }))} /></Label>
                         <Label className="span-3">
                           Emergency Contact
@@ -772,6 +799,7 @@ export default function EmployeesPage({ setNotice, canWriteEmployees, isSuperAdm
                   onChange={(modules) => setForm((p) => ({ ...p, module_access: modules }))}
                 />
               )}
+              <EditRightsPanel userType={form.user_type} value={form} onChange={(change) => setForm((p) => ({ ...p, ...change }))} />
               <Label className="span-3">Address<Textarea rows={2} value={form.address} onChange={(e) => setForm((p) => ({ ...p, address: e.target.value }))} /></Label>
               <Label className="span-3">
                 Emergency Contact

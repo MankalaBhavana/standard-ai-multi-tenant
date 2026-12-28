@@ -2100,6 +2100,8 @@ class Users(Base):
     phone_country_code: Mapped[Optional[str]] = mapped_column(Text)
     emergency_contact_country_code: Mapped[Optional[str]] = mapped_column(Text)
     doctor_name: Mapped[Optional[str]] = mapped_column(Text)
+    can_edit_bills: Mapped[bool] = mapped_column(Boolean, server_default=text('false'))
+    can_edit_registration_date: Mapped[bool] = mapped_column(Boolean, server_default=text('false'))
     created_at: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime, server_default=text('CURRENT_TIMESTAMP'))
     hospital_id: Mapped[Optional[int]] = mapped_column(Integer)
     # Login identity this per-hospital membership belongs to (see accounts.py). NULL = legacy hospital-only login.

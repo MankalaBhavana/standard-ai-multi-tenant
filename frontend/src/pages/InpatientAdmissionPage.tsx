@@ -631,7 +631,7 @@ export default function InpatientAdmissionPage({ setNotice, onNavigate }: Props)
               {/* 2x2 Consultant & Triage Grid */}
               <div className="ip-adm-grid-2">
                 <div className="ip-adm-field">
-                  <label htmlFor="ip-dept" className="ip-adm-label">Admitting Department *</label>
+                  <label htmlFor="ip-dept" className="ip-adm-label">Admitting Department <span className="required-star">*</span></label>
                   <select
                     id="ip-dept"
                     value={department}
@@ -650,7 +650,7 @@ export default function InpatientAdmissionPage({ setNotice, onNavigate }: Props)
                 </div>
 
                 <div className="ip-adm-field">
-                  <label htmlFor="ip-doctor" className="ip-adm-label">Consulting / Admitting Doctor *</label>
+                  <label htmlFor="ip-doctor" className="ip-adm-label">Consulting / Admitting Doctor <span className="required-star">*</span></label>
                   <select
                     id="ip-doctor"
                     value={consultingDoctor}
@@ -671,7 +671,7 @@ export default function InpatientAdmissionPage({ setNotice, onNavigate }: Props)
 
                 <div className="ip-adm-field">
                   <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "6px" }}>
-                    <label htmlFor="ip-type" className="ip-adm-label">Admission Type *</label>
+                    <label htmlFor="ip-type" className="ip-adm-label">Admission Type <span className="required-star">*</span></label>
                     <div style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "12px" }}>
                       <button
                         type="button"
@@ -769,7 +769,7 @@ export default function InpatientAdmissionPage({ setNotice, onNavigate }: Props)
               <div className="ip-adm-reason-row">
                 <div className="ip-adm-field">
                   <label htmlFor="ip-reason" className="ip-adm-label">
-                    Clinical Reason for Admission / Provisional Diagnosis *
+                    Clinical Reason for Admission / Provisional Diagnosis <span className="required-star">*</span>
                   </label>
                   <input
                     id="ip-reason"

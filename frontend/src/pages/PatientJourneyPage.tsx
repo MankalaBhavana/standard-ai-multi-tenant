@@ -754,27 +754,24 @@ export default function PatientJourneyPage({ setNotice, onNavigate, selectedPati
       {!journey ? (
         <section
           style={{
-            background: "linear-gradient(135deg, #1B3B5A 0%, #24527d 100%)",
             borderRadius: "16px",
             padding: "36px 32px 32px",
             marginBottom: "1.25rem",
-            color: "#ffffff",
-            boxShadow: "0 8px 24px rgba(27, 59, 90, 0.18)",
           }}
         >
           <div style={{ maxWidth: "720px", margin: "0 auto", textAlign: "center" }}>
-            <div style={{ width: 52, height: 52, borderRadius: "50%", background: "rgba(255,255,255,0.14)", display: "inline-flex", alignItems: "center", justifyContent: "center", marginBottom: 14 }}>
-              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <div style={{ width: 52, height: 52, borderRadius: "50%", background: "#e2ebf3", display: "inline-flex", alignItems: "center", justifyContent: "center", marginBottom: 14 }}>
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#1B3B5A" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
               </svg>
             </div>
-            <h2 style={{ margin: 0, fontSize: "1.5rem", fontWeight: 800, letterSpacing: "-0.02em", color: "#ffffff" }}>Find a patient</h2>
-            <p style={{ margin: "6px 0 22px", fontSize: "14px", color: "rgba(255,255,255,0.8)" }}>
+            <h2 style={{ margin: 0, fontSize: "1.5rem", fontWeight: 800, letterSpacing: "-0.02em", color: "#000000" }}>Find a patient</h2>
+            <p style={{ margin: "6px 0 22px", fontSize: "14px", color: "#000000" }}>
               Search by name, UHID or phone to open the full registration-to-discharge journey.
             </p>
             <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", justifyContent: "center" }}>
               <div style={{ position: "relative", flex: "1 1 280px", minWidth: 0, maxWidth: "520px" }}>
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#64748b" strokeWidth="2" strokeLinecap="round" aria-hidden="true" style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", pointerEvents: "none" }}>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#475569" strokeWidth="2" strokeLinecap="round" aria-hidden="true" style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", pointerEvents: "none" }}>
                   <circle cx="11" cy="11" r="7" /><line x1="21" y1="21" x2="16.65" y2="16.65" />
                 </svg>
                 <input
@@ -782,16 +779,16 @@ export default function PatientJourneyPage({ setNotice, onNavigate, selectedPati
                   onKeyDown={(e) => e.key === "Enter" && void handleSearch()}
                   placeholder="Patient name or UHID, e.g. PAT-20260920-0024"
                   aria-label="Search patient"
-                  className="search-input-with-icon"
+                  className="search-input-with-icon hero-search-input"
                   autoFocus
-                  style={{ width: "100%", height: "48px", padding: "0 16px 0 44px", fontWeight: 500, borderRadius: "12px", border: "none", outline: "none", fontSize: "14.5px", boxSizing: "border-box", background: "#ffffff", color: "#0f172a" }}
+                  style={{ width: "100%", height: "48px", padding: "0 16px 0 44px", fontWeight: 500, borderRadius: "12px", fontSize: "14.5px", boxSizing: "border-box", }}
                 />
               </div>
-              <button
+              <button className="hero-search-btn"
                 type="button"
                 onClick={() => void handleSearch()}
                 disabled={searching}
-                style={{ height: "48px", padding: "0 28px", borderRadius: "12px", border: "none", background: "#ffffff", color: "#1B3B5A", fontWeight: 800, fontSize: "14.5px", cursor: searching ? "not-allowed" : "pointer" }}
+                style={{ height: "48px", padding: "0 28px", borderRadius: "12px", fontWeight: 800, fontSize: "14.5px", cursor: searching ? "not-allowed" : "pointer" }}
               >
                 {searching ? "Searching…" : "Search"}
               </button>

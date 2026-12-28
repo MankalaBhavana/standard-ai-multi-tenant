@@ -98,6 +98,24 @@ def enforce(actor: dict, hospital_id: int, action: str, *, target=None, ip: Opti
         raise HTTPException(status_code=403, detail={"error": "Forbidden", "message": reason})
 
 
+def enforce_edit_rights(actor: dict, hospital_id: int, action: str, payload: dict, *, target=None,
+                        ip: Optional[str] = None) -> None:
+    """Only an Admin or Super Admin may tick or untick the edit rights, and an Admin not on their own login."""
+    changed = [column for column in security.EDIT_RIGHTS
+               if column in payload and bool(payload[column]) != bool(_get(target, column))]
+    if not changed or _type(actor.get("user_type")) == "super_admin":
+        return
+    reason = None
+    if _type(actor.get("user_type")) != "admin":
+        reason = "Only an Admin or Super Admin can grant permission to edit bills or registration dates."
+    elif _same_person(actor, target):
+        reason = "You cannot change your own role, permissions or status."
+    if reason:
+        record(actor, hospital_id, action, outcome="denied", target=str(_get(target, "employee_id") or ""),
+               details={"reason": reason, "rights": changed}, ip=ip)
+        raise HTTPException(status_code=403, detail={"error": "Forbidden", "message": reason})
+
+
 def requested_user_type(payload: dict) -> Optional[str]:
     """Role named in a request body, normalised; None when the request does not name one."""
     raw = payload.get("user_type")

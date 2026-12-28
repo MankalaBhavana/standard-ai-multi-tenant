@@ -43,16 +43,35 @@ def billing_create_invoice(request: Request, payload: dict = Body(...), db: Sess
 
 @router.put("/invoices/{invoice_id}")
 def billing_update_invoice(invoice_id: int, request: Request, payload: dict = Body(...), db: Session = Depends(get_db),
-                            user: dict = Depends(require_permissions("billing.write"))):
+                            user: dict = Depends(require_permissions("billing.edit"))):
     if not lq.update_invoice(db, invoice_id, payload):
         raise HTTPException(status_code=404, detail="Invoice not found")
     log_audit_event(db, user, client_ip(request), "update", "billing_invoices", str(invoice_id), {"invoice_id": invoice_id})
     return {"status": "ok"}
 
 
+@router.post("/invoices/{invoice_id}/edit")
+def billing_edit_invoice(invoice_id: int, request: Request, payload: dict = Body(...), db: Session = Depends(get_db),
+                          user: dict = Depends(require_permissions("billing.edit"))):
+    validate_required_fields(payload, ["subtotal", "reason"])
+    reason = str(payload.get("reason") or "").strip()
+    if not reason:
+        raise HTTPException(status_code=400, detail="Enter the reason for editing this bill.")
+    try:
+        result = lq.edit_invoice_amounts(db, invoice_id, payload.get("subtotal"), payload.get("discount") or 0, payload.get("tax") or 0)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    if result is None:
+        raise HTTPException(status_code=404, detail="Invoice not found")
+    before, after = result
+    log_audit_event(db, user, client_ip(request), "edit", "billing_invoices", str(invoice_id),
+                    {"reason": reason[:500], "before": before, "after": after})
+    return {"status": "ok", **after}
+
+
 @router.delete("/invoices/{invoice_id}")
 def billing_delete_invoice(invoice_id: int, request: Request, db: Session = Depends(get_db),
-                            user: dict = Depends(require_permissions("billing.write"))):
+                            user: dict = Depends(require_permissions("billing.edit"))):
     if not lq.delete_invoice(db, invoice_id):
         raise HTTPException(status_code=404, detail="Invoice not found")
     log_audit_event(db, user, client_ip(request), "delete", "billing_invoices", str(invoice_id), {"invoice_id": invoice_id})

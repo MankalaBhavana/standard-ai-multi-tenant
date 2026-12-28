@@ -2401,7 +2401,7 @@ export default function PharmacyIpDispense({ setNotice, onNavigate }: Props) {
             ) : !editingItem && (
               <div style={{ marginBottom: "1rem" }}>
                 <label style={{ display: "block", fontSize: "0.825rem", fontWeight: 700, marginBottom: "4px" }}>
-                  Select Admitted Inpatient *
+                  Select Admitted Inpatient <span className="required-star">*</span>
                 </label>
                 <Input
                   type="text"
@@ -2521,7 +2521,7 @@ export default function PharmacyIpDispense({ setNotice, onNavigate }: Props) {
               <div className="resp-grid-2" style={{ gap: "0.5rem" }}>
                 <div>
                   <label style={{ display: "block", fontSize: "0.825rem", fontWeight: 700, marginBottom: "4px" }}>
-                    Dose *
+                    Dose <span className="required-star">*</span>
                   </label>
                   <Input
                     value={orderForm.dose}
@@ -2531,7 +2531,7 @@ export default function PharmacyIpDispense({ setNotice, onNavigate }: Props) {
                 </div>
                 <div>
                   <label style={{ display: "block", fontSize: "0.825rem", fontWeight: 700, marginBottom: "4px" }}>
-                    Quantity *
+                    Quantity <span className="required-star">*</span>
                   </label>
                   <Input
                     type="number"
@@ -2545,7 +2545,7 @@ export default function PharmacyIpDispense({ setNotice, onNavigate }: Props) {
               <div className="resp-grid-2" style={{ gap: "0.5rem" }}>
                 <div>
                   <label style={{ display: "block", fontSize: "0.825rem", fontWeight: 700, marginBottom: "4px" }}>
-                    Route *
+                    Route <span className="required-star">*</span>
                   </label>
                   <select
                     value={orderForm.route}
@@ -2563,7 +2563,7 @@ export default function PharmacyIpDispense({ setNotice, onNavigate }: Props) {
                 </div>
                 <div>
                   <label style={{ display: "block", fontSize: "0.825rem", fontWeight: 700, marginBottom: "4px" }}>
-                    Frequency *
+                    Frequency <span className="required-star">*</span>
                   </label>
                   <select
                     value={orderForm.frequency}

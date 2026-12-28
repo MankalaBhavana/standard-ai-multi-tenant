@@ -390,6 +390,8 @@ export const EMPTY_SIGNUP_FORM: SignupForm = {
   department: "",
   address: "",
   emergency_contact: "",
+  can_edit_bills: false,
+  can_edit_registration_date: false,
 };
 
 export const EMPTY_STATS = { total: 0, today: 0, active_admissions: 0, documents: 0, readmitted_patients: 0 };

@@ -1680,6 +1680,7 @@ function App() {
             setNotice={setNotice}
             onDocumentSaved={refreshPatientData}
             onNavigate={navigateToPage}
+            canEditRegistrationDate={hasPermission("patients.edit_registration_date")}
           />
           </PatientRegistrationHub>
         )}
@@ -1801,6 +1802,7 @@ function App() {
         )}
         {(page === "billing-patient-bills" || page === "billing-invoices" || page === "billing-create-invoice" || page === "billing-record-payment") && hasPermission("billing.read") && (
           <PatientBillsPaymentsPage
+            canEditBills={hasPermission("billing.edit")}
             key={pageKeys[page] || 0}
             setNotice={setNotice}
             onNavigate={navigateToPage}

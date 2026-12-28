@@ -296,6 +296,7 @@ def admin_users_create(request: Request, payload: dict = Body(...), db: Session 
     effective_type = security.normalize_user_type(user_type if payload.get("user_type") else None, payload.get("access_role"), payload.get("role"))
     admin_guard.enforce(user, hospital_id, "user.create", new_user_type=effective_type, ip=client_ip(request))
     module_access = list(security.ASSIGNABLE_MODULES) if user_type in ("super_admin", "admin") else payload.get("module_access", [])
+    admin_guard.enforce_edit_rights(user, hospital_id, "user.create", payload, ip=client_ip(request))
     created_payload = {**payload, "user_type": user_type, "module_access": module_access}
     result = security.signup_employee(db, created_payload, allow_admin_creation=True, hospital_id=hospital_id)
     if not result.get("success"):

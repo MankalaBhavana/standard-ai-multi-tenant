@@ -23,6 +23,7 @@ Hospital management software for outpatient, emergency, inpatient, diagnostics, 
 - Appointment pre-booking and conversion of a booking into a registration
 - Patient registration with a unique hospital ID (UHID), vitals and insurance provider
 - Service billing from the registration screens
+- Set or correct a patient's registration date and time (Super Admin, and employees given this permission)
 
 ### Queue Management
 - Outpatient queue tracking by status
@@ -32,6 +33,7 @@ Hospital management software for outpatient, emergency, inpatient, diagnostics, 
 - Vitals and clinical assessment
 - AI voice assistant: speak (words appear as you talk) or type to fill the prescription, add, change or remove medicines, get allergy warnings and undo
 - Symptoms / chief complaint carried over from Queue Management, editable by the doctor and saved with the prescription
+- The day's patient queue appears on the prescription screen only while a patient is under consultation
 - Medicine suggestions from pharmacy stock and from past prescriptions for a diagnosis
 - Lab test suggestions from the Test Catalogue, with free text for other tests
 - Advice, follow-up date, live prescription preview, drafts and printing
@@ -83,6 +85,7 @@ Hospital management software for outpatient, emergency, inpatient, diagnostics, 
 - Settings for dosage forms, categories, rack locations and label printing
 
 ## 7. Billing & Accounts
+- Edit a bill's amount, discount and tax with a recorded reason (Super Admin, and employees given this permission)
 - Give a discount as a percentage or a flat rupee amount on consultation booking and readmission, service bills, pharmacy OP sales, lab orders and inpatient discharge bills
 - Billing overview and worklist
 - Patient bills and payments, including payment across several bills and split tender
@@ -109,6 +112,7 @@ Hospital management software for outpatient, emergency, inpatient, diagnostics, 
 ## 10. Administration
 
 ### Employee Management
+- An Admin or Super Admin ticks who may edit bills and who may change registration date and time
 - Employee logins with user type, job title, department and module or page access
 - Activate, deactivate and delete employees
 - The hospital Super Admin can view and reset other employees' passwords; each view and reset is audited

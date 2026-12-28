@@ -795,7 +795,7 @@ export default function PharmacySettings({ setNotice, onNavigate }: Props) {
           <form onSubmit={(e) => void handleSaveCategory(e)} style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
             <div>
               <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#475569", marginBottom: "4px" }}>
-                Category / Dosage Form Name *
+                Category / Dosage Form Name <span className="required-star">*</span>
               </label>
               <Input
                 value={categoryInput}
@@ -832,7 +832,7 @@ export default function PharmacySettings({ setNotice, onNavigate }: Props) {
           <form onSubmit={(e) => void handleSaveStore(e)} style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
             <div>
               <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#475569", marginBottom: "4px" }}>
-                Location Name *
+                Location Name <span className="required-star">*</span>
               </label>
               <Input
                 value={storeNameInput}
@@ -844,7 +844,7 @@ export default function PharmacySettings({ setNotice, onNavigate }: Props) {
             </div>
             <div>
               <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#475569", marginBottom: "4px" }}>
-                Location Code *
+                Location Code <span className="required-star">*</span>
               </label>
               <Input
                 value={storeCodeInput}

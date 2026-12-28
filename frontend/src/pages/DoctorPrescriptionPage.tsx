@@ -2033,7 +2033,8 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
       {/* =========================================================================
           PATIENT QUEUE WORKLIST SECTION (PROMINENT OPD QUEUE DISPLAY)
           ========================================================================= */}
-      {(queueCounts.all > 0 || topViewMode !== "queue" || !!activeQueueItem) && (
+      {/* Shown only while a patient is under consultation. It also stays while another date or the directory is open, so the user can get back. */}
+      {(queueCounts.inConsultation > 0 || topViewMode !== "queue" || selectedDate !== new Date().toLocaleDateString("en-CA")) && (
       <section aria-label="OPD patient queue" className="doctor-rx-queue-card">
         <div className="doctor-rx-queue-head">
           <div className="doctor-rx-queue-title-group">

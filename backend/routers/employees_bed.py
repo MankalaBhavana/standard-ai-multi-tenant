@@ -29,6 +29,7 @@ def employees_create(request: Request, payload: dict = Body(...), db: Session = 
     # signup_employee honours user_type and also access_role=owner, so judge the role it would really assign.
     admin_guard.enforce(user, hospital_id, "user.create", ip=client_ip(request),
                         new_user_type=security.normalize_user_type(payload.get("user_type"), payload.get("access_role"), payload.get("role")))
+    admin_guard.enforce_edit_rights(user, hospital_id, "user.create", payload, ip=client_ip(request))
     result = security.signup_employee(db, payload, allow_admin_creation=True, hospital_id=hospital_id)
     if not result.get("success"):
         raise HTTPException(status_code=400, detail=result)
@@ -69,6 +70,7 @@ def employees_update(employee_id: str, request: Request, payload: dict = Body(..
                         new_user_type=admin_guard.requested_user_type(payload),
                         new_access_role=payload.get("access_role") if "access_role" in payload else None,
                         module_access_changed="module_access" in payload, new_status=payload.get("status"))
+    admin_guard.enforce_edit_rights(user, hospital_id, "user.update", payload, target=row_to_dict(target), ip=client_ip(request))
     phones, phone_error = security.normalize_user_phones(payload, partial=True)
     if phone_error:
         raise HTTPException(status_code=400, detail=phone_error)
@@ -80,7 +82,7 @@ def employees_update(employee_id: str, request: Request, payload: dict = Body(..
     if not updated:
         raise HTTPException(status_code=404, detail="Employee not found")
     admin_guard.record(user, hospital_id, "user.update", target=employee_id, ip=client_ip(request),
-                       details={k: payload[k] for k in ("user_type", "status", "access_role") if k in payload})
+                       details={k: payload[k] for k in ("user_type", "status", "access_role", *security.EDIT_RIGHTS) if k in payload})
     return {"status": "ok"}
 
 

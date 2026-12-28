@@ -1,3 +1,4 @@
+import QuickActions from "../../components/QuickActions";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Dispatch, SetStateAction } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "../../components/ui";
@@ -104,68 +105,68 @@ const ICONS: Record<string, React.ReactNode> = {
 };
 
 /** Quick actions per role, using existing pages only; each is shown only if this login can open it. */
-const QUICK_ACTIONS: Record<Persona, { label: string; icon: string; page: string }[]> = {
+const QUICK_ACTIONS: Record<Persona, { label: string; page: string }[]> = {
   doctor: [
-    { label: "My OP Queue", icon: "🏥", page: "op-queue-management" },
-    { label: "Doctor Prescription", icon: "📝", page: "doctor-prescription" },
-    { label: "Doctors History", icon: "📚", page: "doctors-history" },
-    { label: "Patients", icon: "🔍", page: "patients" },
-    { label: "Inpatient Patients", icon: "🛏️", page: "inpatient-patients" },
-    { label: "Discharge Summary", icon: "📄", page: "discharge-summary" },
-    { label: "Patient 360°", icon: "🗺️", page: "patient-journey" },
-    { label: "Emergency Worklist", icon: "🚑", page: "emergency-worklist" },
+    { label: "My OP Queue", page: "op-queue-management" },
+    { label: "Doctor Prescription", page: "doctor-prescription" },
+    { label: "Doctors History", page: "doctors-history" },
+    { label: "Patients", page: "patients" },
+    { label: "Inpatient Patients", page: "inpatient-patients" },
+    { label: "Discharge Summary", page: "discharge-summary" },
+    { label: "Patient 360°", page: "patient-journey" },
+    { label: "Emergency Worklist", page: "emergency-worklist" },
   ],
   nurse: [
-    { label: "Nursing Station", icon: "💉", page: "nurse-station" },
-    { label: "Inpatient Patients", icon: "🛏️", page: "inpatient-patients" },
-    { label: "Bed Management", icon: "🏨", page: "bed-management" },
-    { label: "Inpatient Admission", icon: "➕", page: "ip-admission" },
-    { label: "Discharge Summary", icon: "📄", page: "discharge-summary" },
-    { label: "Emergency Worklist", icon: "🚑", page: "emergency-worklist" },
-    { label: "Patients", icon: "🔍", page: "patients" },
+    { label: "Nursing Station", page: "nurse-station" },
+    { label: "Inpatient Patients", page: "inpatient-patients" },
+    { label: "Bed Management", page: "bed-management" },
+    { label: "Inpatient Admission", page: "ip-admission" },
+    { label: "Discharge Summary", page: "discharge-summary" },
+    { label: "Emergency Worklist", page: "emergency-worklist" },
+    { label: "Patients", page: "patients" },
   ],
   receptionist: [
-    { label: "Patient Registration", icon: "👤", page: "add" },
-    { label: "Patients", icon: "🔍", page: "patients" },
-    { label: "Queue Management", icon: "🏥", page: "op-queue-management" },
-    { label: "Master Setup", icon: "🩺", page: "op-desk" },
-    { label: "Re-visit", icon: "🔄", page: "readmit" },
-    { label: "Patient 360°", icon: "🗺️", page: "patient-journey" },
-    { label: "Bed Management", icon: "🛏️", page: "bed-management" },
-    { label: "Emergency Worklist", icon: "🚑", page: "emergency-worklist" },
+    { label: "Patient Registration", page: "add" },
+    { label: "Patients", page: "patients" },
+    { label: "Queue Management", page: "op-queue-management" },
+    { label: "Master Setup", page: "op-desk" },
+    { label: "Re-visit", page: "readmit" },
+    { label: "Patient 360°", page: "patient-journey" },
+    { label: "Bed Management", page: "bed-management" },
+    { label: "Emergency Worklist", page: "emergency-worklist" },
   ],
   pharmacist: [
-    { label: "Pharmacy Overview", icon: "💊", page: "pharmacy-overview" },
-    { label: "OP Dispense", icon: "🧾", page: "pharmacy-op-dispense" },
-    { label: "IP Dispense", icon: "📦", page: "pharmacy-ip-dispense" },
-    { label: "Inventory / Stock", icon: "🗃️", page: "pharmacy-inventory" },
-    { label: "Purchase & GRN", icon: "🚚", page: "pharmacy-purchases" },
-    { label: "Pharmacy Reports", icon: "📊", page: "pharmacy-reports" },
+    { label: "Pharmacy Overview", page: "pharmacy-overview" },
+    { label: "OP Dispense", page: "pharmacy-op-dispense" },
+    { label: "IP Dispense", page: "pharmacy-ip-dispense" },
+    { label: "Inventory / Stock", page: "pharmacy-inventory" },
+    { label: "Purchase & GRN", page: "pharmacy-purchases" },
+    { label: "Pharmacy Reports", page: "pharmacy-reports" },
   ],
   lab_technician: [
-    { label: "Lab & Diagnostics Overview", icon: "🧪", page: "diag-overview" },
-    { label: "Orders & Billing", icon: "🧾", page: "diag-orders-billing" },
-    { label: "Laboratory", icon: "🔬", page: "diag-laboratory" },
-    { label: "Imaging / Radiology", icon: "🩻", page: "diag-imaging" },
-    { label: "Reports & Approval", icon: "✅", page: "diag-reports-approval" },
-    { label: "Reports History", icon: "📚", page: "diag-reports-history" },
-    { label: "Quality & Equipment", icon: "🛠️", page: "diag-quality-equipment" },
+    { label: "Lab & Diagnostics Overview", page: "diag-overview" },
+    { label: "Orders & Billing", page: "diag-orders-billing" },
+    { label: "Laboratory", page: "diag-laboratory" },
+    { label: "Imaging / Radiology", page: "diag-imaging" },
+    { label: "Reports & Approval", page: "diag-reports-approval" },
+    { label: "Reports History", page: "diag-reports-history" },
+    { label: "Quality & Equipment", page: "diag-quality-equipment" },
   ],
   billing: [
-    { label: "Billing Overview", icon: "💳", page: "billing-overview" },
-    { label: "Patient Bills & Payments", icon: "🧾", page: "billing-patient-bills" },
-    { label: "Create Invoice", icon: "➕", page: "billing-create-invoice" },
-    { label: "IP Discharge Billing", icon: "🏥", page: "billing-ip-discharge" },
-    { label: "Advances & Refunds", icon: "🔁", page: "billing-advances-refunds" },
-    { label: "Invoices", icon: "📄", page: "billing-invoices" },
-    { label: "Revenue Reports", icon: "📊", page: "billing-module-collections" },
-    { label: "Reports & Day Close", icon: "📅", page: "billing-reports-day-close" },
+    { label: "Billing Overview", page: "billing-overview" },
+    { label: "Patient Bills & Payments", page: "billing-patient-bills" },
+    { label: "Create Invoice", page: "billing-create-invoice" },
+    { label: "IP Discharge Billing", page: "billing-ip-discharge" },
+    { label: "Advances & Refunds", page: "billing-advances-refunds" },
+    { label: "Invoices", page: "billing-invoices" },
+    { label: "Revenue Reports", page: "billing-module-collections" },
+    { label: "Reports & Day Close", page: "billing-reports-day-close" },
   ],
   staff: [
-    { label: "Patients", icon: "🔍", page: "patients" },
-    { label: "Queue Management", icon: "🏥", page: "op-queue-management" },
-    { label: "Patient 360°", icon: "🗺️", page: "patient-journey" },
-    { label: "Inpatient Patients", icon: "🛏️", page: "inpatient-patients" },
+    { label: "Patients", page: "patients" },
+    { label: "Queue Management", page: "op-queue-management" },
+    { label: "Patient 360°", page: "patient-journey" },
+    { label: "Inpatient Patients", page: "inpatient-patients" },
   ],
   admin: [],
 };
@@ -406,24 +407,7 @@ export default function RoleDashboard({ user, onNavigate, onLogout, setNotice, d
       )}
 
       {/* Quick Actions */}
-      {quickActions.length > 0 && (
-        <Card className="panel hosp-section-card">
-          <CardHeader>
-            <CardTitle>Quick Actions</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="hosp-quick-actions">
-              {quickActions.map((action) => (
-                <button key={action.page} className="hosp-quick-btn" onClick={() => go(action.page)}>
-                  <span className="hosp-quick-icon">{action.icon}</span>
-                  <span>{action.label}</span>
-                  <span className="hosp-quick-arrow">›</span>
-                </button>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-      )}
+      {quickActions.length > 0 && <QuickActions actions={quickActions} onSelect={go} />}
 
       {/* Pending Tasks | Chart */}
       {(tasks.length > 0 || breakdown) && (

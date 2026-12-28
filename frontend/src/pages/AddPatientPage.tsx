@@ -42,6 +42,7 @@ type Props = {
   setNotice: Dispatch<SetStateAction<Notice | null>>;
   onDocumentSaved?: (patientId?: string) => Promise<void>;
   onNavigate?: (pageId: string) => void;
+  canEditRegistrationDate?: boolean;
 };
 
 type RecentReg = {
@@ -65,7 +66,10 @@ const clampPainScore = (v: string): string => {
 };
 
 
-export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Props) {
+export default function AddPatientPage({ setNotice, onNavigate, onCreate, canEditRegistrationDate }: Props) {
+  // Blank means "now". Only logins with the permission see or send it.
+  const [registeredAt, setRegisteredAt] = useState("");
+  const toDateTimeInput = (value?: string | null) => String(value || "").slice(0, 16).replace(" ", "T");
   const [patientId, setPatientId] = useState<string | null>(null);
   const [nextUhid, setNextUhid] = useState<string>("");
   const [bookedAppointment, setBookedAppointment] = useState<{
@@ -135,6 +139,7 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
   const handleSelectExistingPatient = (patient: Patient) => {
     setExistingPatient(patient);
     setPatientId(patient.patient_id);
+    setRegisteredAt(toDateTimeInput((patient as { created_at?: string }).created_at));
     const splitName = splitTitle(patient.name || "");
     setTitle(splitName.title);
     setFirstName(splitName.rest);
@@ -520,6 +525,20 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
     setEmergencyRespRate("");
     setEmergencyPainScore("");
     setPatientId(null);
+    setRegisteredAt("");
+  };
+
+  const saveRegistrationDate = async () => {
+    if (!patientId || !registeredAt) return;
+    try {
+      await apiFetch(`/api/patients/${encodeURIComponent(patientId)}/registration-date`, {
+        method: "PUT",
+        body: JSON.stringify({ registered_at: registeredAt }),
+      });
+      setNotice({ type: "success", message: `Registration date and time updated for ${patientId}.` });
+    } catch (err) {
+      reportError(setNotice, err as { message?: string; status?: number }, "Unable to change the registration date.");
+    }
   };
 
   const handleRegisterPatient = async (scrollToNext = false): Promise<string | null> => {
@@ -608,6 +627,7 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
         // OP registrations carry no insurance; a value typed before switching visit type is not saved.
         insurance_provider: visitType !== "OP" ? insuranceProvider.trim() || undefined : undefined,
         insurance_policy_no: visitType !== "OP" ? policyNumber.trim() || undefined : undefined,
+        registered_at: canEditRegistrationDate && registeredAt ? registeredAt : undefined,
       };
 
       if (onCreate) {
@@ -2312,6 +2332,26 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
         </div>
         )}
 
+
+        {canEditRegistrationDate && (
+          <div style={{ display: "flex", alignItems: "flex-end", flexWrap: "wrap", gap: "10px", marginTop: "14px" }}>
+            <label style={{ fontSize: "12.5px", fontWeight: 600, color: "#334155" }}>
+              Registration date &amp; time
+              <input
+                type="datetime-local"
+                value={registeredAt}
+                max={toDateTimeInput(new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString())}
+                onChange={(e) => setRegisteredAt(e.target.value)}
+                style={{ display: "block", marginTop: 6, height: "42px", padding: "0 12px", borderRadius: "8px", border: "1px solid #cbd5e1" }}
+              />
+            </label>
+            {patientId ? (
+              <button type="button" className="doctor-rx-queue-btn" disabled={!registeredAt} onClick={() => void saveRegistrationDate()}>Update date &amp; time</button>
+            ) : (
+              <span style={{ fontSize: "12px", color: "#64748b", paddingBottom: 12 }}>Leave blank to use the current date and time.</span>
+            )}
+          </div>
+        )}
 
         {(visitType === "OP" || visitType === "IP") && (
           <>

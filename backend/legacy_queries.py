@@ -2229,7 +2229,7 @@ def get_all_employees(db, hospital_id=None):
             """
             SELECT id, username, role, job_role, full_name, email, phone, department,
                    employee_id, date_joined, status, address, emergency_contact, created_at, access_role, user_type, module_access, doctor_name,
-                   phone_country_code, emergency_contact_country_code
+                   phone_country_code, emergency_contact_country_code, can_edit_bills, can_edit_registration_date
             FROM users
             WHERE hospital_id = ?
             ORDER BY date_joined DESC
@@ -2250,7 +2250,7 @@ def get_employee(db, employee_id=None, username=None, hospital_id=None):
                 """
                 SELECT id, username, role, job_role, full_name, email, phone, department,
                        employee_id, date_joined, status, address, emergency_contact, created_at, access_role, user_type, module_access, doctor_name,
-                   phone_country_code, emergency_contact_country_code
+                   phone_country_code, emergency_contact_country_code, can_edit_bills, can_edit_registration_date
                 FROM users WHERE employee_id = ? AND hospital_id = ?
             """,
                 (employee_id, scoped_hospital_id),
@@ -2260,7 +2260,7 @@ def get_employee(db, employee_id=None, username=None, hospital_id=None):
                 """
                 SELECT id, username, role, job_role, full_name, email, phone, department,
                        employee_id, date_joined, status, address, emergency_contact, created_at, access_role, user_type, module_access, doctor_name,
-                   phone_country_code, emergency_contact_country_code
+                   phone_country_code, emergency_contact_country_code, can_edit_bills, can_edit_registration_date
                 FROM users WHERE username = ? AND hospital_id = ?
             """,
                 (username, scoped_hospital_id),
@@ -2296,7 +2296,8 @@ def update_employee(db, employee_id, data, hospital_id=None):
             UPDATE users SET full_name=?, email=?, phone=?, department=?,
                            status=?, address=?, emergency_contact=?, job_role=?, access_role=COALESCE(?, access_role),
                            user_type=COALESCE(?, user_type), module_access=COALESCE(?, module_access),
-                           phone_country_code=?, emergency_contact_country_code=?
+                           phone_country_code=?, emergency_contact_country_code=?,
+                           can_edit_bills=?, can_edit_registration_date=?
             WHERE employee_id=? AND hospital_id=?
         """,
             (
@@ -2313,6 +2314,8 @@ def update_employee(db, employee_id, data, hospital_id=None):
                 json.dumps(data["module_access"], separators=(",", ":")) if "module_access" in data else None,
                 value("phone_country_code"),
                 value("emergency_contact_country_code"),
+                bool(value("can_edit_bills")),
+                bool(value("can_edit_registration_date")),
                 employee_id,
                 scoped_hospital_id,
             ),
@@ -2439,7 +2442,7 @@ def search_employees(db, query, hospital_id=None):
             """
             SELECT id, username, role, job_role, full_name, email, phone, department,
                    employee_id, date_joined, status, address, emergency_contact, created_at, access_role, user_type, module_access, doctor_name,
-                   phone_country_code, emergency_contact_country_code
+                   phone_country_code, emergency_contact_country_code, can_edit_bills, can_edit_registration_date
             FROM users WHERE
             hospital_id = ? AND (full_name LIKE ? OR email LIKE ? OR phone LIKE ? OR employee_id LIKE ?)
             ORDER BY date_joined DESC
@@ -4399,6 +4402,55 @@ def get_invoice_by_id(db, invoice_id):
         )
         return cursor.fetchone()
 
+
+
+def edit_invoice_amounts(db, invoice_id, subtotal, discount, tax):
+    """Corrects a bill's amounts. What has already been settled stays; the balance due is recalculated.
+    Returns (before, after), or None when the bill does not exist. Raises ValueError when not allowed."""
+    try:
+        subtotal, discount, tax = (round(float(v), 2) for v in (subtotal, discount, tax))
+    except (TypeError, ValueError):
+        raise ValueError("Amount, discount and tax must be numbers.")
+    if not all(0 <= v < 1e10 for v in (subtotal, discount, tax)):
+        raise ValueError("Amount, discount and tax cannot be negative.")
+    if discount > subtotal:
+        raise ValueError("Discount cannot exceed the bill amount.")
+    total = round(subtotal - discount + tax, 2)
+    with get_connection(db) as conn:
+        cursor = conn.cursor()
+        cursor.execute("SELECT * FROM invoices WHERE id = ? FOR UPDATE", (invoice_id,))
+        bill = cursor.fetchone()
+        if not bill:
+            return None
+        if str(bill["payment_status"] or "").lower() in ("cancelled", "refunded", "void"):
+            raise ValueError("A cancelled or refunded bill cannot be edited.")
+        cursor.execute("SELECT 1 FROM insurance_claims WHERE invoice_id = ? LIMIT 1", (invoice_id,))
+        if cursor.fetchone():
+            raise ValueError("This bill has an insurance claim, so it cannot be edited.")
+        settled = round(float(bill["total_amount"] or 0) - float(bill["due_amount"] or 0), 2)
+        if total < settled:
+            raise ValueError(f"The new total cannot be less than the ₹{settled:.2f} already paid. Raise a refund first.")
+        due = round(total - settled, 2)
+        status = "paid" if due <= 0 else ("partial" if settled > 0 else "due")
+        cursor.execute(
+            "UPDATE invoices SET subtotal = ?, discount = ?, tax = ?, total_amount = ?, due_amount = ?, payment_status = ? WHERE id = ?",
+            (subtotal, discount, tax, total, due, status, invoice_id),
+        )
+        conn.commit()
+    before = {k: float(bill[k] or 0) for k in ("subtotal", "discount", "tax", "total_amount", "due_amount")}
+    after = {"subtotal": subtotal, "discount": discount, "tax": tax, "total_amount": total, "due_amount": due}
+    return before, after
+
+
+def set_registration_date(db, patient_id, registered_at, hospital_id):
+    """registered_at is hospital-local (IST) "YYYY-MM-DDTHH:MM". Returns False when the patient is unknown."""
+    with get_connection(db) as conn:
+        cursor = conn.cursor()
+        cursor.execute("UPDATE patients SET created_at = ? WHERE patient_id = ? AND hospital_id = ?",
+                       (registered_at, patient_id, hospital_id))
+        updated = cursor.rowcount > 0
+        conn.commit()
+        return updated
 
 
 def update_invoice(db, invoice_id, data):

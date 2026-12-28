@@ -462,7 +462,7 @@ export function Bar({ value, max = 5, color }: { value: number; max?: number; co
 export function Field({ label, children, style }: { label: string; children: ReactNode; style?: CSSProperties }) {
   return (
     <div style={style}>
-      <label style={S.label}>{label}</label>
+      <label style={S.label}>{label.replace(/\s*\*$/, "")}{label.endsWith("*") && <span className="required-star">*</span>}</label>
       {children}
     </div>
   );

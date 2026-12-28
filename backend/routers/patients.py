@@ -2,13 +2,14 @@ import logging
 import csv
 import io
 import os
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from fastapi import APIRouter, Body, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
-from database import get_db
+import security
+from database import get_db, IST_TIMEZONE as IST
 from deps import require_permissions, current_hospital_id, get_current_user
 from access_scope import patient_scope, filter_rows
 from common import rows_to_dicts, row_to_dict, validate_required_fields, log_audit_event, client_ip, normalize_payment_mode
@@ -143,6 +144,32 @@ def patients_next_id(db: Session = Depends(get_db), user: dict = Depends(get_cur
     return {"patient_id": lq.generate_patient_id(db, hospital_id=hospital_id)}
 
 
+def _registration_timestamp(user: dict, value) -> str:
+    """Checks the right to set a registration date and time, and returns it as a hospital-local timestamp."""
+    if "patients.edit_registration_date" not in security.resolve_user_permissions(user):
+        raise HTTPException(status_code=403, detail="You do not have permission to change the registration date and time.")
+    try:
+        chosen = datetime.strptime(str(value)[:16], "%Y-%m-%dT%H:%M")
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Enter a valid registration date and time.")
+    now = datetime.now(IST).replace(tzinfo=None)
+    if chosen > now + timedelta(minutes=5) or chosen.year < 2000:
+        raise HTTPException(status_code=400, detail="Registration date and time cannot be in the future.")
+    return chosen.strftime("%Y-%m-%d %H:%M:00+05:30")
+
+
+@router.put("/patients/{patient_id}/registration-date")
+def patients_set_registration_date(patient_id: str, request: Request, payload: dict = Body(...), db: Session = Depends(get_db),
+                                    user: dict = Depends(require_permissions("patients.write")), hospital_id: int = Depends(current_hospital_id)):
+    patient = _get_patient_or_404(db, patient_id, hospital_id)
+    registered_at = _registration_timestamp(user, payload.get("registered_at"))
+    stored_id = dict(patient)["patient_id"]
+    lq.set_registration_date(db, stored_id, registered_at, hospital_id)
+    log_audit_event(db, user, client_ip(request), "update", "patients", stored_id,
+                    {"registration_date_from": str(dict(patient).get("created_at")), "registration_date_to": registered_at})
+    return {"status": "ok", "registered_at": registered_at}
+
+
 @router.post("/patients")
 def patients_create(request: Request, payload: dict = Body(...), db: Session = Depends(get_db),
                      user: dict = Depends(require_permissions("patients.write")), hospital_id: int = Depends(current_hospital_id)):
@@ -157,6 +184,9 @@ def patients_create(request: Request, payload: dict = Body(...), db: Session = D
             "error": f"Patient already exists with UHID: {duplicate['patient_id']}.",
             "duplicate": row_to_dict(duplicate),
         })
+
+    # Checked before anything is created, so a refused date leaves no half-registered patient.
+    registered_at = _registration_timestamp(user, payload["registered_at"]) if payload.get("registered_at") else None
 
     patient_id = lq.generate_patient_id(db, hospital_id=hospital_id)
 
@@ -194,6 +224,8 @@ def patients_create(request: Request, payload: dict = Body(...), db: Session = D
         "insurance_policy_no": str(payload.get("insurance_policy_no") or "").strip() or None,
     }
     lq.add_patient(db, data, hospital_id=hospital_id)
+    if registered_at:
+        lq.set_registration_date(db, patient_id, registered_at, hospital_id)
     visit_type = str(payload.get("visit_type") or "OP").strip().upper()
     admission_id = lq.add_admission(db, patient_id, "Inpatient registration", hospital_id=hospital_id) if visit_type == "IP" else None
     
@@ -206,7 +238,8 @@ def patients_create(request: Request, payload: dict = Body(...), db: Session = D
             "status": "active"
         })
         
-    log_audit_event(db, user, client_ip(request), "create", "patients", patient_id, {"admission_id": admission_id})
+    log_audit_event(db, user, client_ip(request), "create", "patients", patient_id,
+                    {"admission_id": admission_id, **({"registered_at": registered_at} if registered_at else {})})
     return {"status": "ok", "patient_id": patient_id, "admission_id": admission_id, "encounter_id": encounter_id}
 
 

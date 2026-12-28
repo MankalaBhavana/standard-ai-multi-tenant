@@ -1061,15 +1061,15 @@ export default function PharmacyPurchasesGrn({ setNotice, onNavigate }: Props) {
               <table className="pharmacy-data-table" style={{ width: "100%", minWidth: "1900px", borderCollapse: "collapse", fontSize: "0.8rem" }}>
                 <thead>
                   <tr style={{ borderBottom: "2px solid #e2e8f0", textAlign: "left", color: "#64748b" }}>
-                    <th style={{ padding: "0.5rem", minWidth: "200px", textAlign: "left" }}>Medicine Name *</th>
+                    <th style={{ padding: "0.5rem", minWidth: "200px", textAlign: "left" }}>Medicine Name <span className="required-star">*</span></th>
                     <th style={{ padding: "0.5rem", minWidth: "130px", textAlign: "left" }}>Manufacturer</th>
                     <th style={{ padding: "0.5rem", minWidth: "90px", textAlign: "left" }}>HSN</th>
                     <th style={{ padding: "0.5rem", minWidth: "80px", textAlign: "left" }}>Pack</th>
-                    <th style={{ padding: "0.5rem", minWidth: "140px", textAlign: "left" }}>Unit / Form *</th>
-                    <th style={{ padding: "0.5rem", minWidth: "110px", textAlign: "left" }}>Batch No *</th>
+                    <th style={{ padding: "0.5rem", minWidth: "140px", textAlign: "left" }}>Unit / Form <span className="required-star">*</span></th>
+                    <th style={{ padding: "0.5rem", minWidth: "110px", textAlign: "left" }}>Batch No <span className="required-star">*</span></th>
                     <th style={{ padding: "0.5rem", minWidth: "135px", textAlign: "left" }}>Mfg Date</th>
-                    <th style={{ padding: "0.5rem", minWidth: "135px", textAlign: "left" }}>Expiry Date *</th>
-                    <th style={{ padding: "0.5rem", minWidth: "70px", textAlign: "center" }}>Qty *</th>
+                    <th style={{ padding: "0.5rem", minWidth: "135px", textAlign: "left" }}>Expiry Date <span className="required-star">*</span></th>
+                    <th style={{ padding: "0.5rem", minWidth: "70px", textAlign: "center" }}>Qty <span className="required-star">*</span></th>
                     <th style={{ padding: "0.5rem", minWidth: "60px", textAlign: "center" }}>Free</th>
                     <th style={{ padding: "0.5rem", minWidth: "75px", textAlign: "center" }}>Damaged</th>
                     <th style={{ padding: "0.5rem", minWidth: "85px", textAlign: "right" }}>Rate (₹)</th>
@@ -1873,8 +1873,8 @@ export default function PharmacyPurchasesGrn({ setNotice, onNavigate }: Props) {
                   <thead>
                     <tr style={{ background: "#f1f5f9", textAlign: "left", color: "#475569", borderBottom: "1px solid #cbd5e1" }}>
                       <th style={{ padding: "0.5rem 0.6rem", width: "32px", textAlign: "center" }}>#</th>
-                      <th style={{ padding: "0.5rem 0.6rem" }}>Medicine Name *</th>
-                      <th style={{ padding: "0.5rem 0.6rem", width: "100px", textAlign: "center" }}>Required Qty *</th>
+                      <th style={{ padding: "0.5rem 0.6rem" }}>Medicine Name <span className="required-star">*</span></th>
+                      <th style={{ padding: "0.5rem 0.6rem", width: "100px", textAlign: "center" }}>Required Qty <span className="required-star">*</span></th>
                       <th style={{ padding: "0.5rem 0.6rem", width: "150px" }}>Unit / Form</th>
                       <th style={{ padding: "0.5rem 0.6rem", width: "160px" }}>Item Notes / Specs</th>
                       <th style={{ padding: "0.5rem 0.6rem", width: "36px", textAlign: "center" }}></th>

@@ -131,7 +131,13 @@ ADMIN_PERMISSIONS = {
     "admin.users.roles.manage",
 }
 
-SUPER_ADMIN_PERMISSIONS = ADMIN_PERMISSIONS | {
+# Rights ticked per employee in Employee Management (users column -> permission). Super Admins always hold them.
+EDIT_RIGHTS = {
+    "can_edit_bills": "billing.edit",
+    "can_edit_registration_date": "patients.edit_registration_date",
+}
+
+SUPER_ADMIN_PERMISSIONS = ADMIN_PERMISSIONS | set(EDIT_RIGHTS.values()) | {
     "admin.credentials.issue",
     "admin.credentials.reset",
     "admin.sessions.revoke",
@@ -378,7 +384,8 @@ def resolve_user_profile(user_row: dict) -> dict:
         "access_role": user_row.get("access_role"),
         "user_type": user_type,
         "module_access": module_access,
-        "permissions": get_permissions(user_type, module_access, user_row.get("access_role"), user_row.get("role")),
+        "permissions": sorted(set(get_permissions(user_type, module_access, user_row.get("access_role"), user_row.get("role")))
+                              | {perm for column, perm in EDIT_RIGHTS.items() if user_row.get(column)}),
         "full_name": user_row.get("full_name"),
         "email": user_row.get("email"),
         "phone": user_row.get("phone"),
@@ -547,6 +554,7 @@ def add_employee(db: Session, data: dict, hospital_id: Optional[int] = None) -> 
         phone_country_code=data.get("phone_country_code"),
         emergency_contact_country_code=data.get("emergency_contact_country_code"),
         doctor_name=data.get("doctor_name"),
+        **{column: bool(data.get(column)) for column in EDIT_RIGHTS},
     )
     db.add(user)
     db.commit()
@@ -618,6 +626,8 @@ def signup_employee(db: Session, data: dict, allow_admin_creation: bool = True, 
         "status": "active",
         "address": data.get("address", ""),
         "doctor_name": linked_doctor_name(data.get("job_role"), data.get("doctor_name")),
+        # A public sign-up can never give itself edit rights.
+        **{column: allow_admin_creation and bool(data.get(column)) for column in EDIT_RIGHTS},
     }
 
     try:
@@ -822,6 +832,7 @@ def authenticate(db: Session, username: str, password: str, hospital_id: Optiona
         "full_name": user.full_name, "email": user.email, "phone": user.phone,
         "employee_id": user.employee_id, "status": user.status,
         "job_role": user.job_role, "doctor_name": user.doctor_name,
+        "can_edit_bills": user.can_edit_bills, "can_edit_registration_date": user.can_edit_registration_date,
     })
     profile["id"] = user.id
     profile["hospital_id"] = resolved_hospital_id
@@ -979,6 +990,7 @@ def get_session_user(db: Session, token: Optional[str], extend: bool = True):
         "full_name": user.full_name, "email": user.email, "phone": user.phone,
         "employee_id": user.employee_id, "status": user.status,
         "job_role": user.job_role, "doctor_name": user.doctor_name,
+        "can_edit_bills": user.can_edit_bills, "can_edit_registration_date": user.can_edit_registration_date,
     })
     apply_hospital_modules(profile, getattr(hospital, "enabled_modules", None))
     profile["hospital_id"] = hospital_id

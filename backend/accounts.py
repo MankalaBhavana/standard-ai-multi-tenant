@@ -141,6 +141,7 @@ def profile_for_membership(db: Session, user: Users) -> dict:
         "full_name": user.full_name, "email": user.email, "phone": user.phone,
         "employee_id": user.employee_id, "status": user.status,
         "job_role": user.job_role, "doctor_name": user.doctor_name,
+        "can_edit_bills": user.can_edit_bills, "can_edit_registration_date": user.can_edit_registration_date,
     })
     profile["id"] = user.id
     profile["hospital_id"] = user.hospital_id

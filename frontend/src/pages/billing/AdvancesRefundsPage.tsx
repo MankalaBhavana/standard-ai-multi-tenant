@@ -1185,7 +1185,7 @@ export default function AdvancesRefundsPage({ setNotice, onNavigate, selectedPat
           <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
             <div>
               <label style={{ display: "block", fontSize: "0.8125rem", fontWeight: 600, color: "#475569", marginBottom: "4px" }}>
-                Patient UHID *
+                Patient UHID <span className="required-star">*</span>
               </label>
               <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
                 <input
@@ -1226,7 +1226,7 @@ export default function AdvancesRefundsPage({ setNotice, onNavigate, selectedPat
 
             <div>
               <label style={{ display: "block", fontSize: "0.8125rem", fontWeight: 600, color: "#475569", marginBottom: "4px" }}>
-                Advance Amount (₹) *
+                Advance Amount (₹) <span className="required-star">*</span>
               </label>
               <input
                 type="number"
@@ -1321,7 +1321,7 @@ export default function AdvancesRefundsPage({ setNotice, onNavigate, selectedPat
 
             <div>
               <label style={{ display: "block", fontSize: "0.8125rem", fontWeight: 600, color: "#475569", marginBottom: "4px" }}>
-                {actionModal.type === "reject" ? "Reason for Rejection *" : "Payment Reference / Voucher ID *"}
+                {actionModal.type === "reject" ? "Reason for Rejection" : "Payment Reference / Voucher ID"} <span className="required-star">*</span>
               </label>
               <input
                 type="text"
