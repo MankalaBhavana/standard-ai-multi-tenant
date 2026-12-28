@@ -3,10 +3,12 @@ import { brandTitle, escapeBrandText } from "../lib/branding";
 import type { CSSProperties, Dispatch, SetStateAction } from "react";
 import { Button, Card, CardContent, CardHeader, CardTitle, Modal } from "../components/ui";
 import { apiFetch, reportError } from "../lib/api";
-import { DonutChart, PieChart, BarChart, HorizontalBar } from "../components/charts";
+import { DonutChart, PieChart, BarChart } from "../components/charts";
 import { toIsoDate, parseIsoDate } from "../components/DateCalendarPicker";
 import { printViaIframe } from "../lib/printViaIframe";
 import type { Notice, HospitalSummary, DashboardAnalytics } from "../types";
+import type { IconType } from "react-icons";
+import { MdOutlineBarChart, MdOutlineBed, MdOutlineBiotech, MdOutlineMedication, MdOutlinePersonAdd } from "react-icons/md";
 
 type Props = {
   setNotice: Dispatch<SetStateAction<Notice | null>>;
@@ -142,6 +144,7 @@ const kpiBadgeStyle = (bg: string, color: string): CSSProperties => ({ backgroun
 const kpiValueStyle: CSSProperties = { fontSize: "19px", lineHeight: 1.25, fontWeight: 800, color: "#0f172a", marginTop: "3px" };
 
 type KpiTileProps = {
+  icon: IconType;
   label: string;
   badgeText: string;
   badgeBg: string;
@@ -153,7 +156,7 @@ type KpiTileProps = {
 };
 
 /** One tile in the top KPI highlight strip (revenue, bed occupancy, pharmacy, lab). */
-function KpiTile({ label, badgeText, badgeBg, badgeColor, value, footnote, footnoteColor = "#94a3b8", onClick }: KpiTileProps) {
+function KpiTile({ icon: Icon, label, badgeText, badgeBg, badgeColor, value, footnote, footnoteColor = "#94a3b8", onClick }: KpiTileProps) {
   return (
     <div
       className={onClick ? "analysis-kpi-tile analysis-kpi-tile--clickable" : "analysis-kpi-tile"}
@@ -164,9 +167,12 @@ function KpiTile({ label, badgeText, badgeBg, badgeColor, value, footnote, footn
       title={onClick ? "Click to see the records" : undefined}
     >
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "6px" }}>
-        <span style={kpiLabelStyle}>{label}</span>
+        <span aria-hidden="true" style={{ display: "inline-flex", flexShrink: 0, alignItems: "center", justifyContent: "center", width: "30px", height: "30px", borderRadius: "8px", background: badgeBg, color: badgeColor }}>
+          <Icon size={17} />
+        </span>
         <span style={kpiBadgeStyle(badgeBg, badgeColor)}>{badgeText}</span>
       </div>
+      <span style={{ ...kpiLabelStyle, display: "block", marginTop: "8px" }}>{label}</span>
       <div style={kpiValueStyle}>{value}</div>
       <span style={{ display: "block", marginTop: "2px", fontSize: "11px", lineHeight: 1.35, color: footnoteColor, fontWeight: footnoteColor === "#94a3b8" ? 400 : 600 }}>{footnote}</span>
     </div>
@@ -446,6 +452,7 @@ export default function AnalysisPage({ setNotice, onNavigate, hospitalSummary, d
       {/* KPI Highlight Strip */}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 165px), 1fr))", gap: "12px", marginBottom: "18px" }}>
         <KpiTile
+          icon={MdOutlineBarChart}
           label={`Gross Revenue (${range.short})`}
           badgeText={range.short}
           badgeBg="#ccfbf1"
@@ -455,6 +462,7 @@ export default function AnalysisPage({ setNotice, onNavigate, hospitalSummary, d
           onClick={() => void showRevenueBreakdown()}
         />
         <KpiTile
+          icon={MdOutlinePersonAdd}
           label="New Visits"
           badgeText={range.short}
           badgeBg="#e0f2fe"
@@ -464,6 +472,7 @@ export default function AnalysisPage({ setNotice, onNavigate, hospitalSummary, d
           onClick={() => void showRecords("new_visits", `${range.from}|${range.to}`)}
         />
         <KpiTile
+          icon={MdOutlineBed}
           label="Bed Occupancy (now)"
           badgeText={bedBadge}
           badgeBg="#eff6ff"
@@ -474,6 +483,7 @@ export default function AnalysisPage({ setNotice, onNavigate, hospitalSummary, d
           onClick={() => void showRecords("beds", "")}
         />
         <KpiTile
+          icon={MdOutlineMedication}
           label={`Pharmacy Sales (${range.short})`}
           badgeText="Pharmacy"
           badgeBg="#fef3c7"
@@ -483,6 +493,7 @@ export default function AnalysisPage({ setNotice, onNavigate, hospitalSummary, d
           onClick={() => void showRevenueDetails("pharmacy")}
         />
         <KpiTile
+          icon={MdOutlineBiotech}
           label={`Lab & Diagnostics (${range.short})`}
           badgeText="Diagnostics"
           badgeBg="#f3e8ff"
@@ -572,18 +583,27 @@ export default function AnalysisPage({ setNotice, onNavigate, hospitalSummary, d
             <Card className="panel" style={{ gridColumn: "1 / -1" }}>
               <CardHeader><CardTitle>Operations Still Open — {range.label}</CardTitle></CardHeader>
               <CardContent>
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 260px), 1fr))", gap: "16px 28px" }}>
-                  {operationsRows.map((r) => (
-                    <HorizontalBar
-                      key={r.key}
-                      label={r.label}
-                      value={r.completed}
-                      max={r.count}
-                      color={r.completed === r.count ? "#16a34a" : "#f59e0b"}
-                      valueLabel={`${r.completed}/${r.count} completed`}
-                      onClick={() => { if (r.key === "payments") void showPaymentMode("all", "All payment"); else void showRecords("ops", r.key); }}
-                    />
-                  ))}
+                <div className="an-op-grid">
+                  {operationsRows.map((r) => {
+                    const pending = Math.max(r.count - r.completed, 0);
+                    const pct = r.count > 0 ? Math.min(100, Math.round((r.completed / r.count) * 100)) : 0;
+                    return (
+                      <button
+                        key={r.key}
+                        type="button"
+                        className="an-op-tile"
+                        title="Click to see the records"
+                        onClick={() => void showRecords("ops", r.key)}
+                      >
+                        <span className="an-op-label">{r.label}</span>
+                        <span className="an-op-row">
+                          <span className="an-op-count"><strong>{r.completed}</strong> / {r.count} completed</span>
+                          <span className={pending ? "an-op-chip an-op-chip--pending" : "an-op-chip"}>{pending ? `${pending} pending` : "All done"}</span>
+                        </span>
+                        <span className="an-op-track"><span style={{ width: `${pct}%`, background: pending ? "#f59e0b" : "#16a34a" }} /></span>
+                      </button>
+                    );
+                  })}
                 </div>
               </CardContent>
             </Card>
@@ -702,7 +722,7 @@ export default function AnalysisPage({ setNotice, onNavigate, hospitalSummary, d
                         style={{ borderTop: "1px solid #f1f5f9", cursor: drill.onRow ? "pointer" : undefined }}
                       >
                         {row.map((cell, ci) => (
-                          <td key={ci} style={{ padding: "7px 10px", textAlign: MONEY_COLUMN.test(drill.columns[ci] || "") ? "right" : "left", fontWeight: MONEY_COLUMN.test(drill.columns[ci] || "") ? 700 : 400 }}>
+                          <td key={ci} style={{ padding: "7px 10px", textAlign: MONEY_COLUMN.test(drill.columns[ci] || "") ? "right" : "left", fontWeight: MONEY_COLUMN.test(drill.columns[ci] || "") || cell === "Pending" ? 700 : 400, color: cell === "Pending" ? "#b45309" : undefined }}>
                             {MONEY_COLUMN.test(drill.columns[ci] || "") && typeof cell === "number" ? formatINR(cell) : (cell === "" ? "—" : cell)}
                           </td>
                         ))}

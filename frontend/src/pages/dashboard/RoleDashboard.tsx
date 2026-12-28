@@ -67,7 +67,7 @@ type Props = {
   canOpenPage?: (page: string) => boolean;
 };
 
-const AUTO_REFRESH_MS = 60_000;
+const AUTO_REFRESH_MS = 10_000;
 
 const ACCENTS: Record<string, string> = {
   indigo: "linear-gradient(135deg,#6366f1,#8b5cf6)",

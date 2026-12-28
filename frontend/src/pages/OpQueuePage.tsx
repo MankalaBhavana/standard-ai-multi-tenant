@@ -8,6 +8,7 @@ import OpQueueTvDisplay from "./OpQueueTvDisplay";
 import PrescriptionSheet from "../components/PrescriptionSheet";
 import { useBranding } from "../lib/branding";
 import { printViaIframe } from "../lib/printViaIframe";
+import { useLiveRefresh } from "../lib/useLiveRefresh";
 
 type Props = {
   setNotice: Dispatch<SetStateAction<Notice | null>>;
@@ -204,10 +205,14 @@ export default function OpQueuePage({ setNotice, onOpenPatient, scopedDoctor }: 
 
   // Real backend sync -- the queue is driven entirely by real appointments
   // for the selected date, never left on the fake seed once this resolves.
+  // Only the newest request may update the queue (an older date's reply can arrive late).
+  const queueRequest = useRef(0);
   const fetchLiveAppointments = async (dateOverride?: string) => {
+    const request = ++queueRequest.current;
     const targetDate = dateOverride || selectedDate;
     try {
       const data = await apiFetch<{ appointments?: Array<any> }>(`/api/appointments?date=${targetDate}`);
+      if (request !== queueRequest.current) return;
       // Emergency and Inpatient (IP) pre-admission appointments share this
       // same endpoint but belong to the Emergency Worklist / IPD Admission
       // modules, not the OP queue -- exclude them here rather than filtering
@@ -254,6 +259,9 @@ export default function OpQueuePage({ setNotice, onOpenPatient, scopedDoctor }: 
       // Keep whatever was already shown (e.g. offline) rather than blocking the page.
     }
   };
+
+  // Picks up changes made by other users (e.g. a doctor completing a consultation).
+  useLiveRefresh(() => fetchLiveAppointments());
 
   useEffect(() => {
     void fetchLiveAppointments(selectedDate);

@@ -27,6 +27,7 @@ Hospital management software for outpatient, emergency, inpatient, diagnostics, 
 
 ### Queue Management
 - Outpatient queue tracking by status
+- The queue updates on its own within a few seconds, so a consultation started or completed by one user shows on other users' screens without reloading the page
 - TV display for the waiting area
 
 ### Doctor Prescription

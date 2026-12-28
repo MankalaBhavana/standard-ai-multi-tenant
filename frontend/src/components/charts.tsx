@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import type { CSSProperties } from "react";
 
 export type ChartSlice = {
   label: string;
@@ -251,95 +250,60 @@ export function BarChart({
   const dense = data.length > 8;
   const labelRoom = dense ? Math.min(54, 14 + Math.max(...data.map((d) => d.label.length)) * 5.5) : 0;
 
+  // Each column is a plot area above a fixed-height label row, so every bar shares one baseline and no label is clipped.
+  const labelHeight = dense ? labelRoom : 18;
+  const valueRoom = 20;
+
   return (
-    <div style={{ position: "relative", height: height + labelRoom, paddingBottom: "10px", borderBottom: "1px solid #e2e8f0" }}>
-      <div style={{ position: "absolute", inset: "0 0 10px 0", pointerEvents: "none" }}>
+    <div style={{ position: "relative", height: height + labelRoom + valueRoom }}>
+      <div style={{ position: "absolute", left: 0, right: 0, top: valueRoom, bottom: labelHeight + 8, pointerEvents: "none", borderBottom: "1px solid #cbd5e1" }}>
         {gridLines.map((g) => (
           <div key={g} style={{ position: "absolute", left: 0, right: 0, bottom: `${g * 100}%`, borderTop: "1px dashed #eef1f5" }} />
         ))}
       </div>
-      <div style={{ position: "relative", display: "flex", alignItems: "flex-end", gap: "clamp(3px, 1vw, 10px)", height: "100%" }}>
+      <div style={{ position: "relative", display: "flex", gap: "clamp(3px, 1vw, 10px)", height: "100%" }}>
         {data.map((d, i) => {
           const pct = Math.min(100, Math.max(d.value > 0 ? 3 : 0, (d.value / max) * 100));
           return (
             <div
               key={i}
-              style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", height: "100%", justifyContent: "flex-end", minWidth: 0, cursor: onSelect ? "pointer" : undefined }}
+              style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", height: "100%", minWidth: 0, cursor: onSelect ? "pointer" : undefined }}
               onClick={onSelect ? () => onSelect(i) : undefined}
               title={onSelect ? "Click to see the records" : undefined}
             >
-              <div style={{ fontSize: "10.5px", fontWeight: 700, color: "#334155", marginBottom: "5px" }}>{d.value > 0 ? formatValue(d.value) : ""}</div>
-              <div
-                className="hosp-chart-bar"
-                style={{
-                  width: "100%",
-                  maxWidth: "26px",
-                  height: grown ? `${pct}%` : "0%",
-                  borderRadius: "3px 3px 1px 1px",
-                  background: barColor,
-                  transition: `height 450ms ${EASE}`,
-                }}
-                title={`${d.label}: ${formatValue(d.value)}`}
-              />
+              <div style={{ position: "relative", flex: 1, width: "100%", marginTop: valueRoom }}>
+                <div style={{ position: "absolute", left: 0, right: 0, bottom: `calc(${grown ? pct : 0}% + 4px)`, textAlign: "center", fontSize: "12px", fontWeight: 700, color: d.value > 0 ? "#1e293b" : "#94a3b8", transition: `bottom 450ms ${EASE}` }}>
+                  {d.value > 0 ? formatValue(d.value) : dense ? "" : formatValue(0)}
+                </div>
+                <div
+                  className="hosp-chart-bar"
+                  style={{
+                    position: "absolute",
+                    bottom: 0,
+                    left: 0,
+                    right: 0,
+                    margin: "0 auto",
+                    maxWidth: dense ? "26px" : "40px",
+                    height: grown ? `${pct}%` : "0%",
+                    borderRadius: "4px 4px 0 0",
+                    background: barColor,
+                    transition: `height 450ms ${EASE}`,
+                  }}
+                  title={`${d.label}: ${formatValue(d.value)}`}
+                />
+              </div>
               {dense ? (
-                <div style={{ height: labelRoom, marginTop: "6px", fontSize: "11px", color: "#334155", fontWeight: 600, whiteSpace: "nowrap", writingMode: "vertical-rl", transform: "rotate(180deg)", textAlign: "right" }}>
+                <div style={{ height: labelHeight, marginTop: "8px", fontSize: "11px", color: "#334155", fontWeight: 600, whiteSpace: "nowrap", writingMode: "vertical-rl", transform: "rotate(180deg)", textAlign: "right" }}>
                   {d.label}
                 </div>
               ) : (
-                <div style={{ fontSize: "11px", color: "#334155", marginTop: "6px", fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: "100%" }}>
+                <div style={{ height: labelHeight, lineHeight: `${labelHeight}px`, marginTop: "8px", fontSize: "12px", color: "#334155", fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: "100%" }}>
                   {d.label}
                 </div>
               )}
             </div>
           );
         })}
-      </div>
-    </div>
-  );
-}
-
-/** A single labeled horizontal progress/occupancy bar -- flat fill, no glow. */
-export function HorizontalBar({
-  label,
-  value,
-  max,
-  color = "#1B3B5A",
-  valueLabel,
-  style,
-  onClick,
-}: {
-  label: string;
-  value: number;
-  max: number;
-  color?: string;
-  valueLabel?: string;
-  style?: CSSProperties;
-  onClick?: () => void;
-}) {
-  const [grown, setGrown] = useState(false);
-  useEffect(() => {
-    setGrown(false);
-    const t = window.setTimeout(() => setGrown(true), 20);
-    return () => window.clearTimeout(t);
-  }, [value, max]);
-
-  const pct = max > 0 ? Math.min(100, Math.round((value / max) * 100)) : 0;
-  return (
-    <div style={{ ...style, cursor: onClick ? "pointer" : undefined }} onClick={onClick} title={onClick ? "Click to see the records" : undefined}>
-      <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "4px 8px", fontSize: "12.5px", marginBottom: "6px" }}>
-        <strong style={{ color: "#1e293b" }}>{label}</strong>
-        <span style={{ color: "#64748b" }}>{valueLabel ?? `${value}/${max} (${pct}%)`}</span>
-      </div>
-      <div style={{ height: "7px", background: "#eef1f5", borderRadius: "3px", overflow: "hidden" }}>
-        <div
-          style={{
-            height: "100%",
-            width: grown ? `${pct}%` : "0%",
-            background: color,
-            borderRadius: "3px",
-            transition: `width 450ms ${EASE}`,
-          }}
-        />
       </div>
     </div>
   );

@@ -14,6 +14,7 @@ import { useBranding } from "../lib/branding";
 import PrescriptionSheet from "../components/PrescriptionSheet";
 import type { PrescriptionSheetOpts } from "../components/PrescriptionSheet";
 import { buildHospaiPrintFooterCss } from "../lib/printViaIframe";
+import { useLiveRefresh } from "../lib/useLiveRefresh";
 
 type Props = {
   setNotice: Dispatch<SetStateAction<Notice | null>>;
@@ -842,10 +843,14 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
   }, [scopedDoctor, scheduleDepartments]);
 
   // Fetch live queue from backend
-  const fetchLiveQueue = async () => {
-    setLoadingQueue(true);
+  // Only the newest request may update the queue (an older date's reply can arrive late).
+  const queueRequest = useRef(0);
+  const fetchLiveQueue = async (background = false) => {
+    const request = ++queueRequest.current;
+    if (!background) setLoadingQueue(true);
     try {
       const data = await apiFetch<{ appointments?: Array<any> }>(`/api/appointments?date=${selectedDate}`);
+      if (request !== queueRequest.current) return;
       const appointments = (data?.appointments || []).filter((a) => {
         const vt = String(a.visit_type || "").trim().toLowerCase();
         return vt !== "emergency" && vt !== "ip";
@@ -897,12 +902,8 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
       setDoctorsList(Array.from(docs).filter(Boolean).sort());
 
       // If active patient exists, update their status reference from the freshly fetched appointments
-      if (activeQueueItem) {
-        const updatedActive = mapped.find((item) => item.appointmentId === activeQueueItem.appointmentId);
-        if (updatedActive) {
-          setActiveQueueItem(updatedActive);
-        }
-      }
+      setActiveQueueItem((active) =>
+        active ? mapped.find((item) => item.appointmentId === active.appointmentId) || active : active);
     } catch (err) {
       // keep existing queue
     } finally {
@@ -913,6 +914,9 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
   useEffect(() => {
     void fetchLiveQueue();
   }, [selectedDate]);
+
+  // Picks up consultations started or finished elsewhere without a page reload.
+  useLiveRefresh(() => fetchLiveQueue(true));
 
   // Also pre-fetch common inventory medicines if available
   const [pharmacyMeds, setPharmacyMeds] = useState<{ medicine_name?: string; brand_name?: string }[]>([]);
@@ -2123,7 +2127,7 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
 
             <button
               type="button"
-              onClick={fetchLiveQueue}
+              onClick={() => void fetchLiveQueue()}
               disabled={loadingQueue}
               title="Refresh Queue"
               className="doctor-rx-queue-icon-btn"

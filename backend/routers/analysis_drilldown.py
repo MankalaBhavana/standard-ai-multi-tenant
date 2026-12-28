@@ -61,6 +61,12 @@ def _result(title, columns, rows, note=None):
     return {"title": title, "columns": columns, "rows": [[_fmt(c) for c in r] for r in rows], "count": len(rows), "note": note}
 
 
+def _progress_note(rows):
+    """'2 pending, 6 completed.' for rows whose first column is Pending / Completed."""
+    pending = sum(1 for r in rows if r[0] == "Pending")
+    return f"{pending} pending, {len(rows) - pending} completed."
+
+
 def _fetch(cursor, sql, params=()):
     cursor.execute(sql, tuple(params))
     return [list(r) for r in cursor.fetchall()]
@@ -269,18 +275,35 @@ def analysis_drilldown(kind: str, key: str = "", date_from: str | None = None, d
             raise HTTPException(status_code=400, detail="Unknown visit type.")
 
         if kind == "ops":
+            # Pending records come first, so they are visible without scrolling (and survive the row limit).
             which = key.strip().lower()
             if which == "queue":
-                rows = _fetch(cursor, f"""SELECT a.token_no, a.patient_id, a.patient_name, a.doctor_name, a.department, a.appointment_date, a.status
+                done = "LOWER(COALESCE(a.status, '')) IN ('completed', 'finished', 'consulted', 'done')"
+                rows = _fetch(cursor, f"""SELECT CASE WHEN {done} THEN 'Completed' ELSE 'Pending' END, a.token_no, a.patient_id, a.patient_name, a.doctor_name, a.department, a.appointment_date, a.status
                                           FROM appointments a WHERE DATE(COALESCE(a.appointment_date, a.created_at)) BETWEEN ? AND ?
-                                          ORDER BY a.appointment_date DESC LIMIT {LIMIT}""", (start, end))
-                return _result(f"Consultations {span}", ["Token", "UHID", "Patient", "Doctor", "Department", "Appointment", "Status"], rows,
-                               note="Completed = consultation finished; every other status is still pending.")
+                                          ORDER BY CASE WHEN {done} THEN 1 ELSE 0 END, a.appointment_date DESC LIMIT {LIMIT}""", (start, end))
+                return _result(f"Consultations {span}", ["Result", "Token", "UHID", "Patient", "Doctor", "Department", "Appointment", "Status"], rows,
+                               note=_progress_note(rows) + " Completed = consultation finished; every other status is still pending.")
             if which == "billing":
-                rows = _fetch(cursor, f"""SELECT i.invoice_no, i.patient_id, {_name()}, i.module, i.total_amount, i.paid_amount, i.due_amount, i.payment_status, i.created_at
+                done = "(LOWER(COALESCE(i.payment_status, '')) = 'paid' OR COALESCE(i.paid_amount, 0) > 0)"
+                rows = _fetch(cursor, f"""SELECT CASE WHEN {done} THEN 'Completed' ELSE 'Pending' END, i.invoice_no, i.patient_id, {_name()}, i.module, i.total_amount, i.paid_amount, i.due_amount, i.payment_status, i.created_at
                                           FROM invoices i LEFT JOIN patients p ON p.patient_id = i.patient_id
-                                          WHERE DATE(i.created_at) BETWEEN ? AND ? ORDER BY i.created_at DESC LIMIT {LIMIT}""", (start, end))
-                return _result(f"Invoices raised {span}", ["Invoice", "UHID", "Patient", "Module", "Total", "Paid", "Due", "Status", "Created"], rows)
+                                          WHERE DATE(i.created_at) BETWEEN ? AND ?
+                                          ORDER BY CASE WHEN {done} THEN 1 ELSE 0 END, i.created_at DESC LIMIT {LIMIT}""", (start, end))
+                return _result(f"Invoices raised {span}", ["Result", "Invoice", "UHID", "Patient", "Module", "Total", "Paid", "Due", "Status", "Created"], rows,
+                               note=_progress_note(rows) + " Pending = nothing paid on the invoice yet.")
+            if which == "payments":
+                # The same two lists the "completed / total" figure is counted from.
+                dues = revenue_details.due_entries(db, start, end)
+                paid = revenue_details.collection_entries(db, start, "range", end)
+                rows = [[result, e["at"], e["patient_name"], e["patient_id"], e["reference"], mode, e["amount"]]
+                        for result, entries in (("Pending", dues), ("Completed", paid))
+                        for e in entries
+                        for mode in ["" if result == "Pending" else str(e.get("mode") or "").upper()]]
+                pending_total = sum(e["amount"] for e in dues)
+                paid_total = sum(e["amount"] for e in paid)
+                return _result(f"Payments collected and pending {span}", ["Result", "Date / time", "Patient", "UHID", "Reference", "Mode", "Amount"], rows,
+                               note=f"Pending: {len(dues)} (Rs. {pending_total:,.2f}). Collected: {len(paid)} (Rs. {paid_total:,.2f}).")
             raise HTTPException(status_code=400, detail="Unknown operations figure.")
 
     raise HTTPException(status_code=400, detail="Unknown drill-down.")
