@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { brandTitle, titleWeight, escapeBrandText } from "../lib/branding";
 import type { Dispatch, SetStateAction } from "react";
-import { Button, Card, CardContent, CardHeader, CardTitle, Modal } from "../components/ui";
+import { Button, Modal } from "../components/ui";
 import { API_BASE } from "../lib/constants";
 import { downloadPDF, printPDF, exportPDF, generateClientPdf, generatePDFBlob } from "../lib/exportService";
 import type { StandardPdfPayload } from "../lib/exportService";
@@ -13,12 +13,21 @@ import { printViaIframe } from "../lib/printViaIframe";
 import { apiFetch, reportError } from "../lib/api";
 import { buildPrintDocumentHtml } from "../lib/printTemplates";
 import DateCalendarPicker, { toIsoDate, parseIsoDate } from "../components/DateCalendarPicker";
-import { KpiCard } from "../components/DashboardWidgets";
+import MetricCard from "../components/MetricCard";
+import { MdOutlineAssignment, MdOutlineBarChart, MdOutlineBed, MdOutlineBiotech, MdOutlineEventRepeat, MdOutlineMedication, MdOutlinePersonAdd, MdOutlineSchedule } from "react-icons/md";
 import QuickActions from "../components/QuickActions";
 import { brandSystemLabel } from "../lib/branding";
 import SnapshotIcon, { paymentIconFor } from "../components/SnapshotIcons";
 import type { SnapshotIconName } from "../components/SnapshotIcons";
 import RoleDashboard, { isExecutiveDashboardUser } from "./dashboard/RoleDashboard";
+
+const SNAPSHOT_TONES: Partial<Record<SnapshotIconName, "amber" | "green" | "blue" | "teal">> = {
+  receipt: "amber", pill: "green", flask: "green", calendar: "blue", clock: "amber",
+  stethoscope: "teal", cash: "green", card: "blue", qr: "teal", bank: "blue", wallet: "amber",
+};
+const PAYMENT_HINTS: Partial<Record<SnapshotIconName, string>> = {
+  cash: "Counter receipts", card: "POS & debit/credit", qr: "Instant QR & VPA",
+};
 
 type RevenueBreakdown = {
   date: string; period: "today" | "month"; total: number; collected: number; outstanding: number;
@@ -508,6 +517,8 @@ function ExecutiveDashboard({
   // Derived values
   const dailyOp = hospitalSummary?.ip_op_counts?.daily_op || 0;
   const dailyIp = hospitalSummary?.ip_op_counts?.daily_ip || 0;
+  // When the figures on screen were last fetched.
+  const summaryLoadedAt = useMemo(() => new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }), [hospitalSummary]);
   const monthlyRevenue = hospitalSummary?.revenue?.monthly_total ?? hospitalSummary?.revenue?.total ?? 0;
   const todayRevenue = hospitalSummary?.revenue?.today_total ?? 0;
   const dueRevenue = hospitalSummary?.revenue?.due || 0;
@@ -939,78 +950,79 @@ function ExecutiveDashboard({
         </div>
       </div>
       {/* KPI Row */}
-      <div className="hosp-kpi-row">
-        <KpiCard
-          icon={<svg viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></svg>}
+      <section className="hmc-grid" aria-label="Hospital key metrics">
+        <MetricCard
+          tone="blue"
+          icon={MdOutlinePersonAdd}
           label={dashboardDate === todayIso ? "Today's Registrations" : "Registrations"}
           value={selectedDateRegistrationCount}
           sub={dashboardDate === todayIso ? "New patient registrations today" : `New registrations for ${currentDateLabel}`}
-          iconBg="linear-gradient(135deg,#6366f1,#8b5cf6)"
           onClick={() => { setVisitModalTab("all"); setTodayPatientsOpen(true); }}
-          extra={
-            <div className="hosp-kpi-visit-breakdown">
-              <div className="hosp-kpi-breakdown-row" title={`Revisits on ${currentDateLabel}`}>
-                <span className="hosp-kpi-chip chip-revisit">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="hosp-chip-icon"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
-                  Revisits
-                </span>
-                <span className="hosp-kpi-chip-val">{selectedDateRevisitCount}</span>
-              </div>
-              <div className="hosp-kpi-breakdown-row" title={`Follow-up visits on ${currentDateLabel}`}>
-                <span className="hosp-kpi-chip chip-followup">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="hosp-chip-icon"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
-                  Follow-ups
-                </span>
-                <span className="hosp-kpi-chip-val">{selectedDateFollowUpCount}</span>
-              </div>
-            </div>
+          footer={
+            <>
+              <span className="hmc-pair" title={`Revisits on ${currentDateLabel}`}>
+                <span className="hmc-chip hmc-chip--blue"><MdOutlineEventRepeat aria-hidden="true" />Revisits</span>
+                <strong>{selectedDateRevisitCount}</strong>
+              </span>
+              <span className="hmc-pair" title={`Follow-up visits on ${currentDateLabel}`}>
+                <span className="hmc-chip hmc-chip--amber"><MdOutlineAssignment aria-hidden="true" />Follow-ups</span>
+                <strong>{selectedDateFollowUpCount}</strong>
+              </span>
+            </>
           }
         />
-        <KpiCard
-          icon={<svg viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M2 4v16" /><path d="M2 8h18a2 2 0 0 1 2 2v10" /><path d="M2 17h20" /><path d="M6 8v9" /></svg>}
+        <MetricCard
+          tone="teal"
+          icon={MdOutlineBed}
           label="Bed Occupancy"
-          value={`${bedOccupied} / ${bedCapacity} Beds`}
-          sub={`${bedOccupancyRate}% Occupied (${bedAvailable} Free)`}
-          iconBg="linear-gradient(135deg,#1E4E79,#1B3B5A)"
+          value={<>{bedOccupied} / {bedCapacity} <small>Beds</small></>}
+          sub="Active inpatient ward capacity"
           onClick={() => setBedOccupancyModalOpen(true)}
-          extra={
-            <div className="hosp-bed-progress-wrap">
-              <div className="hosp-bed-progress-track" role="progressbar" aria-valuenow={Number(bedOccupancyRate) || 0} aria-valuemin={0} aria-valuemax={100}>
-                <div className="hosp-bed-progress-fill" style={{ width: `${Math.min(100, Math.max(0, Number(bedOccupancyRate) || 0))}%` }} />
-              </div>
-              <div className="hosp-bed-badges">
-                <span className="hosp-bed-badge-warn">{bedOccupancyRate}% Occupied</span>
-                <span className="hosp-bed-badge-ok">{bedAvailable} Free</span>
-              </div>
-            </div>
+          footer={
+            <span className="hmc-occupancy">
+              <span className="hmc-track" role="progressbar" aria-label="Bed occupancy rate" aria-valuenow={Number(bedOccupancyRate) || 0} aria-valuemin={0} aria-valuemax={100}>
+                <span style={{ width: `${Math.min(100, Math.max(0, Number(bedOccupancyRate) || 0))}%` }} />
+              </span>
+              <span className="hmc-between">
+                <span className="hmc-chip hmc-chip--amber">{bedOccupancyRate}% Occupied</span>
+                <span className="hmc-chip hmc-chip--green">{bedAvailable} Free</span>
+              </span>
+            </span>
           }
         />
-        <KpiCard
-          icon={<svg viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><path d="M12 6v6l4 2" /></svg>}
+        <MetricCard
+          tone="amber"
+          icon={MdOutlineSchedule}
           label={selectedDateRevenueLabel}
           value={selectedDateRevenueValue}
           sub={selectedDateRevenueSub}
-          iconBg="linear-gradient(135deg,#f59e0b,#d97706)"
           onClick={() => setRevenuePopup("today")}
+          footer={
+            <span className="hmc-between">
+              <span className="hmc-live"><i aria-hidden="true" />{dashboardDateIsToday ? "Live daily billing" : "Daily billing"}</span>
+              <span className="hmc-muted">{dashboardDateIsToday ? `Updated ${summaryLoadedAt}` : currentDateLabel}</span>
+            </span>
+          }
         />
-        <KpiCard
-          icon={<svg viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 19V5" /><path d="M4 19h16" /><path d="M8 16v-5" /><path d="M12 16V8" /><path d="M16 16v-3" /></svg>}
+        <MetricCard
+          tone="amber"
+          icon={MdOutlineBarChart}
           label="Monthly Revenue"
           value={formatCurrency(monthlyRevenue)}
           sub="Live monthly invoice total"
-          iconBg="linear-gradient(135deg,#10b981,#059669)"
           onClick={() => setRevenuePopup("monthly")}
         />
-        <KpiCard
-          icon={<svg viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z" /><path d="m8.5 8.5 7 7" /></svg>}
+        <MetricCard
+          tone="green"
+          icon={MdOutlineMedication}
           label="Pharmacy Revenue"
           value={formatCurrency(pharmacyIncome)}
           sub={dashboardDateIsToday ? "Today's dispensing" : `Pharmacy for ${currentDateLabel}`}
-          iconBg="linear-gradient(135deg,#0d9488,#0f766e)"
           onClick={() => setRevenuePopup("pharmacy")}
         />
-        <KpiCard
-          icon={<svg viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M10 3v5l-5.5 9.5A2 2 0 0 0 6.2 21h11.6a2 2 0 0 0 1.7-3.5L14 8V3" /><path d="M8.5 13h7" /></svg>}
+        <MetricCard
+          tone="green"
+          icon={MdOutlineBiotech}
           label="Lab Revenue"
           value={formatCurrency(diagIncome)}
           sub={
@@ -1018,10 +1030,9 @@ function ExecutiveDashboard({
               ? `Collected: ${formatCurrency(hospitalSummary.revenue.module_breakdown.today.lab_collected)}`
               : "Today's diagnostics"
           }
-          iconBg="linear-gradient(135deg,#3b82f6,#2563eb)"
           onClick={() => setRevenuePopup("lab")}
         />
-      </div>
+      </section>
 
       {/* Row 2: Quick Actions */}
       <QuickActions
@@ -1042,20 +1053,23 @@ function ExecutiveDashboard({
       />
 
       {/* Row 3: Revenue Snapshot | Payment Summary */}
-      <div className="hosp-row-4col hosp-row-snap">
+      <section className="hps-grid" aria-label="Revenue and payment summary">
         {/* Revenue Snapshot */}
-        <Card className="panel hosp-section-card hosp-snap">
-          <CardHeader style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <CardTitle>Revenue Snapshot (Today)</CardTitle>
-            <button className="hosp-view-all" onClick={() => setRevenuePopup("today")}>View All</button>
-          </CardHeader>
-          <CardContent>
-            <div className="hosp-rev-list">
+        <article className="hps-card">
+          <div>
+            <header className="hps-head">
+              <span className="hps-title">
+                <span className="hps-icon hps-tone--amber"><SnapshotIcon name="wallet" size={17} /></span>
+                <h2>Revenue Snapshot (Today)</h2>
+              </span>
+              <button type="button" className="hps-link" onClick={() => setRevenuePopup("today")}>View All ›</button>
+            </header>
+            <div className="hps-list">
               {revenueSnapshotData.map((row) => (
                 <button
                   key={row.label}
                   type="button"
-                  className="hosp-rev-row hosp-table-click"
+                  className={`hps-row hps-tone--${SNAPSHOT_TONES[row.glyph] || "teal"}`}
                   onClick={() => {
                     if (row.label.includes("Pending")) {
                       openPayDuesModal();
@@ -1073,74 +1087,84 @@ function ExecutiveDashboard({
                   }}
                   title={`Click to view ${row.label} details`}
                 >
-                  <span className={`hosp-rev-icon hosp-rev-icon--${row.glyph}`}><SnapshotIcon name={row.glyph} /></span>
-                  <span className="hosp-rev-label">{row.label}</span>
-                  <span className="hosp-rev-value">{formatCurrency(row.value)}</span>
+                  <span className="hps-icon"><SnapshotIcon name={row.glyph} size={17} /></span>
+                  <span className="hps-label">{row.label}</span>
+                  <span className={Number(row.value) ? "hps-value" : "hps-value hps-value--zero"}>{formatCurrency(row.value)}</span>
                 </button>
               ))}
             </div>
-            <button
-              type="button"
-              className="hosp-rev-total-row hosp-table-click"
-              style={{ width: "100%", background: "none", border: "none", cursor: "pointer", textAlign: "left" }}
-              onClick={() => setRevenuePopup("monthly")}
-              title="Click to view monthly revenue details"
-            >
+          </div>
+          <div className="hps-foot">
+            <button type="button" className="hps-total" onClick={() => setRevenuePopup("monthly")} title="Click to view monthly revenue details">
               <span>Total Revenue</span>
-              <span>{formatCurrency(monthlyRevenue)}</span>
+              <strong>{formatCurrency(monthlyRevenue)}</strong>
             </button>
-            <button
-              type="button"
-              className="hosp-rev-due-row hosp-table-click hosp-clickable-due-btn"
-              onClick={openPayDuesModal}
-              title="Click on outstanding amount to pay dues"
-              aria-label="Pay outstanding amount"
-            >
-              <span className="hosp-rev-due-label-group">
-                <span>Outstanding Amount</span>
-                <span className="hosp-pay-pill">Pay Dues ›</span>
+            <button type="button" className="hps-due" onClick={openPayDuesModal} title="Click on outstanding amount to pay dues" aria-label="Pay outstanding amount">
+              <span className="hps-due-group">
+                Outstanding Amount
+                <span className="hps-pill">Pay Dues ›</span>
               </span>
-              <span style={{ color: "#dc2626", fontWeight: 800 }}>{formatCurrency(dueRevenue)}</span>
+              <strong>{formatCurrency(dueRevenue)}</strong>
             </button>
-          </CardContent>
-        </Card>
+          </div>
+        </article>
 
         {/* Payment Summary */}
-        <Card className="panel hosp-section-card hosp-snap hosp-snap--payments">
-          <CardHeader style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <CardTitle>Payment Summary (Today)</CardTitle>
-            <button className="hosp-view-all" onClick={() => openPaymentModeModal("All")}>View Details</button>
-          </CardHeader>
-          <CardContent>
-            <div className="hosp-pay-list">
-              {paymentSummaryRows.map((row) => (
-                <button
-                  key={row.label}
-                  type="button"
-                  className="hosp-pay-row hosp-table-click"
-                  onClick={() => openPaymentModeModal(row.label)}
-                  title={`Click to view ${row.label} collection details`}
-                >
-                  <span className="hosp-pay-icon"><SnapshotIcon name={paymentIconFor(row.label)} size={18} /></span>
-                  <span className="hosp-pay-label">{row.label}</span>
-                  <span className="hosp-pay-value">{formatCurrency(row.count)}</span>
-                </button>
+        <article className="hps-card">
+          <div>
+            <header className="hps-head">
+              <span className="hps-title">
+                <span className="hps-icon hps-tone--teal"><SnapshotIcon name="cash" size={17} /></span>
+                <h2>Payment Summary (Today)</h2>
+              </span>
+              <button type="button" className="hps-link" onClick={() => openPaymentModeModal("All")}>View Details ›</button>
+            </header>
+            <div className="hps-list">
+              {paymentSummaryRows.map((row) => {
+                const icon = paymentIconFor(row.label);
+                const hint = PAYMENT_HINTS[icon];
+                return (
+                  <button
+                    key={row.label}
+                    type="button"
+                    className={`hps-row hps-row--tall hps-tone--${SNAPSHOT_TONES[icon] || "teal"}`}
+                    onClick={() => openPaymentModeModal(row.label)}
+                    title={`Click to view ${row.label} collection details`}
+                  >
+                    <span className="hps-icon"><SnapshotIcon name={icon} size={18} /></span>
+                    <span className="hps-label">
+                      {row.label}
+                      {hint && paymentModes.length > 0 && <small>{hint}</small>}
+                    </span>
+                    <span className={Number(row.count) ? "hps-value" : "hps-value hps-value--zero"}>{formatCurrency(row.count)}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+          <div className="hps-foot">
+            <button type="button" className="hps-total" onClick={() => openPaymentModeModal("All")} title="Click to view all collections details">
+              <span>Total Collected</span>
+              <strong>{formatCurrency(paymentSummaryTotal)}</strong>
+            </button>
+            <div
+              className="hps-split"
+              role="img"
+              aria-label={paymentSummaryTotal > 0
+                ? `Payment method split: ${paymentModes.filter((m) => Number(m.count) > 0).map((m) => `${Math.round((Number(m.count) / paymentSummaryTotal) * 100)}% ${m.label}`).join(", ")}`
+                : "No collections yet"}
+            >
+              {paymentSummaryTotal > 0 && paymentModes.map((m) => (
+                <span
+                  key={m.label}
+                  className={`hps-tone--${SNAPSHOT_TONES[paymentIconFor(m.label)] || "teal"}`}
+                  style={{ width: `${(Number(m.count || 0) / paymentSummaryTotal) * 100}%` }}
+                />
               ))}
             </div>
-            <button
-              type="button"
-              className="hosp-pay-total-row hosp-table-click"
-              style={{ width: "100%", background: "none", border: "none", cursor: "pointer", textAlign: "left" }}
-              onClick={() => openPaymentModeModal("All")}
-              title="Click to view all collections details"
-            >
-              <span>Total Collected</span>
-              <span style={{ color: "#0891b2", fontWeight: 700 }}>{formatCurrency(paymentSummaryTotal)}</span>
-            </button>
-          </CardContent>
-        </Card>
-      </div>
-
+          </div>
+        </article>
+      </section>
 
 
       <Modal
