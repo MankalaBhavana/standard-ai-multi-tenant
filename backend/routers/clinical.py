@@ -1,3 +1,4 @@
+import doc_numbers
 import logging
 import re
 from datetime import datetime
@@ -17,6 +18,7 @@ import prescription_suggestions
 import role_dashboard
 import security
 from qwen_ocr import extract_prescription_fields, prescription_identity_check, run_voice_assistant, check_allergies
+from input_checks import object_list, text_value
 
 router = APIRouter(prefix="/api", tags=["clinical"])
 logger = logging.getLogger(__name__)
@@ -25,6 +27,7 @@ logger = logging.getLogger(__name__)
 def _validate_vitals_in_notes(notes):
     if not notes:
         return None
+    notes = text_value(notes, "notes")
     m = re.search(r"Temp:\s*(.*?)(?=\s*\||$)", notes, re.IGNORECASE)
     if m and not re.match(r"^\d+(\.\d+)?$", m.group(1).strip()):
         return "Temperature must contain only numeric values."
@@ -258,10 +261,9 @@ def appointments_razorpay_verify(request: Request, payload: dict = Body(...), db
     validate_required_fields(payload, ["razorpay_order_id", "razorpay_payment_id", "razorpay_signature", "amount"])
     if not verify_razorpay_signature(payload["razorpay_order_id"], payload["razorpay_payment_id"], payload["razorpay_signature"]):
         raise HTTPException(status_code=400, detail="Payment signature verification failed.")
-    try:
-        amount = float(payload.get("amount") or 0)
-    except (TypeError, ValueError):
-        raise HTTPException(status_code=400, detail="amount must be numeric")
+    from common import settled_razorpay_payment
+    paid, _notes = settled_razorpay_payment(db, payload["razorpay_order_id"], payload["razorpay_payment_id"])
+    amount = float(paid)
 
     appointment_payload = payload.get("appointment") or {}
     if not isinstance(appointment_payload, dict):
@@ -284,7 +286,7 @@ def appointments_razorpay_verify(request: Request, payload: dict = Body(...), db
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
 
-    invoice_no = f"INV-OP-{datetime.now().strftime('%Y%m%d%H%M%S%f')}"
+    invoice_no = f"INV-OP-{doc_numbers.stamp()}"
     invoice_id = lq.create_invoice(db, {
         "invoice_no": invoice_no, "patient_id": appointment_payload.get("patient_id"), "module": "OP",
         "doctor_name": appointment_payload.get("doctor_name"), "total_amount": amount, "paid_amount": 0,
@@ -496,8 +498,8 @@ def prescriptions_create(payload: dict = Body(...), db: Session = Depends(get_db
             if appt and (appt[0] or "").strip().lower() != own_doctor.lower():
                 raise HTTPException(status_code=404, detail="Appointment not found")
 
-    medicines = payload.get("medicines", [])
-    save_token = (payload.get("save_token") or "").strip() or None
+    medicines = object_list(payload.get("medicines"), "medicines")
+    save_token = text_value(payload.get("save_token"), "save_token").strip() or None
     # Drafts (complete_consultation: false) are never sent - only the finished e-Rx reaches the pharmacy.
     # Nothing to dispense -> nothing to send.
     has_medicines = any((m.get("medicine_name") or m.get("medicine") or "").strip() for m in medicines)
@@ -629,7 +631,7 @@ def prescriptions_medicine_search(q: str = "", limit: int = 15, db: Session = De
     term = (q or "").strip()
     if len(term) < 1:
         return {"medicines": []}
-    like = "%" + term.lower().replace("\\", "\\\\").replace("%", "\%").replace("_", "\_") + "%"
+    like = "%" + term.lower().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
     with legacy_sql.get_connection(db) as conn:
         cursor = conn.cursor()
         cursor.execute(
@@ -673,7 +675,7 @@ def prescriptions_update(prescription_id: int, request: Request, payload: dict =
     """Edit a saved prescription. Administrators may edit any; other users (doctors) only a prescription written today,
     and a doctor-linked login only their own."""
     is_admin = user.get("user_type") in ("admin", "super_admin") or "admin.use" in security.resolve_user_permissions(user)
-    medicines = [m for m in (payload.get("medicines") or []) if (m.get("medicine_name") or "").strip()]
+    medicines = [m for m in object_list(payload.get("medicines"), "medicines") if (m.get("medicine_name") or "").strip()]
     with legacy_sql.get_connection(db) as conn:
         cursor = conn.cursor()
         cursor.execute("SELECT id, created_at, doctor_name FROM prescriptions WHERE id = ?", (prescription_id,))
@@ -814,7 +816,7 @@ def master_titles_save(request: Request, payload: dict = Body(...), db: Session 
                        hospital_id: int = Depends(current_hospital_id)):
     import json
     clean, seen = [], set()
-    for item in (payload.get("titles") or [])[:30]:
+    for item in object_list(payload.get("titles"), "titles")[:30]:
         label = re.sub(r"\s+", " ", str((item or {}).get("label") or "")).strip().rstrip(".")
         if not label:
             continue
@@ -971,7 +973,7 @@ def service_bill_create(request: Request, payload: dict = Body(...), db: Session
         notes = "Services: " + ", ".join(f"{n} x{q}" for _, n, q, _, _, _ in items)
         # A bill made only of lab tests is lab revenue; anything mixed stays with OP.
         module = "LAB" if all(it[5] == "lab" for it in items) else "OP"
-        invoice_no = f"INV-SVC-{datetime.now().strftime('%Y%m%d%H%M%S%f')}"
+        invoice_no = f"INV-SVC-{doc_numbers.stamp()}"
         cur.execute(
             """INSERT INTO invoices (invoice_no, patient_id, module, clinic_name, referral_source, subtotal, tax, discount,
                    total_amount, paid_amount, due_amount, payment_status, created_by, advance_amount, refunded_amount,

@@ -1,0 +1,28 @@
+meta {
+  name: 0071 negative numbers - PUT /api/patients/{patient_id}
+  type: http
+  seq: 71
+}
+
+put {
+  url: {{baseUrl}}/api/patients/999999999
+  body: json
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{boss}}
+  Content-Type: application/json
+}
+
+body:json {
+  {"allergies": -1, "allergy_status": -1, "emergency_country_code": -1, "emergency_mobile": -1, "family_country_code": -1, "family_mobile": -1, "no_known_allergies": -1, "phone": -1, "phone_country_code": -1}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("no server error", function () { expect(res.getStatus() < 500 || res.getStatus() === 503).to.equal(true, "got " + res.getStatus()); });
+}

@@ -98,8 +98,8 @@ def call(method, path, token=None, headers=None, body=None):
     return start["status"], resp_headers, parsed, cookies
 
 
-def naive_utc_now():
-    return datetime.now(timezone.utc).replace(tzinfo=None)
+def utc_now():
+    return datetime.now(timezone.utc)
 
 
 @unittest.skipIf(SKIP_REASON, SKIP_REASON or "")
@@ -138,7 +138,8 @@ class SessionTimeoutPgTests(unittest.TestCase):
 
     def expires_at(self):
         with database.engine.connect() as conn:
-            return conn.execute(text("SELECT expires_at FROM sessions WHERE user_id = :u"), {"u": self.user_id}).scalar()
+            value = conn.execute(text("SELECT expires_at FROM sessions WHERE user_id = :u"), {"u": self.user_id}).scalar()
+        return None if value is None else security._parse_ts(value)
 
     def session_count(self):
         with database.engine.connect() as conn:
@@ -147,7 +148,7 @@ class SessionTimeoutPgTests(unittest.TestCase):
     def set_expiry(self, delta):
         with database.engine.begin() as conn:
             conn.execute(text("UPDATE sessions SET expires_at = :e WHERE user_id = :u"),
-                         {"e": naive_utc_now() + delta, "u": self.user_id})
+                         {"e": utc_now() + delta, "u": self.user_id})
 
     # -------------------------------------------------------------- tests --
 
@@ -157,7 +158,7 @@ class SessionTimeoutPgTests(unittest.TestCase):
         self.assertTrue(morsel["httponly"])
         self.assertEqual(headers.get("x-session-refreshed"), "1")
         self.assertEqual(data["user"]["session_ttl_seconds"], security.SESSION_TTL_SECONDS)
-        remaining = (self.expires_at() - naive_utc_now()).total_seconds()
+        remaining = (self.expires_at() - utc_now()).total_seconds()
         self.assertAlmostEqual(remaining, security.SESSION_TTL_SECONDS, delta=5)
 
     def test_active_use_slides_expiry_indefinitely(self):
@@ -168,7 +169,7 @@ class SessionTimeoutPgTests(unittest.TestCase):
             status, headers, data, _ = call("GET", PROTECTED, token=token)
             self.assertEqual(status, 200, data)
             self.assertEqual(headers.get("x-session-refreshed"), "1")
-            remaining = (self.expires_at() - naive_utc_now()).total_seconds()
+            remaining = (self.expires_at() - utc_now()).total_seconds()
             self.assertAlmostEqual(remaining, security.SESSION_TTL_SECONDS, delta=5)
 
     def test_background_polling_does_not_extend_session(self):
@@ -204,7 +205,7 @@ class SessionTimeoutPgTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(data["user"]["username"], self.username)
         self.assertEqual(headers.get("x-session-refreshed"), "1")
-        remaining = (self.expires_at() - naive_utc_now()).total_seconds()
+        remaining = (self.expires_at() - utc_now()).total_seconds()
         self.assertAlmostEqual(remaining, security.SESSION_TTL_SECONDS, delta=5)
 
     def test_login_on_another_device_invalidates_previous_session(self):

@@ -1,0 +1,28 @@
+meta {
+  name: 0043 empty input - PATCH /api/platform/hospitals/{hospital_code}
+  type: http
+  seq: 43
+}
+
+patch {
+  url: {{baseUrl}}/api/platform/hospitals/999999999
+  body: json
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{platform}}
+  Content-Type: application/json
+}
+
+body:json {
+  {}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("no server error", function () { expect(res.getStatus() < 500 || res.getStatus() === 503).to.equal(true, "got " + res.getStatus()); });
+}

@@ -254,7 +254,9 @@ class RouterWiringTests(unittest.TestCase):
         self.assertIn("/api/appointments/{appointment_id}", guarded)
         self.assertIn("/api/diag/orders/{order_id}", guarded)
         self.assertIn("/api/patients/{patient_id}/emar", guarded)
-        leaking = sorted(p for p in unguarded if "patient" in p or "admission" in p)
+        # The patient portal has its own sign-in (see test_patient_portal_routes), not the staff access guard.
+        leaking = sorted(p for p in unguarded
+                         if ("patient" in p or "admission" in p) and not p.startswith("/api/patient-portal/"))
         self.assertEqual(leaking, [], "patient routes without the access guard")
 
 

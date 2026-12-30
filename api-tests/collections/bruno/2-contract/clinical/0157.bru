@@ -1,0 +1,23 @@
+meta {
+  name: 0157 empty input - DELETE /api/registration/departments/{department_id}
+  type: http
+  seq: 157
+}
+
+delete {
+  url: {{baseUrl}}/api/registration/departments/999999999
+  body: none
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{boss}}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("no server error", function () { expect(res.getStatus() < 500 || res.getStatus() === 503).to.equal(true, "got " + res.getStatus()); });
+}

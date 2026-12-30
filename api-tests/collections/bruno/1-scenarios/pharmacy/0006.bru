@@ -1,0 +1,30 @@
+meta {
+  name: 0006 return
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{baseUrl}}/api/pharmacy/returns
+  body: json
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{boss}}
+  Content-Type: application/json
+}
+
+body:json {
+  {"original_sale_id": "{{saleId}}", "quantity": 2, "reason": "not needed"}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("status is one of 200", function () { expect(res.getStatus()).to.be.oneOf([200]); });
+  test("body.refund_amount equals 4.7", function () { expect(body.refund_amount).to.equal(4.7); });
+  if (res.getStatus() < 300) { bru.setEnvVar("returnId", body.return_id); }
+}

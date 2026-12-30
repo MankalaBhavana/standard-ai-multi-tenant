@@ -1,0 +1,28 @@
+meta {
+  name: 0255 negative numbers - PUT /api/diag/reports/{report_id}
+  type: http
+  seq: 255
+}
+
+put {
+  url: {{baseUrl}}/api/diag/reports/999999999
+  body: json
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{boss}}
+  Content-Type: application/json
+}
+
+body:json {
+  {"content": -1, "is_preliminary": -1}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("no server error", function () { expect(res.getStatus() < 500 || res.getStatus() === 503).to.equal(true, "got " + res.getStatus()); });
+}

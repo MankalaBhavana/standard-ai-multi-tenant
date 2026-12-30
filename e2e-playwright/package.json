@@ -1,0 +1,11 @@
+{
+  "name": "hospai-e2e-playwright",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "test": "python run.py"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1"
+  }
+}

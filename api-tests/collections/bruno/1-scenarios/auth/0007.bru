@@ -1,0 +1,27 @@
+meta {
+  name: 0007 platform sign-in with a wrong password
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{baseUrl}}/api/platform/auth/login
+  body: json
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Content-Type: application/json
+}
+
+body:json {
+  {"username": "nobody", "password": "wrong-password-1"}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("status is one of 401", function () { expect(res.getStatus()).to.be.oneOf([401]); });
+}

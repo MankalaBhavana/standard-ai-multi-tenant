@@ -1,0 +1,28 @@
+meta {
+  name: 0088 wrong values - POST /api/billing/invoices/{invoice_id}/payments
+  type: http
+  seq: 88
+}
+
+post {
+  url: {{baseUrl}}/api/billing/invoices/999999999/payments
+  body: json
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{boss}}
+  Content-Type: application/json
+}
+
+body:json {
+  {"amount": "not-a-valid-value", "converted_from_mode": "not-a-valid-value", "converted_to_mode": "not-a-valid-value", "gateway_ref": "not-a-valid-value", "payment_mode": "not-a-valid-value"}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("no server error", function () { expect(res.getStatus() < 500 || res.getStatus() === 503).to.equal(true, "got " + res.getStatus()); });
+}

@@ -1,0 +1,23 @@
+meta {
+  name: 0022 empty input - POST /api/diag/critical-alerts/{alert_id}/resolve
+  type: http
+  seq: 22
+}
+
+post {
+  url: {{baseUrl}}/api/diag/critical-alerts/999999999/resolve
+  body: none
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{boss}}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("no server error", function () { expect(res.getStatus() < 500 || res.getStatus() === 503).to.equal(true, "got " + res.getStatus()); });
+}

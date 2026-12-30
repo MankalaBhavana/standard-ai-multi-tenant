@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session
 
 from models import Hospitals, Sessions, Users
 from database import DEFAULT_HOSPITAL_CODE
+from input_checks import text_value
 
 SESSION_COOKIE_NAME = os.getenv("SESSION_COOKIE_NAME", "hospai_session")
 # Inactivity timeout. Every user-driven request slides the expiry forward by
@@ -291,7 +292,7 @@ def _hash_session_token(token: str) -> str:
 
 
 def normalize_user_type(user_type: Optional[str], access_role: Optional[str] = None, legacy_role: Optional[str] = None) -> str:
-    normalized = (user_type or "").strip().lower()
+    normalized = text_value(user_type, "user_type").strip().lower()
     if normalized in USER_TYPES:
         return normalized
     if (access_role or "").strip().lower() == "owner":
@@ -563,8 +564,11 @@ def add_employee(db: Session, data: dict, hospital_id: Optional[int] = None) -> 
 
 
 def check_username_exists(db: Session, username: str, hospital_id: Optional[int] = None) -> bool:
+    clean = (username or "").strip().lower()
+    if not clean:
+        return False
     scoped_hospital_id = hospital_id if hospital_id is not None else resolve_hospital_id(db)
-    return db.query(Users).filter(Users.username == username, Users.hospital_id == scoped_hospital_id).first() is not None
+    return db.query(Users).filter(func.lower(Users.username) == clean, Users.hospital_id == scoped_hospital_id).first() is not None
 
 
 # ---------------------------------------------------------------- signup --
@@ -597,7 +601,11 @@ def signup_employee(db: Session, data: dict, allow_admin_creation: bool = True, 
     if password_error:
         return {"success": False, "message": password_error}
 
-    if db.query(Users).filter(Users.username == data["username"], Users.hospital_id == scoped_hospital_id).first():
+    username = (data.get("username") or "").strip()
+    if not username:
+        return {"success": False, "message": "Username is required."}
+
+    if db.query(Users).filter(func.lower(Users.username) == username.lower(), Users.hospital_id == scoped_hospital_id).first():
         return {"success": False, "message": "Username already exists"}
 
     employee_id = generate_employee_id(db, hospital_id=scoped_hospital_id)
@@ -611,7 +619,7 @@ def signup_employee(db: Session, data: dict, allow_admin_creation: bool = True, 
         return {"success": False, "message": phone_error}
 
     employee_data = {
-        "username": data["username"],
+        "username": username,
         "password_hash": hash_password(data["password"]),
         "role": "employee",
         "access_role": "owner" if user_type == "admin" else "receptionist",
@@ -641,7 +649,7 @@ def signup_employee(db: Session, data: dict, allow_admin_creation: bool = True, 
             "message": f"Registration successful! Employee ID: {employee_id}",
             "is_first_user": is_first,
             "employee_id": employee_id,
-            "username": data["username"],
+            "username": username,
             "user_type": user_type,
             "module_access": module_access,
         }
@@ -663,7 +671,7 @@ def signup_hospital_admin(db: Session, data: dict, hospital_id: Optional[int] = 
     if not username:
         return {"success": False, "message": "Username is required."}
 
-    if db.query(Users).filter(Users.username == username, Users.hospital_id == scoped_hospital_id).first():
+    if db.query(Users).filter(func.lower(Users.username) == username.lower(), Users.hospital_id == scoped_hospital_id).first():
         return {"success": False, "message": "Username already exists"}
 
     phones, phone_error = normalize_user_phones(data)
@@ -729,7 +737,7 @@ def reset_hospital_admin_password(db: Session, hospital_id: int, username: str, 
     if not user_name:
         return {"success": False, "message": "Username is required."}
 
-    user = db.query(Users).filter(Users.username == user_name, Users.hospital_id == hospital_id).first()
+    user = db.query(Users).filter(func.lower(Users.username) == user_name.lower(), Users.hospital_id == hospital_id).first()
     if not user:
         return {"success": False, "message": "Admin account not found."}
     if user.access_role != "owner":
@@ -771,7 +779,7 @@ def create_default_users(db: Session):
     ]
 
     for account in default_accounts:
-        exists = db.query(Users).filter(Users.username == account["username"], Users.hospital_id == hospital_id).first()
+        exists = db.query(Users).filter(func.lower(Users.username) == account["username"].strip().lower(), Users.hospital_id == hospital_id).first()
         if exists:
             continue
         user = Users(
@@ -827,7 +835,7 @@ def authenticate(db: Session, username: str, password: str, hospital_id: Optiona
         return {"error": "This hospital account has been disabled. Please contact the platform administrator."}
 
     profile = resolve_user_profile({
-        "username": username, "role": user.role, "access_role": user.access_role,
+        "username": user.username, "role": user.role, "access_role": user.access_role,
         "user_type": user.user_type, "module_access": user.module_access,
         "full_name": user.full_name, "email": user.email, "phone": user.phone,
         "employee_id": user.employee_id, "status": user.status,

@@ -1,0 +1,28 @@
+meta {
+  name: 0021 wrong values - PUT /api/admin/users/{employee_id}
+  type: http
+  seq: 21
+}
+
+put {
+  url: {{baseUrl}}/api/admin/users/999999999
+  body: json
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{boss}}
+  Content-Type: application/json
+}
+
+body:json {
+  {"access_role": "not-a-valid-value", "address": "not-a-valid-value", "department": "not-a-valid-value", "doctor_name": "not-a-valid-value", "email": "not-a-valid-value", "full_name": "not-a-valid-value", "job_role": "not-a-valid-value", "module_access": "not-a-valid-value", "status": "not-a-valid-value", "user_type": "not-a-valid-value"}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("no server error", function () { expect(res.getStatus() < 500 || res.getStatus() === 503).to.equal(true, "got " + res.getStatus()); });
+}

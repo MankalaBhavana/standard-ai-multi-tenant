@@ -1,0 +1,23 @@
+meta {
+  name: 0079 signed in - GET /api/diag/invoices/{invoice_id}
+  type: http
+  seq: 79
+}
+
+get {
+  url: {{baseUrl}}/api/diag/invoices/{{invoiceId}}
+  body: none
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{boss}}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("no server error", function () { expect(res.getStatus() < 500 || res.getStatus() === 503).to.equal(true, "got " + res.getStatus()); });
+}

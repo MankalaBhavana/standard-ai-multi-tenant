@@ -1,0 +1,23 @@
+meta {
+  name: 0106 empty input - DELETE /api/op/doctor-schedules/{schedule_id}
+  type: http
+  seq: 106
+}
+
+delete {
+  url: {{baseUrl}}/api/op/doctor-schedules/999999999
+  body: none
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{boss}}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("no server error", function () { expect(res.getStatus() < 500 || res.getStatus() === 503).to.equal(true, "got " + res.getStatus()); });
+}

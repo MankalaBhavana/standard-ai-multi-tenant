@@ -24,6 +24,13 @@ a database name, connection string or hospital id that is trusted.
 `TENANT_CONNECT_TIMEOUT`, `TENANT_STATEMENT_TIMEOUT_MS` · `SHARED_ACCOUNTS` · `PLATFORM_ADMIN_USERNAME/PASSWORD`
 (first start only). See `backend/.env.example`.
 
+An owner that is **not** a superuser needs `CREATEDB, CREATEROLE` and, because restoring a backup and moving a
+hospital load rows with triggers off, this grant (PostgreSQL 15 or newer, run once by a superuser):
+
+```sql
+GRANT SET ON PARAMETER session_replication_role TO <owner>;
+```
+
 ## Create a hospital and verify its database
 
 1. Platform console → *Hospitals* → *Add hospital* (code, name, optional first Super Admin). The row is created

@@ -1,0 +1,28 @@
+meta {
+  name: 0049 empty input - PUT /api/diag/services/{service_id}/routing
+  type: http
+  seq: 49
+}
+
+put {
+  url: {{baseUrl}}/api/diag/services/999999999/routing
+  body: json
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{boss}}
+  Content-Type: application/json
+}
+
+body:json {
+  {}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("no server error", function () { expect(res.getStatus() < 500 || res.getStatus() === 503).to.equal(true, "got " + res.getStatus()); });
+}

@@ -1,0 +1,23 @@
+meta {
+  name: 0061 front desk is refused - GET /api/diag/vendor-rates
+  type: http
+  seq: 61
+}
+
+get {
+  url: {{baseUrl}}/api/diag/vendor-rates
+  body: none
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{front}}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("status is one of 403", function () { expect(res.getStatus()).to.be.oneOf([403]); });
+}

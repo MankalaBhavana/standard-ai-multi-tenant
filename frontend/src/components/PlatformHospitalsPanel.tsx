@@ -2,6 +2,7 @@ import type { FormEvent } from "react";
 import { useCallback, useEffect, useState } from "react";
 import { Button, Input, Label } from "./ui";
 import ModulePicker, { countModules, type ModuleInfo } from "./ModulePicker";
+import PlatformWhatsAppDialog from "./PlatformWhatsAppDialog";
 import { PlatformApiError, platformFetch } from "../lib/platformApi";
 
 export type HospitalRow = {
@@ -13,6 +14,7 @@ export type HospitalRow = {
   provision_status?: string; schema_version?: string | null; migration_status?: string | null; migration_error?: string | null;
   /** Licensed modules; null = every module. */
   modules?: string[] | null;
+  whatsapp_enabled?: boolean;
   last_backup_at?: string | null; last_backup_bytes?: number | null; created_at?: string | null;
 };
 
@@ -40,6 +42,7 @@ export default function PlatformHospitalsPanel({ isRoot, onUnauthorized }: Props
   const [modTarget, setModTarget] = useState<HospitalRow | null>(null);
   const [modSelected, setModSelected] = useState<Set<string>>(new Set());
   const [modBusy, setModBusy] = useState(false);
+  const [waTarget, setWaTarget] = useState<HospitalRow | null>(null);
   const [newMode, setNewMode] = useState<"all" | "choose">("all");
   const [newSelected, setNewSelected] = useState<Set<string>>(new Set());
 
@@ -204,6 +207,10 @@ export default function PlatformHospitalsPanel({ isRoot, onUnauthorized }: Props
         </div>
       )}
 
+      {waTarget && (
+        <PlatformWhatsAppDialog hospital={waTarget} onClose={() => setWaTarget(null)} onChanged={load} onUnauthorized={onUnauthorized} />
+      )}
+
       {modTarget && (
         <div role="dialog" aria-modal="true" aria-label={`Modules for ${modTarget.name}`}
           style={{ position: "fixed", inset: 0, background: "rgba(15,23,42,.55)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 10000, padding: "1rem" }}>
@@ -230,6 +237,7 @@ export default function PlatformHospitalsPanel({ isRoot, onUnauthorized }: Props
             { label: h.database_healthy === false ? "Database unreachable" : "Database healthy", bad: h.database_healthy === false, title: "" },
             { label: `Provisioning: ${h.provision_status || "ready"}`, bad: (h.provision_status || "ready") !== "ready", title: "" },
             { label: `Migrations: ${h.migration_status || "n/a"}`, bad: h.migration_status === "failed", title: h.migration_error || h.schema_version || "" },
+            { label: `WhatsApp: ${h.whatsapp_enabled ? "on" : "off"}`, bad: false, title: "" },
             { label: h.modules == null ? "All modules" : `${countModules(h.modules)} of ${catalog.length || "?"} modules`, bad: false, title: "Modules this hospital may use" },
           ];
           return (
@@ -258,6 +266,7 @@ export default function PlatformHospitalsPanel({ isRoot, onUnauthorized }: Props
               <footer className="pc-actions">
                 {isRoot && h.database && h.database !== "shared" && <Button type="button" variant="ghost" onClick={() => backupNow(h)}>Back up now</Button>}
                 <Button type="button" variant="ghost" onClick={() => openModules(h)} disabled={!catalog.length}>Manage modules</Button>
+                <Button type="button" variant="ghost" onClick={() => setWaTarget(h)}>WhatsApp settings</Button>
                 <Button type="button" variant="ghost" onClick={() => rename(h)}>Rename</Button>
                 {h.super_admin_count === 0 && <Button type="button" variant="primary" onClick={() => onboardAdmin(h)}>Add Super Admin</Button>}
                 <Button type="button" variant="ghost" onClick={() => resetAdminPassword(h)}>Reset admin password</Button>

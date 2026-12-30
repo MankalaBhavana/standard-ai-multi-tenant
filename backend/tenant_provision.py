@@ -1,10 +1,12 @@
 """Create and remove a hospital's own database, and move an existing hospital's data into one."""
 import logging
+import time
 import re
 import tempfile
 from typing import Optional
 
 from sqlalchemy import text
+from sqlalchemy.exc import ProgrammingError
 from sqlalchemy.engine import make_url
 
 import database
@@ -75,7 +77,16 @@ def drop_database(db_name: str, role: Optional[str] = None) -> None:
     """Drop a hospital's database and its own login (`role`, default: the login derived from the name)."""
     tenancy.dispose(db_name)
     with _autocommit(database.admin_engine) as conn:
-        conn.execute(text(f"DROP DATABASE IF EXISTS {_q(db_name)} WITH (FORCE)"))
+        for attempt in range(10):
+            try:
+                conn.execute(text(f"DROP DATABASE IF EXISTS {_q(db_name)} WITH (FORCE)"))
+                break
+            except ProgrammingError as exc:
+                # FORCE cannot disconnect a server process the login has no rights over (such as background
+                # cleanup of the database); it leaves by itself shortly.
+                if attempt == 9 or "permission denied to terminate" not in str(exc):
+                    raise
+                time.sleep(1)
         conn.execute(text(f"DROP ROLE IF EXISTS {_q(role or role_for_db(db_name))}"))
 
 

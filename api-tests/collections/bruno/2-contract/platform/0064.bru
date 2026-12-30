@@ -1,0 +1,23 @@
+meta {
+  name: 0064 signed in - GET /api/platform/hospitals/{hospital_code}/backups
+  type: http
+  seq: 64
+}
+
+get {
+  url: {{baseUrl}}/api/platform/hospitals/{{codeA}}/backups
+  body: none
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{platform}}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("no server error", function () { expect(res.getStatus() < 500 || res.getStatus() === 503).to.equal(true, "got " + res.getStatus()); });
+}

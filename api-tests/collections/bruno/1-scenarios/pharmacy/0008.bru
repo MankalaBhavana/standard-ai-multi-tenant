@@ -1,0 +1,24 @@
+meta {
+  name: 0008 credit note
+  type: http
+  seq: 8
+}
+
+get {
+  url: {{baseUrl}}/api/pharmacy/returns/{{returnId}}/credit-note
+  body: none
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{boss}}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("status is one of 200", function () { expect(res.getStatus()).to.be.oneOf([200]); });
+  test("numbered CN-", function () { expect(body.credit_note.credit_note_no).to.match(/^CN-/); });
+}

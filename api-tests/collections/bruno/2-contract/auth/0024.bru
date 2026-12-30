@@ -1,0 +1,22 @@
+meta {
+  name: 0024 no sign-in is refused - POST /api/admin/users/{employee_id}/promote
+  type: http
+  seq: 24
+}
+
+post {
+  url: {{baseUrl}}/api/admin/users/999999999/promote
+  body: none
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("status is one of 401 or 403", function () { expect(res.getStatus()).to.be.oneOf([401, 403]); });
+}

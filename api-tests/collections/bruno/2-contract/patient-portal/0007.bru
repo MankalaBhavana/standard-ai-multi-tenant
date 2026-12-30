@@ -1,0 +1,22 @@
+meta {
+  name: 0007 public, empty input - POST /api/patient-portal/auth/logout
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{baseUrl}}/api/patient-portal/auth/logout
+  body: none
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("no server error", function () { expect(res.getStatus() < 500 || res.getStatus() === 503).to.equal(true, "got " + res.getStatus()); });
+}

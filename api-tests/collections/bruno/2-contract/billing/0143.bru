@@ -1,0 +1,22 @@
+meta {
+  name: 0143 no sign-in is refused - GET /api/billing/reports/day-close-history
+  type: http
+  seq: 143
+}
+
+get {
+  url: {{baseUrl}}/api/billing/reports/day-close-history
+  body: none
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("status is one of 401 or 403", function () { expect(res.getStatus()).to.be.oneOf([401, 403]); });
+}

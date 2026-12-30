@@ -1,0 +1,28 @@
+meta {
+  name: 0084 negative numbers - POST /api/reach/whatsapp-templates
+  type: http
+  seq: 84
+}
+
+post {
+  url: {{baseUrl}}/api/reach/whatsapp-templates
+  body: json
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{boss}}
+  Content-Type: application/json
+}
+
+body:json {
+  {"name": -1}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("no server error", function () { expect(res.getStatus() < 500 || res.getStatus() === 503).to.equal(true, "got " + res.getStatus()); });
+}

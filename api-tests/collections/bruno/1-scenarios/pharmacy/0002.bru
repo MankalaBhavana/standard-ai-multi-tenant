@@ -1,0 +1,28 @@
+meta {
+  name: 0002 more than the stock of an unknown medicine
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/api/pharmacy/dispense
+  body: json
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{boss}}
+  Content-Type: application/json
+}
+
+body:json {
+  {"patient_id": "{{patientA}}", "billing_type": "CASH_OPD", "payment_mode": "cash", "idempotency_key": "none-{{tag}}", "items": [{"medicine_name": "No such medicine", "quantity": 1, "unit_price": 1}]}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("status is one of 400", function () { expect(res.getStatus()).to.be.oneOf([400]); });
+}

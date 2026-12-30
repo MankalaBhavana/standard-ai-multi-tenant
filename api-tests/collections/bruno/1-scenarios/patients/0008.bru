@@ -1,0 +1,23 @@
+meta {
+  name: 0008 unknown patient
+  type: http
+  seq: 8
+}
+
+get {
+  url: {{baseUrl}}/api/patients/NOPE-0000
+  body: none
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{boss}}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("status is one of 404", function () { expect(res.getStatus()).to.be.oneOf([404]); });
+}

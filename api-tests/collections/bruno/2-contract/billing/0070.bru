@@ -1,0 +1,28 @@
+meta {
+  name: 0070 negative numbers - POST /api/billing/invoices
+  type: http
+  seq: 70
+}
+
+post {
+  url: {{baseUrl}}/api/billing/invoices
+  body: json
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{boss}}
+  Content-Type: application/json
+}
+
+body:json {
+  {"advance_amount": -1, "clinic_name": -1, "discount": -1, "doctor_name": -1, "invoice_no": -1, "module": -1, "paid_amount": -1, "patient_id": -1, "payment_status": -1, "referral_source": -1, "refunded_amount": -1, "subtotal": -1, "tax": -1, "total_amount": -1}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("no server error", function () { expect(res.getStatus() < 500 || res.getStatus() === 503).to.equal(true, "got " + res.getStatus()); });
+}

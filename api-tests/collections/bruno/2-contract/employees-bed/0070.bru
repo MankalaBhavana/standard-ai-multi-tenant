@@ -1,0 +1,23 @@
+meta {
+  name: 0070 front desk is refused - GET /api/employees
+  type: http
+  seq: 70
+}
+
+get {
+  url: {{baseUrl}}/api/employees
+  body: none
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{front}}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("status is one of 403", function () { expect(res.getStatus()).to.be.oneOf([403]); });
+}

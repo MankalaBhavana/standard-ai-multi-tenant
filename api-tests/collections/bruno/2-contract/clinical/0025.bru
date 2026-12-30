@@ -1,0 +1,28 @@
+meta {
+  name: 0025 negative numbers - PUT /api/appointments/{appointment_id}
+  type: http
+  seq: 25
+}
+
+put {
+  url: {{baseUrl}}/api/appointments/999999999
+  body: json
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{boss}}
+  Content-Type: application/json
+}
+
+body:json {
+  {"doctor_name": -1, "status": -1}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("no server error", function () { expect(res.getStatus() < 500 || res.getStatus() === 503).to.equal(true, "got " + res.getStatus()); });
+}

@@ -1,0 +1,28 @@
+meta {
+  name: 0018 wrong values - POST /api/appointments/razorpay/verify
+  type: http
+  seq: 18
+}
+
+post {
+  url: {{baseUrl}}/api/appointments/razorpay/verify
+  body: json
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{boss}}
+  Content-Type: application/json
+}
+
+body:json {
+  {"appointment": "not-a-valid-value", "appointment_date": "not-a-valid-value", "converted_from_mode": "not-a-valid-value", "converted_to_mode": "not-a-valid-value", "patient_name": "not-a-valid-value", "payment_mode": "not-a-valid-value", "razorpay_order_id": "not-a-valid-value", "razorpay_payment_id": "not-a-valid-value", "razorpay_signature": "not-a-valid-value", "visit_type": "not-a-valid-value"}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("no server error", function () { expect(res.getStatus() < 500 || res.getStatus() === 503).to.equal(true, "got " + res.getStatus()); });
+}

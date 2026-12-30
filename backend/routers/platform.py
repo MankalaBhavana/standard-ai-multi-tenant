@@ -17,10 +17,12 @@ import tenancy
 import tenant_backup
 import tenant_provision
 import uhid_format
+import whatsapp
 from common import client_ip
 from database import db_session, get_control_db
 from deps import require_platform_admin, require_platform_root, validate_hospital_code
 from models import Hospitals, PlatformAdmins, PlatformAuditLog
+from input_checks import text_value
 
 router = APIRouter(prefix="/api/platform", tags=["platform"])
 
@@ -36,7 +38,7 @@ def _cookie_kwargs(request: Request) -> dict:
 
 PUBLIC_HOSPITAL_COLUMNS = ("id", "code", "name", "status", "disabled_at", "disabled_reason", "created_at", "db_name",
                            "provision_status", "schema_version", "migration_status", "migration_error", "migrated_at",
-                           "last_backup_at", "last_backup_bytes")
+                           "last_backup_at", "last_backup_bytes", "whatsapp_enabled")
 
 
 def row_to_dict(hospital) -> Optional[dict]:
@@ -66,7 +68,7 @@ def _hospital_or_404(db: Session, code: str) -> Hospitals:
 @router.post("/auth/login")
 def platform_login(request: Request, response: Response, payload: dict = Body(...), db: Session = Depends(get_control_db)):
     ip = client_ip(request)
-    username = (payload.get("username") or "").strip()
+    username = text_value(payload.get("username"), "username").strip()
     admin = ps.authenticate(db, username, payload.get("password", ""))
     if not admin:
         ps.audit(None, "auth.login", outcome="denied", admin_username=username[:80], ip=ip)
@@ -281,6 +283,65 @@ def platform_hospital_update(hospital_code: str, request: Request, payload: dict
     return {"hospital": row_to_dict(hospital)}
 
 
+# ------------------------------------------------------------- whatsapp --
+
+@router.get("/hospitals/{hospital_code}/whatsapp")
+def platform_whatsapp_get(hospital_code: str, db: Session = Depends(get_control_db), admin: dict = Depends(require_platform_admin)):
+    return {"whatsapp": whatsapp.settings_view(_hospital_or_404(db, hospital_code))}
+
+
+@router.put("/hospitals/{hospital_code}/whatsapp")
+def platform_whatsapp_save(hospital_code: str, request: Request, payload: dict = Body(...), db: Session = Depends(get_control_db),
+                           admin: dict = Depends(require_platform_admin)):
+    hospital = _hospital_or_404(db, hospital_code)
+    try:
+        whatsapp.apply_settings(hospital, payload)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    db.commit()
+    view = whatsapp.settings_view(hospital)
+    ps.audit(admin, "hospital.whatsapp_update", hospital_code=hospital.code, ip=client_ip(request),
+             details={**view, "token_changed": bool(str(payload.get("access_token") or "").strip())})
+    return {"whatsapp": view}
+
+
+@router.delete("/hospitals/{hospital_code}/whatsapp")
+def platform_whatsapp_remove(hospital_code: str, request: Request, db: Session = Depends(get_control_db),
+                             admin: dict = Depends(require_platform_admin)):
+    hospital = _hospital_or_404(db, hospital_code)
+    whatsapp.clear_settings(hospital)
+    db.commit()
+    ps.audit(admin, "hospital.whatsapp_remove", hospital_code=hospital.code, ip=client_ip(request))
+    return {"whatsapp": whatsapp.settings_view(hospital)}
+
+
+@router.post("/hospitals/{hospital_code}/whatsapp/check")
+def platform_whatsapp_check(hospital_code: str, request: Request, db: Session = Depends(get_control_db),
+                            admin: dict = Depends(require_platform_admin)):
+    hospital = _hospital_or_404(db, hospital_code)
+    try:
+        return whatsapp.check_connection(hospital)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except whatsapp.WhatsAppError as exc:
+        raise HTTPException(status_code=502, detail=str(exc))
+
+
+@router.post("/hospitals/{hospital_code}/whatsapp/test")
+def platform_whatsapp_test(hospital_code: str, request: Request, payload: dict = Body(...), db: Session = Depends(get_control_db),
+                           admin: dict = Depends(require_platform_admin)):
+    hospital = _hospital_or_404(db, hospital_code)
+    try:
+        message_id = whatsapp.send_test(hospital, payload.get("to"), payload.get("template"), payload.get("language"))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except whatsapp.WhatsAppError as exc:
+        raise HTTPException(status_code=502, detail=str(exc))
+    ps.audit(admin, "hospital.whatsapp_test", hospital_code=hospital.code, ip=client_ip(request),
+             details={"template": payload.get("template"), "to_last4": str(payload.get("to") or "")[-4:]})
+    return {"success": True, "message_id": message_id}
+
+
 @router.get("/modules")
 def platform_modules(admin: dict = Depends(require_platform_admin)):
     """The module catalogue a hospital can be licensed for, grouped for the console."""
@@ -480,7 +541,7 @@ def platform_admins_list(db: Session = Depends(get_control_db), admin: dict = De
 @router.post("/admins")
 def platform_admins_create(request: Request, payload: dict = Body(...), db: Session = Depends(get_control_db),
                            admin: dict = Depends(require_platform_root)):
-    username = (payload.get("username") or "").strip()
+    username = text_value(payload.get("username"), "username").strip()
     if len(username) < 3 or len(username) > 64:
         raise HTTPException(status_code=400, detail="Username must be 3-64 characters.")
     error = ps.validate_password(payload.get("password", ""))
@@ -630,7 +691,7 @@ def platform_orgs_remove_hospital(org_id: int, hospital_code: str, request: Requ
 def platform_orgs_create_admin(org_id: int, request: Request, payload: dict = Body(...), db: Session = Depends(get_control_db),
                                admin: dict = Depends(require_platform_admin)):
     org = _org_or_404(db, org_id)
-    username = (payload.get("username") or "").strip()
+    username = text_value(payload.get("username"), "username").strip()
     if len(username) < 3 or len(username) > 64:
         raise HTTPException(status_code=400, detail="Username must be 3-64 characters.")
     error = org_service.validate_password(payload.get("password", ""))

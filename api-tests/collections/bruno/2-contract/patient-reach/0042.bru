@@ -1,0 +1,28 @@
+meta {
+  name: 0042 front desk is refused - PUT /api/reach/survey-templates/{template_id}/status
+  type: http
+  seq: 42
+}
+
+put {
+  url: {{baseUrl}}/api/reach/survey-templates/999999999/status
+  body: json
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{front}}
+  Content-Type: application/json
+}
+
+body:json {
+  {}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("status is one of 403", function () { expect(res.getStatus()).to.be.oneOf([403]); });
+}

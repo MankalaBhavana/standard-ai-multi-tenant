@@ -1,0 +1,28 @@
+meta {
+  name: 0121 negative numbers - POST /api/prescriptions
+  type: http
+  seq: 121
+}
+
+post {
+  url: {{baseUrl}}/api/prescriptions
+  body: json
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{boss}}
+  Content-Type: application/json
+}
+
+body:json {
+  {"advice": -1, "appointment_id": -1, "chief_complaint": -1, "complete_consultation": -1, "department": -1, "diagnosis": -1, "doctor_name": -1, "follow_up_date": -1, "lab_fbs": -1, "lab_hba1c": -1, "lab_ldl": -1, "lab_ppbs": -1, "lab_tchol": -1, "lab_tests": -1, "lab_tgl": -1, "lab_vitd": -1, "medicines": -1, "patient_id": -1, "save_token": -1, "send_to_pharmacy": -1, "vitals": -1}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("no server error", function () { expect(res.getStatus() < 500 || res.getStatus() === 503).to.equal(true, "got " + res.getStatus()); });
+}

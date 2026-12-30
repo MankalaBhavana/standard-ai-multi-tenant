@@ -1,0 +1,27 @@
+meta {
+  name: 0010 no sign-in is refused - POST /api/pharmacy/goods-receipts
+  type: http
+  seq: 10
+}
+
+post {
+  url: {{baseUrl}}/api/pharmacy/goods-receipts
+  body: json
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Content-Type: application/json
+}
+
+body:json {
+  {}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("status is one of 401 or 403", function () { expect(res.getStatus()).to.be.oneOf([401, 403]); });
+}

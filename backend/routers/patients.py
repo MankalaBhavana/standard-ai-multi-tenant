@@ -1,3 +1,4 @@
+import doc_numbers
 import logging
 import csv
 import io
@@ -121,7 +122,7 @@ def insurance_providers_create(request: Request, payload: dict = Body(...), db: 
     try:
         from phone import validate_phone
         contact_digits, contact_code, contact_error = validate_phone(
-            payload.get("contact_phone"), payload.get("contact_phone_country_code"), label="Contact phone")
+            payload.get("contact_phone"), payload.get("contact_phone_country_code"), label="Contact phone", landline=True)
         if contact_error:
             raise HTTPException(status_code=400, detail=contact_error)
         provider = lq.create_insurance_provider(
@@ -568,7 +569,7 @@ def admissions_create(patient_id: str, request: Request, payload: dict = Body(..
             review_fee_val = float(review_fee)
             if review_fee_val > 0:
                 payment_mode = normalize_payment_mode(payload.get("payment_mode"))
-                invoice_no = f"INV-OP-{datetime.now().strftime('%Y%m%d%H%M%S%f')}"
+                invoice_no = f"INV-OP-{doc_numbers.stamp()}"
                 invoice_id = lq.create_invoice(db, {
                     "invoice_no": invoice_no, "patient_id": patient_id, "module": "OP",
                     "doctor_name": payload.get("doctor_name"), "total_amount": review_fee_val, "paid_amount": 0,

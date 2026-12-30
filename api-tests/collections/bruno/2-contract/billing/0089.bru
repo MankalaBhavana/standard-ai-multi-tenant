@@ -1,0 +1,28 @@
+meta {
+  name: 0089 negative numbers - POST /api/billing/invoices/{invoice_id}/payments
+  type: http
+  seq: 89
+}
+
+post {
+  url: {{baseUrl}}/api/billing/invoices/999999999/payments
+  body: json
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{boss}}
+  Content-Type: application/json
+}
+
+body:json {
+  {"amount": -1, "converted_from_mode": -1, "converted_to_mode": -1, "gateway_ref": -1, "payment_mode": -1}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("no server error", function () { expect(res.getStatus() < 500 || res.getStatus() === 503).to.equal(true, "got " + res.getStatus()); });
+}

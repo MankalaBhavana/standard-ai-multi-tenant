@@ -1,0 +1,29 @@
+meta {
+  name: 0004 retry does not dispense twice
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/api/pharmacy/dispense
+  body: json
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{boss}}
+  Content-Type: application/json
+}
+
+body:json {
+  {"patient_id": "{{patientA}}", "billing_type": "CASH_OPD", "payment_mode": "cash", "idempotency_key": "rx-{{tag}}", "items": [{"medicine_name": "{{medicine}}", "quantity": 3, "unit_price": 2.35}]}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("status is one of 200", function () { expect(res.getStatus()).to.be.oneOf([200]); });
+  test("same sale", function () { expect(String(body.sale_ids[0])).to.equal(String(V('saleId'))); });
+}

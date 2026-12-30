@@ -1,0 +1,28 @@
+meta {
+  name: 0112 wrong values - POST /api/billing/razorpay/order
+  type: http
+  seq: 112
+}
+
+post {
+  url: {{baseUrl}}/api/billing/razorpay/order
+  body: json
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{boss}}
+  Content-Type: application/json
+}
+
+body:json {
+  {"amount": "not-a-valid-value", "currency": "not-a-valid-value", "invoice_id": "not-a-valid-value", "notes": "not-a-valid-value", "receipt": "not-a-valid-value"}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("no server error", function () { expect(res.getStatus() < 500 || res.getStatus() === 503).to.equal(true, "got " + res.getStatus()); });
+}

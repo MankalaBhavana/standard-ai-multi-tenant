@@ -1,0 +1,28 @@
+meta {
+  name: 0320 malformed JSON - PUT /api/lab/vendors-list/{vendor_id}
+  type: http
+  seq: 320
+}
+
+put {
+  url: {{baseUrl}}/api/lab/vendors-list/999999999
+  body: json
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{boss}}
+  Content-Type: application/json
+}
+
+body:json {
+  {not json
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("status is one of 400 or 404 or 422", function () { expect(res.getStatus()).to.be.oneOf([400, 404, 422]); });
+}

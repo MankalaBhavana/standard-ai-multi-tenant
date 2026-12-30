@@ -1,0 +1,23 @@
+meta {
+  name: 0005 B cannot read A's credit note
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}/api/pharmacy/returns/{{returnId}}/credit-note
+  body: none
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeB}}
+  Cookie: {{bossB}}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("status is one of 404", function () { expect(res.getStatus()).to.be.oneOf([404]); });
+}

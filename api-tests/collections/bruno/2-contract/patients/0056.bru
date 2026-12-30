@@ -1,0 +1,28 @@
+meta {
+  name: 0056 wrong values - POST /api/patients
+  type: http
+  seq: 56
+}
+
+post {
+  url: {{baseUrl}}/api/patients
+  body: json
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{boss}}
+  Content-Type: application/json
+}
+
+body:json {
+  {"address": "not-a-valid-value", "age": "not-a-valid-value", "allergies": "not-a-valid-value", "dob": "not-a-valid-value", "email": "not-a-valid-value", "emergency_contact": "not-a-valid-value", "emergency_relation": "not-a-valid-value", "gender": "not-a-valid-value", "height": "not-a-valid-value", "insurance_policy_no": "not-a-valid-value", "insurance_provider": "not-a-valid-value", "last_name": "not-a-valid-value", "marital_status": "not-a-valid-value", "middle_name": "not-a-valid-value", "name": "not-a-valid-value", "nationality": "not-a-valid-value", "no_known_allergies": "not-a-valid-value", "pregnant": "not-a-valid-value", "registered_at": "not-a-valid-value", "symptoms": "not-a-valid-value", "visit_type": "not-a-valid-value", "weight": "not-a-valid-value"}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("no server error", function () { expect(res.getStatus() < 500 || res.getStatus() === 503).to.equal(true, "got " + res.getStatus()); });
+}

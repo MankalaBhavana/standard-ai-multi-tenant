@@ -1,0 +1,28 @@
+meta {
+  name: 0069 wrong values - POST /api/billing/invoices
+  type: http
+  seq: 69
+}
+
+post {
+  url: {{baseUrl}}/api/billing/invoices
+  body: json
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{boss}}
+  Content-Type: application/json
+}
+
+body:json {
+  {"advance_amount": "not-a-valid-value", "clinic_name": "not-a-valid-value", "discount": "not-a-valid-value", "doctor_name": "not-a-valid-value", "invoice_no": "not-a-valid-value", "module": "not-a-valid-value", "paid_amount": "not-a-valid-value", "patient_id": "not-a-valid-value", "payment_status": "not-a-valid-value", "referral_source": "not-a-valid-value", "refunded_amount": "not-a-valid-value", "subtotal": "not-a-valid-value", "tax": "not-a-valid-value", "total_amount": "not-a-valid-value"}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("no server error", function () { expect(res.getStatus() < 500 || res.getStatus() === 503).to.equal(true, "got " + res.getStatus()); });
+}

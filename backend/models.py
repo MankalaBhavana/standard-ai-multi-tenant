@@ -996,6 +996,12 @@ class Hospitals(Base):
     enabled_modules: Mapped[Optional[str]] = mapped_column(Text)
     # Optional Patient UHID format (see uhid_format.py). NULL = the default PAT-YYYYMMDD-0001.
     uhid_format: Mapped[Optional[str]] = mapped_column(Text)
+    # WhatsApp Business settings (see whatsapp.py); the token is encrypted and never returned by an API.
+    whatsapp_number: Mapped[Optional[str]] = mapped_column(Text)
+    whatsapp_phone_number_id: Mapped[Optional[str]] = mapped_column(Text)
+    whatsapp_business_account_id: Mapped[Optional[str]] = mapped_column(Text)
+    whatsapp_token: Mapped[Optional[str]] = mapped_column(Text)
+    whatsapp_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text('false'))
     last_backup_bytes: Mapped[Optional[int]] = mapped_column(Integer)
 
 

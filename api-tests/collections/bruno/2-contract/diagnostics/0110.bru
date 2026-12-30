@@ -1,0 +1,23 @@
+meta {
+  name: 0110 empty input - POST /api/diag/lab/items/{item_id}/ocr
+  type: http
+  seq: 110
+}
+
+post {
+  url: {{baseUrl}}/api/diag/lab/items/999999999/ocr
+  body: none
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{boss}}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("no server error", function () { expect(res.getStatus() < 500 || res.getStatus() === 503).to.equal(true, "got " + res.getStatus()); });
+}

@@ -1,0 +1,22 @@
+meta {
+  name: 0111 no sign-in is refused - GET /api/pharmacy/purchase-requests
+  type: http
+  seq: 111
+}
+
+get {
+  url: {{baseUrl}}/api/pharmacy/purchase-requests
+  body: none
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("status is one of 401 or 403", function () { expect(res.getStatus()).to.be.oneOf([401, 403]); });
+}

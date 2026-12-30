@@ -1,0 +1,30 @@
+meta {
+  name: 0016 retry returns the same receipt
+  type: http
+  seq: 16
+}
+
+post {
+  url: {{baseUrl}}/api/billing/collect-multi
+  body: json
+  auth: none
+}
+
+headers {
+  X-Idempotency-Key: api-{{tag}}
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{boss}}
+  Content-Type: application/json
+}
+
+body:json {
+  {"patient_id": "{{patientA}}", "allocations": [{"invoice_id": "{{secondInvoiceId}}", "amount": "200.20"}], "payments": [{"payment_mode": "upi", "amount": "200.20"}]}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("status is one of 200", function () { expect(res.getStatus()).to.be.oneOf([200]); });
+  test("same receipt", function () { expect(body.receipt_no).to.equal(V('receiptNo')); });
+}

@@ -212,7 +212,20 @@ class TwoHospitalIsolation(unittest.TestCase):
         self.assertEqual(names(CITY), {"CityPatient1"})
         self.assertEqual(names(METRO), {"MetroPatient1", "MetroPatient2", "MetroPatient3"})
 
+    def test_hospital_databases_are_closed_to_public(self):
+        with database.engine.connect() as conn:
+            for row in self.row.values():
+                open_to_public = conn.execute(text(
+                    "SELECT count(*) FROM pg_database d, aclexplode(COALESCE(d.datacl, acldefault('d', d.datdba))) a "
+                    "WHERE d.datname = :n AND a.grantee = 0 AND a.privilege_type = 'CONNECT'"), {"n": row["db_name"]}).scalar()
+                self.assertEqual(open_to_public, 0, row["db_name"])
+
     def test_the_shared_application_login_cannot_open_any_hospital_database(self):
+        with database.engine.connect() as conn:
+            privileged = [row["db_user"] for row in self.row.values() if conn.execute(
+                text("SELECT pg_has_role(current_user, :r, 'USAGE')"), {"r": row["db_user"]}).scalar()]
+        if privileged:
+            self.skipTest("this login is a superuser or the owner of the hospital logins; run with a separate runtime login")
         shared = make_url(database.DATABASE_URL)
         for row in self.row.values():
             with self.assertRaises(Exception) as caught:

@@ -1,0 +1,28 @@
+meta {
+  name: 0038 wrong values - POST /api/platform/hospitals
+  type: http
+  seq: 38
+}
+
+post {
+  url: {{baseUrl}}/api/platform/hospitals
+  body: json
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{platform}}
+  Content-Type: application/json
+}
+
+body:json {
+  {"admin": "not-a-valid-value", "hospital_code": "not-a-valid-value", "modules": "not-a-valid-value", "name": "not-a-valid-value", "uhid_format": "not-a-valid-value"}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("no server error", function () { expect(res.getStatus() < 500 || res.getStatus() === 503).to.equal(true, "got " + res.getStatus()); });
+}

@@ -1,0 +1,23 @@
+meta {
+  name: 0153 front desk is refused - POST /api/diag/orders/{order_id}/cancel
+  type: http
+  seq: 153
+}
+
+post {
+  url: {{baseUrl}}/api/diag/orders/999999999/cancel
+  body: none
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{front}}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("status is one of 403", function () { expect(res.getStatus()).to.be.oneOf([403]); });
+}

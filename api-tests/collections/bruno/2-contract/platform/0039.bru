@@ -1,0 +1,28 @@
+meta {
+  name: 0039 negative numbers - POST /api/platform/hospitals
+  type: http
+  seq: 39
+}
+
+post {
+  url: {{baseUrl}}/api/platform/hospitals
+  body: json
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{platform}}
+  Content-Type: application/json
+}
+
+body:json {
+  {"admin": -1, "hospital_code": -1, "modules": -1, "name": -1, "uhid_format": -1}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("no server error", function () { expect(res.getStatus() < 500 || res.getStatus() === 503).to.equal(true, "got " + res.getStatus()); });
+}

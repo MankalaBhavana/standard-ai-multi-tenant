@@ -1,0 +1,28 @@
+meta {
+  name: 0177 malformed JSON - POST /api/voice/assistant
+  type: http
+  seq: 177
+}
+
+post {
+  url: {{baseUrl}}/api/voice/assistant
+  body: json
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{boss}}
+  Content-Type: application/json
+}
+
+body:json {
+  {not json
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("status is one of 400 or 404 or 422", function () { expect(res.getStatus()).to.be.oneOf([400, 404, 422]); });
+}

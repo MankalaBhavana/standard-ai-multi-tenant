@@ -1,0 +1,28 @@
+meta {
+  name: 0019 negative numbers - POST /api/appointments/razorpay/verify
+  type: http
+  seq: 19
+}
+
+post {
+  url: {{baseUrl}}/api/appointments/razorpay/verify
+  body: json
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{boss}}
+  Content-Type: application/json
+}
+
+body:json {
+  {"appointment": -1, "appointment_date": -1, "converted_from_mode": -1, "converted_to_mode": -1, "patient_name": -1, "payment_mode": -1, "razorpay_order_id": -1, "razorpay_payment_id": -1, "razorpay_signature": -1, "visit_type": -1}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("no server error", function () { expect(res.getStatus() < 500 || res.getStatus() === 503).to.equal(true, "got " + res.getStatus()); });
+}

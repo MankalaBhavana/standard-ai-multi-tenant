@@ -1,0 +1,28 @@
+meta {
+  name: 0013 malformed JSON - POST /api/diag/critical-alerts/{alert_id}/contact
+  type: http
+  seq: 13
+}
+
+post {
+  url: {{baseUrl}}/api/diag/critical-alerts/999999999/contact
+  body: json
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{boss}}
+  Content-Type: application/json
+}
+
+body:json {
+  {not json
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("status is one of 400 or 404 or 422", function () { expect(res.getStatus()).to.be.oneOf([400, 404, 422]); });
+}

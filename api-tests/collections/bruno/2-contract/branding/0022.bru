@@ -1,0 +1,22 @@
+meta {
+  name: 0022 no sign-in is refused - POST /api/branding/logo
+  type: http
+  seq: 22
+}
+
+post {
+  url: {{baseUrl}}/api/branding/logo
+  body: none
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("status is one of 401 or 403", function () { expect(res.getStatus()).to.be.oneOf([401, 403]); });
+}

@@ -1,0 +1,23 @@
+meta {
+  name: 0009 credit note of an unknown return
+  type: http
+  seq: 9
+}
+
+get {
+  url: {{baseUrl}}/api/pharmacy/returns/999999999/credit-note
+  body: none
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{boss}}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("status is one of 404", function () { expect(res.getStatus()).to.be.oneOf([404]); });
+}

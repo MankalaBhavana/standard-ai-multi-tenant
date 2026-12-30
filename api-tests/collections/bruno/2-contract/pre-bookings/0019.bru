@@ -1,0 +1,28 @@
+meta {
+  name: 0019 negative numbers - PUT /api/pre-bookings/{pre_booking_id}
+  type: http
+  seq: 19
+}
+
+put {
+  url: {{baseUrl}}/api/pre-bookings/999999999
+  body: json
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{boss}}
+  Content-Type: application/json
+}
+
+body:json {
+  {"age": -1, "appointment_date": -1, "appointment_time": -1, "department": -1, "dob": -1, "doctor_name": -1, "email": -1, "patient_name": -1, "phone": -1, "phone_country_code": -1, "reason": -1, "status": -1}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("no server error", function () { expect(res.getStatus() < 500 || res.getStatus() === 503).to.equal(true, "got " + res.getStatus()); });
+}

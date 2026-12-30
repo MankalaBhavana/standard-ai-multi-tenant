@@ -1,0 +1,28 @@
+meta {
+  name: 0132 wrong values - PUT /api/prescriptions/{prescription_id}
+  type: http
+  seq: 132
+}
+
+put {
+  url: {{baseUrl}}/api/prescriptions/999999999
+  body: json
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{boss}}
+  Content-Type: application/json
+}
+
+body:json {
+  {"advice": "not-a-valid-value", "chief_complaint": "not-a-valid-value", "diagnosis": "not-a-valid-value", "follow_up_date": "not-a-valid-value", "lab_tests": "not-a-valid-value", "medicines": "not-a-valid-value"}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("no server error", function () { expect(res.getStatus() < 500 || res.getStatus() === 503).to.equal(true, "got " + res.getStatus()); });
+}

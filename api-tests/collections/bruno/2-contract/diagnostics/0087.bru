@@ -1,0 +1,27 @@
+meta {
+  name: 0087 no sign-in is refused - POST /api/diag/items/{item_id}/report-draft
+  type: http
+  seq: 87
+}
+
+post {
+  url: {{baseUrl}}/api/diag/items/999999999/report-draft
+  body: json
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Content-Type: application/json
+}
+
+body:json {
+  {}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("status is one of 401 or 403", function () { expect(res.getStatus()).to.be.oneOf([401, 403]); });
+}

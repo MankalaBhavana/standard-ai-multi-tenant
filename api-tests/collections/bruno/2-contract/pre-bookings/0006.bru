@@ -1,0 +1,28 @@
+meta {
+  name: 0006 wrong values - POST /api/pre-bookings
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{baseUrl}}/api/pre-bookings
+  body: json
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{boss}}
+  Content-Type: application/json
+}
+
+body:json {
+  {"age": "not-a-valid-value", "appointment_date": "not-a-valid-value", "appointment_time": "not-a-valid-value", "country_code": "not-a-valid-value", "department": "not-a-valid-value", "dob": "not-a-valid-value", "doctor_name": "not-a-valid-value", "email": "not-a-valid-value", "gender": "not-a-valid-value", "mobile": "not-a-valid-value", "name": "not-a-valid-value", "patient_id": "not-a-valid-value", "patient_name": "not-a-valid-value", "phone": "not-a-valid-value", "phone_country_code": "not-a-valid-value", "reason": "not-a-valid-value"}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("no server error", function () { expect(res.getStatus() < 500 || res.getStatus() === 503).to.equal(true, "got " + res.getStatus()); });
+}

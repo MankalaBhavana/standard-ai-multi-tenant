@@ -1,0 +1,29 @@
+meta {
+  name: 0004 request a refund
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/api/billing/refunds/request
+  body: json
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{boss}}
+  Content-Type: application/json
+}
+
+body:json {
+  {"advance_id": "{{advanceId}}", "amount": "600.25", "reason": "unused"}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("status is one of 200", function () { expect(res.getStatus()).to.be.oneOf([200]); });
+  if (res.getStatus() < 300) { bru.setEnvVar("refundId", body.refund_id); }
+}

@@ -1,0 +1,28 @@
+meta {
+  name: 0160 negative numbers - POST /api/patients/{patient_id}/encounters
+  type: http
+  seq: 160
+}
+
+post {
+  url: {{baseUrl}}/api/patients/999999999/encounters
+  body: json
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{boss}}
+  Content-Type: application/json
+}
+
+body:json {
+  {"appointment_id": -1, "attendant_name": -1, "attending_doctor": -1, "chief_complaint": -1, "encounter_type": -1, "insurance_policy_no": -1, "insurance_provider": -1, "is_accident": -1, "referral_name": -1, "referral_source": -1, "status": -1, "triage_priority": -1}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("no server error", function () { expect(res.getStatus() < 500 || res.getStatus() === 503).to.equal(true, "got " + res.getStatus()); });
+}

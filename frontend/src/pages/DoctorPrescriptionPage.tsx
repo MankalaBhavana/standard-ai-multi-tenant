@@ -918,18 +918,6 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
   // Picks up consultations started or finished elsewhere without a page reload.
   useLiveRefresh(() => fetchLiveQueue(true));
 
-  // Also pre-fetch common inventory medicines if available
-  const [pharmacyMeds, setPharmacyMeds] = useState<{ medicine_name?: string; brand_name?: string }[]>([]);
-  useEffect(() => {
-    apiFetch<{ medicines?: any[] }>("/api/pharmacy/medicines")
-      .then((res) => {
-        if (res?.medicines && Array.isArray(res.medicines)) {
-          setPharmacyMeds(res.medicines);
-        }
-      })
-      .catch(() => {});
-  }, []);
-
   // Medicine-name suggestions: medicines in pharmacy stock that match what the doctor is typing. Anything not in
   // stock can still be typed freely (the input is a plain text field with a suggestion list).
   const [stockSuggest, setStockSuggest] = useState<{ rowId: number | string; items: { medicine_name: string; generic_name?: string | null; strength?: string | null; available_qty?: number | null }[] }>({ rowId: "", items: [] });

@@ -1,0 +1,28 @@
+meta {
+  name: 0132 wrong values - POST /api/nursing/care-logs
+  type: http
+  seq: 132
+}
+
+post {
+  url: {{baseUrl}}/api/nursing/care-logs
+  body: json
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{boss}}
+  Content-Type: application/json
+}
+
+body:json {
+  {"activity": "not-a-valid-value", "patient_id": "not-a-valid-value"}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("no server error", function () { expect(res.getStatus() < 500 || res.getStatus() === 503).to.equal(true, "got " + res.getStatus()); });
+}

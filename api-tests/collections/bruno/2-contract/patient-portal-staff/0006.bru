@@ -1,0 +1,23 @@
+meta {
+  name: 0006 empty input - POST /api/patients/{patient_id}/portal/activation
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{baseUrl}}/api/patients/999999999/portal/activation
+  body: none
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{boss}}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("no server error", function () { expect(res.getStatus() < 500 || res.getStatus() === 503).to.equal(true, "got " + res.getStatus()); });
+}

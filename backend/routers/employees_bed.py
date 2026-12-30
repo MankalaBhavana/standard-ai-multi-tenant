@@ -11,6 +11,7 @@ import legacy_queries as lq
 import legacy_sql
 import security
 from routers.auth import shared_accounts_enabled
+from input_checks import text_value
 
 router = APIRouter(prefix="/api", tags=["employees-bed"])
 
@@ -497,6 +498,7 @@ def allot_bed_api(request: Request, payload: dict = Body(...), db: Session = Dep
 
     with legacy_sql.get_connection(db) as conn:
         cursor = conn.cursor()
+        patient_id = text_value(patient_id, "patient_id")
         if len(patient_id) == 4 and patient_id.isdigit():
             cursor.execute("SELECT patient_id FROM patients WHERE hospital_id = ? AND patient_id LIKE ?", (hospital_id, f"%{patient_id}"))
             row = cursor.fetchone()

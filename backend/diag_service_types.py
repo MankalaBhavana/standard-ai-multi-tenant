@@ -19,6 +19,7 @@ patient's lab history has one record per test whichever lab ran it.
 Tables/columns: migrations/migrations_diag_service_types.sql.
 """
 from legacy_sql import get_connection
+from input_checks import text_value
 
 SERVICE_TYPES = ("IN_HOUSE", "EXTERNAL", "OUTSOURCING", "HOME_VISIT")
 ROUTED_SERVICE_TYPES = ("OUTSOURCING", "HOME_VISIT")
@@ -566,7 +567,7 @@ def cancel_home_visit(db, order_id, reason, username=None, refund_mode=None):
     cancel_diag_order_item so the invoice and any refund are settled line by line;
     the last one also drops the visit fee."""
     import legacy_queries as lq
-    if not (reason or "").strip():
+    if not text_value(reason, "reason").strip():
         raise ValueError("A cancellation reason is required.")
     with get_connection(db) as conn:
         cursor = conn.cursor()

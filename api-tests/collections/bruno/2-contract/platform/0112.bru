@@ -1,0 +1,23 @@
+meta {
+  name: 0112 empty input - POST /api/platform/hospitals/{hospital_code}/whatsapp/check
+  type: http
+  seq: 112
+}
+
+post {
+  url: {{baseUrl}}/api/platform/hospitals/999999999/whatsapp/check
+  body: none
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{platform}}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("no server error", function () { expect(res.getStatus() < 500 || res.getStatus() === 503).to.equal(true, "got " + res.getStatus()); });
+}

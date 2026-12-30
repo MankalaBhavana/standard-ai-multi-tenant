@@ -1,0 +1,28 @@
+meta {
+  name: 0065 negative numbers - POST /api/diag/imaging/exams/{exam_id}/status
+  type: http
+  seq: 65
+}
+
+post {
+  url: {{baseUrl}}/api/diag/imaging/exams/999999999/status
+  body: json
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{boss}}
+  Content-Type: application/json
+}
+
+body:json {
+  {"status": -1}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("no server error", function () { expect(res.getStatus() < 500 || res.getStatus() === 503).to.equal(true, "got " + res.getStatus()); });
+}

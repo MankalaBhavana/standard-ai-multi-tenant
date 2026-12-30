@@ -1,0 +1,28 @@
+meta {
+  name: 0006 view-only login cannot register
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{baseUrl}}/api/patients
+  body: json
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{front}}
+  Content-Type: application/json
+}
+
+body:json {
+  {"name": "Desk{{tag}}", "last_name": "Person", "phone": "9000000023", "dob": "1990-05-04", "gender": "Male"}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("status is one of 403", function () { expect(res.getStatus()).to.be.oneOf([403]); });
+}

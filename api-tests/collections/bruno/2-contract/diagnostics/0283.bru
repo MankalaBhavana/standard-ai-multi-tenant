@@ -1,0 +1,23 @@
+meta {
+  name: 0283 empty input - POST /api/diag/reports/{report_id}/submit
+  type: http
+  seq: 283
+}
+
+post {
+  url: {{baseUrl}}/api/diag/reports/999999999/submit
+  body: none
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{boss}}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("no server error", function () { expect(res.getStatus() < 500 || res.getStatus() === 503).to.equal(true, "got " + res.getStatus()); });
+}

@@ -1,0 +1,28 @@
+meta {
+  name: 0005 return more than sold
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/api/pharmacy/returns
+  body: json
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{boss}}
+  Content-Type: application/json
+}
+
+body:json {
+  {"original_sale_id": "{{saleId}}", "quantity": 4, "reason": "not needed"}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("status is one of 400", function () { expect(res.getStatus()).to.be.oneOf([400]); });
+}

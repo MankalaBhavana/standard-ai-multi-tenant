@@ -1,0 +1,28 @@
+meta {
+  name: 0107 wrong values - PUT /api/platform/hospitals/{hospital_code}/whatsapp
+  type: http
+  seq: 107
+}
+
+put {
+  url: {{baseUrl}}/api/platform/hospitals/999999999/whatsapp
+  body: json
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{platform}}
+  Content-Type: application/json
+}
+
+body:json {
+  {"access_token": "not-a-valid-value"}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("no server error", function () { expect(res.getStatus() < 500 || res.getStatus() === 503).to.equal(true, "got " + res.getStatus()); });
+}

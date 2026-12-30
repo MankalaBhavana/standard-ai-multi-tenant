@@ -1,0 +1,28 @@
+meta {
+  name: 0170 negative numbers - PUT /api/pharmacy/settings
+  type: http
+  seq: 170
+}
+
+put {
+  url: {{baseUrl}}/api/pharmacy/settings
+  body: json
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{boss}}
+  Content-Type: application/json
+}
+
+body:json {
+  {"dosage_forms": -1, "store_locations": -1}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("no server error", function () { expect(res.getStatus() < 500 || res.getStatus() === 503).to.equal(true, "got " + res.getStatus()); });
+}

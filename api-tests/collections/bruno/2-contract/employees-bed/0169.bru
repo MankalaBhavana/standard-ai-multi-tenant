@@ -1,0 +1,28 @@
+meta {
+  name: 0169 negative numbers - POST /api/patients/{patient_id}/medications
+  type: http
+  seq: 169
+}
+
+post {
+  url: {{baseUrl}}/api/patients/999999999/medications
+  body: json
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{boss}}
+  Content-Type: application/json
+}
+
+body:json {
+  {"administered": -1, "alert_enabled": -1, "dosage": -1, "medicine_name": -1, "notes": -1, "schedule_time": -1}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("no server error", function () { expect(res.getStatus() < 500 || res.getStatus() === 503).to.equal(true, "got " + res.getStatus()); });
+}

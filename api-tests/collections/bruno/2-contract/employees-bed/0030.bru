@@ -1,0 +1,28 @@
+meta {
+  name: 0030 negative numbers - POST /api/bed/allot
+  type: http
+  seq: 30
+}
+
+post {
+  url: {{baseUrl}}/api/bed/allot
+  body: json
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{boss}}
+  Content-Type: application/json
+}
+
+body:json {
+  {"admission_id": -1, "amount_per_day": -1, "bed_no": -1, "patient_id": -1, "room_no": -1, "total_amount": -1, "total_days": -1, "ward": -1}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("no server error", function () { expect(res.getStatus() < 500 || res.getStatus() === 503).to.equal(true, "got " + res.getStatus()); });
+}

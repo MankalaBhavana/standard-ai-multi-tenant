@@ -9,17 +9,19 @@ SQLAlchemy session) as their first argument and run their SQL through
 SAME session FastAPI injected via Depends(get_db), never a separate
 connection.
 """
+import doc_numbers
 import os
 import json
 import hashlib
 import math
 import re
 from datetime import datetime, date, timedelta, timezone
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 from sqlalchemy.orm import Session
 from database import IST_TIMEZONE, DEFAULT_HOSPITAL_CODE
 from legacy_sql import get_connection
+from input_checks import object_list, text_value
 from security import (
     linked_doctor_name,
     resolve_hospital_id, get_hospital_by_code, create_hospital,
@@ -1399,7 +1401,7 @@ def record_vitals(db, patient_id, data, username, encounter_id=None, admission_i
 def create_nursing_care_log(db, data, username):
     with get_connection(db) as conn:
         cursor = conn.cursor()
-        cursor.execute("SELECT name, last_name FROM patients WHERE patient_id = ?", (data["patient_id"],))
+        cursor.execute("SELECT name, last_name FROM patients WHERE patient_id = ?", (text_value(data["patient_id"], "patient_id"),))
         p = cursor.fetchone()
         patient_name = f"{p['name']} {p['last_name'] or ''}".strip() if p else None
         cursor.execute(
@@ -2261,9 +2263,9 @@ def get_employee(db, employee_id=None, username=None, hospital_id=None):
                 SELECT id, username, role, job_role, full_name, email, phone, department,
                        employee_id, date_joined, status, address, emergency_contact, created_at, access_role, user_type, module_access, doctor_name,
                    phone_country_code, emergency_contact_country_code, can_edit_bills, can_edit_registration_date
-                FROM users WHERE username = ? AND hospital_id = ?
+                FROM users WHERE lower(username) = lower(?) AND hospital_id = ?
             """,
-                (username, scoped_hospital_id),
+                (username.strip(), scoped_hospital_id),
             )
         else:
             return None
@@ -2624,8 +2626,9 @@ def _assign_doctor_slot(cursor, doctor_name, visit_type, appointment_date, appoi
         if requested is not None and requested in taken:
             suggestion = next_free(max(requested, earliest))
             hint = f" Next free slot: {_format_slot_label(suggestion)}." if suggestion is not None else ""
+            title_free = re.sub(r"^dr[.\s]+", "", doctor_name, flags=re.I)  # names are often saved as "Dr. X"
             raise ValueError(
-                f"Dr. {doctor_name} already has a patient booked at {_format_slot_label(requested)} on {appointment_day}. "
+                f"Dr. {title_free} already has a patient booked at {_format_slot_label(requested)} on {appointment_day}. "
                 f"Please choose another time.{hint}"
             )
         return appointment_date
@@ -2973,7 +2976,7 @@ def create_op_appointment_with_invoice(db, payload, consultation_fee, username):
         invoice_id = None
         payment_id = None
         if consultation_fee > 0:
-            invoice_no = f"INV-OP-{datetime.now().strftime('%Y%m%d%H%M%S%f')}"
+            invoice_no = f"INV-OP-{doc_numbers.stamp()}"
             
             # Use Operator Name as single source of truth, fallback to username
             op_name = payload.get("operator_name")
@@ -3943,7 +3946,7 @@ def create_encounter(db, data):
     encounter_type = data.get("encounter_type", "OP")
     encounter_no = None
     if encounter_type == "EMERGENCY":
-        encounter_no = f"ER-{datetime.now().strftime('%Y%m%d%H%M%S%f')}"
+        encounter_no = f"ER-{doc_numbers.stamp()}"
     with get_connection(db) as conn:
         cursor = conn.cursor()
         cursor.execute(
@@ -4109,7 +4112,7 @@ def add_medication_schedule(db, data):
                 data["patient_id"],
                 data["medicine_name"],
                 data.get("dosage"),
-                data["schedule_time"],
+                text_value(data["schedule_time"], "schedule_time"),
                 1 if data.get("administered") else 0,
                 1 if data.get("alert_enabled", True) else 0,
                 data.get("notes"),
@@ -4549,24 +4552,35 @@ def record_invoice_payment(db, invoice_id, data):
     with get_connection(db) as conn:
         cursor = conn.cursor()
         cursor.execute(
-            "SELECT total_amount, paid_amount, advance_amount, refunded_amount FROM invoices WHERE id = ?",
+            # Locked so that two payments arriving together cannot both be measured against the same balance.
+            "SELECT total_amount, paid_amount, advance_amount, refunded_amount FROM invoices WHERE id = ? FOR UPDATE",
             (invoice_id,),
         )
         invoice = cursor.fetchone()
         if not invoice:
             return None
 
-        amount = float(data["amount"])
-        total_amount = float(invoice["total_amount"] or 0)
-        advance_amount = float(invoice["advance_amount"] or 0)
-        refunded_amount = float(invoice["refunded_amount"] or 0)
-        paid_before = float(invoice["paid_amount"] or 0)
-        due_before = max(total_amount - max(paid_before + advance_amount - refunded_amount, 0.0), 0.0)
+        # Money is worked out in exact decimals: with floats, part payments can leave a bill a fraction short.
+        money = lambda value: Decimal(str(value or 0)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        try:
+            amount = money(data["amount"])
+        except InvalidOperation:
+            raise ValueError("Enter a valid payment amount.")
+        if amount <= 0:
+            raise ValueError("Payment amount must be greater than zero.")
+        total_amount = money(invoice["total_amount"])
+        advance_amount = money(invoice["advance_amount"])
+        refunded_amount = money(invoice["refunded_amount"])
+        paid_before = money(invoice["paid_amount"])
+        zero = money(0)
+        due_before = max(total_amount - max(paid_before + advance_amount - refunded_amount, zero), zero)
         if due_before <= 0:
             raise ValueError("This invoice is already fully paid. Recording another payment would create a duplicate/overpayment.")
+        if amount > due_before:
+            raise ValueError(f"Payment of Rs. {amount} exceeds the balance due (Rs. {due_before}).")
 
         paid_total = paid_before + amount
-        due_total = max(total_amount - max(paid_total + advance_amount - refunded_amount, 0.0), 0.0)
+        due_total = max(total_amount - max(paid_total + advance_amount - refunded_amount, zero), zero)
         if due_total == 0:
             status = "paid"
         elif paid_total > 0:
@@ -4701,7 +4715,7 @@ def close_pharmacy_insurance_claim(db, claim_id, outcome, reason, username):
     pharmacy invoice (collected via the normal invoice payment)."""
     if outcome not in ("rejected", "closed"):
         raise ValueError("Outcome must be 'rejected' or 'closed'.")
-    if not str(reason or "").strip():
+    if not strtext_value(reason, "reason").strip():
         raise ValueError("A reason is required to reject or close a claim.")
     with get_connection(db) as conn:
         cursor = conn.cursor()
@@ -6041,7 +6055,7 @@ def create_goods_receipt(db, data):
             if po_row["supplier_id"] and data.get("supplier_id") and int(po_row["supplier_id"]) != int(data["supplier_id"]):
                 raise ValueError(f"PO-{po_id} belongs to a different supplier. Only orders from the same supplier can be received together.")
 
-        grn_no = f"GRN-{datetime.now().strftime('%Y%m%d%H%M%S%f')}"
+        grn_no = f"GRN-{doc_numbers.stamp()}"
         cursor.execute(
             """
             INSERT INTO goods_receipts (grn_no, purchase_order_id, purchase_order_ids, received_date, supplier_invoice_no, status, stock_source, idempotency_key, idempotency_payload_hash, supplier_id)
@@ -6589,7 +6603,7 @@ def create_pharmacy_dispense(db, data, username):
         invoice_no = None
         shortfalls = []
 
-        for line in items:
+        for line in object_list(items, "items"):
             medicine_name = line["medicine_name"]
             qty_in_sell_unit = int(line["quantity"])
             qty_needed = qty_in_sell_unit
@@ -6743,7 +6757,7 @@ def create_pharmacy_dispense(db, data, username):
         dispense_payment_status = "paid"
         # Only generate an immediate invoice for OPD; IPD and Emergency Account run on patient account settled at discharge / encounter close
         if total_amount > 0 and (patient_id or is_external) and (billing_type not in ("IPD_RUNNING", "EMERGENCY_ACCOUNT") or (defer_stock and billing_type == "IPD_RUNNING")):
-            invoice_no = f"INV-PHM-{datetime.now().strftime('%Y%m%d%H%M%S%f')}"
+            invoice_no = f"INV-PHM-{doc_numbers.stamp()}"
             is_insurance = (
                 payment_mode.lower() == "insurance"
                 or billing_type in ("OPD_INSURANCE", "INSURANCE", "IPD_INSURANCE")
@@ -7885,7 +7899,7 @@ def get_pharmacy_summary(db):
 
 
 def create_purchase_request(db, data, username):
-    pr_no = f"PR-{datetime.now().strftime('%Y%m%d%H%M%S')}-{datetime.now().microsecond:06d}"
+    pr_no = f"PR-{doc_numbers.stamp()}"
     pref_supplier = data.get("preferred_supplier_id") or data.get("supplier_id")
     with get_connection(db) as conn:
         cursor = conn.cursor()
@@ -7897,7 +7911,7 @@ def create_purchase_request(db, data, username):
             (pr_no, username, data.get("priority", "normal"), data.get("notes"), pref_supplier, pref_supplier),
         )
         pr_id = cursor.lastrowid
-        for item in data.get("items", []):
+        for item in object_list(data.get("items"), "items"):
             qty = item.get("required_qty") or item.get("quantity") or 1
             cursor.execute(
                 """
@@ -8201,7 +8215,7 @@ def create_ward_indent(db, data, username):
     mis-attributed to a stale ward. Clinical fields (dose/frequency/route)
     must come from the real order; a missing one is surfaced as a validation
     error rather than silently defaulted to "tablet"/"oral"/"OD"."""
-    indent_no = f"IND-{datetime.now().strftime('%Y%m%d%H%M%S%f')}"
+    indent_no = f"IND-{doc_numbers.stamp()}"
     patient_id = data["patient_id"]
     admission_id = data.get("admission_id")
     doctor_name = data.get("doctor_name")
@@ -8211,7 +8225,7 @@ def create_ward_indent(db, data, username):
     items = data.get("items") or []
     if not items:
         raise ValueError("At least one medicine line is required.")
-    for item in items:
+    for item in object_list(items, "items"):
         if not item.get("medicine_name"):
             raise ValueError("Each line requires a medicine name.")
         if not item.get("dose") or not item.get("frequency") or not item.get("route"):
@@ -8387,7 +8401,7 @@ def create_ip_order_from_prescription(cursor, prescription_id, patient_id, admis
     items = ip_order_items_from_prescription(medicines)
     if not items:
         return None
-    indent_no = f"IND-RX{prescription_id}-{datetime.now().strftime('%Y%m%d%H%M%S%f')}"
+    indent_no = f"IND-RX{prescription_id}-{doc_numbers.stamp()}"
     indent_id = _insert_ward_indent(cursor, indent_no, patient_id, admission_id, doctor_name, "normal", items, username,
                                     prescription_id=prescription_id)
     return {"indent_id": indent_id, "indent_no": indent_no, "items": len(items)}
@@ -8425,7 +8439,7 @@ def update_ward_indent_item(db, item_id, data):
 
 
 def cancel_ward_indent_item(db, item_id, reason, username):
-    if not (reason or "").strip():
+    if not text_value(reason, "reason").strip():
         raise ValueError("A cancellation reason is required.")
     with get_connection(db) as conn:
         cursor = conn.cursor()
@@ -8993,8 +9007,7 @@ def settle_inpatient_discharge(db, data, username):
         invoice_status = "due" if due_amount > 0 else "paid"
     pay_later = bool(data.get("pay_later")) and not bill_to_insurer
 
-    now_str = datetime.now().strftime("%Y%m%d%H%M%S")
-    invoice_no = f"INV-DIS-{now_str}"
+    invoice_no = f"INV-DIS-{doc_numbers.stamp()}"
 
     with get_connection(db) as conn:
         cursor = conn.cursor()
@@ -10390,7 +10403,7 @@ def get_shared_export(db, share_token):
 def create_diag_service(db, data, username=None):
     with get_connection(db) as conn:
         cursor = conn.cursor()
-        cursor.execute("SELECT id FROM diag_services WHERE code = ?", (data["code"],))
+        cursor.execute("SELECT id FROM diag_services WHERE code = ?", (text_value(data["code"], "code"),))
         if cursor.fetchone():
             raise ValueError(f"Service code '{data['code']}' already exists.")
         cursor.execute(
@@ -10594,7 +10607,7 @@ def replace_diag_service_parameters(db, service_id, parameters):
 def create_diag_package(db, data, username=None):
     with get_connection(db) as conn:
         cursor = conn.cursor()
-        cursor.execute("SELECT id FROM diag_packages WHERE code = ?", (data["code"],))
+        cursor.execute("SELECT id FROM diag_packages WHERE code = ?", (text_value(data["code"], "code"),))
         if cursor.fetchone():
             raise ValueError(f"Package code '{data['code']}' already exists.")
         cursor.execute(
@@ -10959,7 +10972,7 @@ def confirm_diag_order(db, order_id, username=None):
         subtotal = sum(float(i["amount"]) for i in items) + float(order.get("home_visit_fee") or 0)
         invoice_id = None
         if order["encounter_type"] in ("OP", "EMERGENCY", "EXTERNAL"):
-            invoice_no = f"INV-LAB-{datetime.now().strftime('%Y%m%d%H%M%S%f')}"
+            invoice_no = f"INV-LAB-{doc_numbers.stamp()}"
             if order["sale_type"] == "EXTERNAL":
                 cursor.execute(
                     """
@@ -11050,7 +11063,7 @@ def _invoice_balance_after_cancellation(total, paid, advance, refunded):
 
 
 def cancel_diag_order_item(db, item_id, reason, username=None, refund_mode=None):
-    if not (reason or "").strip():
+    if not text_value(reason, "reason").strip():
         raise ValueError("A cancellation reason is required.")
     with get_connection(db) as conn:
         cursor = conn.cursor()
@@ -11779,7 +11792,7 @@ def schedule_diag_imaging_exam(db, exam_id, data, username=None):
 
 
 def cancel_diag_imaging_exam(db, exam_id, reason, username=None):
-    if not (reason or "").strip():
+    if not text_value(reason, "reason").strip():
         raise ValueError("A cancellation/no-show reason is required.")
     with get_connection(db) as conn:
         cursor = conn.cursor()
@@ -11980,7 +11993,7 @@ def submit_diag_report_for_review(db, report_id, username=None):
 
 
 def return_diag_report_for_correction(db, report_id, reason, username=None):
-    if not (reason or "").strip():
+    if not text_value(reason, "reason").strip():
         raise ValueError("A correction reason is required.")
     with get_connection(db) as conn:
         cursor = conn.cursor()
@@ -12096,7 +12109,7 @@ def release_diag_report(db, report_id, username=None):
 
 
 def create_diag_report_amendment(db, report_id, reason, content, username=None):
-    if not (reason or "").strip():
+    if not text_value(reason, "reason").strip():
         raise ValueError("An amendment reason is required.")
     with get_connection(db) as conn:
         cursor = conn.cursor()
@@ -12262,7 +12275,7 @@ def record_diag_critical_contact(db, alert_id, data, username=None):
 
 
 def escalate_diag_critical_alert(db, alert_id, escalated_to, username=None):
-    if not (escalated_to or "").strip():
+    if not text_value(escalated_to, "escalated_to").strip():
         raise ValueError("Record who the alert was escalated to.")
     with get_connection(db) as conn:
         cursor = conn.cursor()
@@ -12303,7 +12316,7 @@ def resolve_diag_critical_alert(db, alert_id, username=None):
 def create_diag_equipment(db, data):
     with get_connection(db) as conn:
         cursor = conn.cursor()
-        cursor.execute("SELECT id FROM diag_equipment WHERE asset_id = ?", (data["asset_id"],))
+        cursor.execute("SELECT id FROM diag_equipment WHERE asset_id = ?", (text_value(data["asset_id"], "asset_id"),))
         if cursor.fetchone():
             raise ValueError(f"Asset ID '{data['asset_id']}' already exists.")
         cursor.execute(
@@ -12403,7 +12416,7 @@ def review_diag_qc_run(db, run_id, username, notes=None):
 
 
 def record_diag_qc_corrective_action(db, hold_id, corrective_action, assigned_to, username=None):
-    if not (corrective_action or "").strip():
+    if not text_value(corrective_action, "corrective_action").strip():
         raise ValueError("Corrective action details are required.")
     with get_connection(db) as conn:
         cursor = conn.cursor()
@@ -12668,7 +12681,7 @@ def create_diag_reagent_lot(db, data, username=None):
         raise ValueError("This lot is already past its expiry date and cannot be received into stock.")
     with get_connection(db) as conn:
         cursor = conn.cursor()
-        cursor.execute("SELECT id FROM diag_reagent_lots WHERE item_name = ? AND lot_no = ?", (data["item_name"], data["lot_no"]))
+        cursor.execute("SELECT id FROM diag_reagent_lots WHERE item_name = ? AND lot_no = ?", (text_value(data["item_name"], "item_name"), text_value(data["lot_no"], "lot_no")))
         if cursor.fetchone():
             raise ValueError("This item/lot combination already exists.")
         cursor.execute(
@@ -12676,7 +12689,7 @@ def create_diag_reagent_lot(db, data, username=None):
             INSERT INTO diag_reagent_lots (item_name, lot_no, quantity, unit, expiry_date, storage_location, supplier_ref)
             VALUES (?, ?, ?, ?, ?, ?, ?)
             """,
-            (data["item_name"], data["lot_no"], float(data.get("quantity", 0) or 0), data.get("unit"),
+            (text_value(data["item_name"], "item_name"), text_value(data["lot_no"], "lot_no"), float(data.get("quantity", 0) or 0), data.get("unit"),
              data.get("expiry_date"), data.get("storage_location"), data.get("supplier_ref")),
         )
         lot_id = cursor.lastrowid
@@ -12911,7 +12924,7 @@ def list_diag_report_templates(db, report_type=None):
 def create_diag_report_template(db, data):
     with get_connection(db) as conn:
         cursor = conn.cursor()
-        cursor.execute("SELECT id FROM diag_report_templates WHERE code = ?", (data["code"],))
+        cursor.execute("SELECT id FROM diag_report_templates WHERE code = ?", (text_value(data["code"], "code"),))
         if cursor.fetchone():
             raise ValueError(f"Template code '{data['code']}' already exists.")
         cursor.execute(
@@ -13083,8 +13096,8 @@ def list_hospital_beds(db, ward=None, status=None):
 def create_hospital_bed(db, ward, room_no, bed_no, daily_rate, bed_type="Standard", notes=""):
     """Adds a new bed dynamically into the chosen ward."""
     init_beds_table(db)
-    ward = (ward or "").strip()
-    bed_no = (bed_no or "").strip()
+    ward = text_value(ward, "ward").strip()
+    bed_no = text_value(bed_no, "bed_no").strip()
     room_no = (room_no or "").strip()
     rate = float(daily_rate or 1000.0)
     
@@ -13137,7 +13150,7 @@ def update_bed_status_by_number(db, ward, bed_no, status):
         cursor = conn.cursor()
         cursor.execute(
             "UPDATE hospital_beds SET status = ? WHERE LOWER(ward) = LOWER(?) AND LOWER(bed_no) = LOWER(?)",
-            (status, ward.strip(), bed_no.strip())
+            (status, text_value(ward, "ward").strip(), text_value(bed_no, "bed_no").strip())
         )
         conn.commit()
 

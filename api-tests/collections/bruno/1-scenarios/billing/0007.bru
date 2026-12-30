@@ -1,0 +1,24 @@
+meta {
+  name: 0007 bill shows paid 0.1, due 100.4
+  type: http
+  seq: 7
+}
+
+get {
+  url: {{baseUrl}}/api/billing/invoices?patient_id={{patientA}}
+  body: none
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{boss}}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("status is one of 200", function () { expect(res.getStatus()).to.be.oneOf([200]); });
+  test("exact amounts", function () { const bill = body.invoices.find((i) => String(i.id) === String(V('invoiceId'))); expect(Number(bill.paid_amount)).to.equal(0.1); expect(Number(bill.due_amount)).to.equal(100.4); });
+}

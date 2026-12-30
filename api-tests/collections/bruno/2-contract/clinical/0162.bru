@@ -1,0 +1,28 @@
+meta {
+  name: 0162 empty input - POST /api/registration/insurance
+  type: http
+  seq: 162
+}
+
+post {
+  url: {{baseUrl}}/api/registration/insurance
+  body: json
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{boss}}
+  Content-Type: application/json
+}
+
+body:json {
+  {}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("status is one of 400 or 404 or 409 or 422 or 503", function () { expect(res.getStatus()).to.be.oneOf([400, 404, 409, 422, 503]); });
+}

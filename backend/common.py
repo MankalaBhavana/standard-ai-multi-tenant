@@ -3,6 +3,9 @@ import hashlib
 import hmac
 import json
 import os
+from decimal import Decimal
+from urllib.parse import quote
+from sqlalchemy import text
 from urllib import error as urllib_error
 from urllib import request as urllib_request
 
@@ -84,6 +87,35 @@ def to_amount_paise(value):
 def _razorpay_auth_header():
     encoded = base64.b64encode(f"{RAZORPAY_KEY_ID}:{RAZORPAY_KEY_SECRET}".encode("utf-8")).decode("ascii")
     return f"Basic {encoded}"
+
+
+def fetch_razorpay_order(order_id):
+    """The order as Razorpay holds it. Raises RuntimeError when it cannot be read."""
+    req = urllib_request.Request(f"{RAZORPAY_API_BASE}/orders/{quote(str(order_id), safe='')}",
+                                 headers={"Authorization": _razorpay_auth_header()})
+    try:
+        with urllib_request.urlopen(req, timeout=20) as response:
+            return json.loads(response.read().decode("utf-8"))
+    except (urllib_error.URLError, TimeoutError, ValueError) as exc:
+        raise RuntimeError("Could not confirm the order with Razorpay. Please try again.") from exc
+
+
+def settled_razorpay_payment(db, order_id, payment_id):
+    """(amount in rupees, order notes) for a payment whose signature has been checked.
+
+    The signature proves a payment was made against the order, not how much it was, so the amount is read
+    from Razorpay and never from the browser. A payment already recorded is refused."""
+    if db.execute(text("SELECT 1 FROM invoice_payments WHERE gateway_ref = :ref LIMIT 1"), {"ref": str(payment_id)}).first():
+        raise HTTPException(status_code=409, detail="This payment has already been recorded.")
+    try:
+        order = fetch_razorpay_order(order_id)
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc))
+    paise = int(order.get("amount") or 0)
+    if paise <= 0:
+        raise HTTPException(status_code=502, detail="Razorpay returned no amount for this order.")
+    notes = order.get("notes")
+    return Decimal(paise) / 100, notes if isinstance(notes, dict) else {}
 
 
 def create_razorpay_order(amount_paise, currency="INR", receipt=None, notes=None):

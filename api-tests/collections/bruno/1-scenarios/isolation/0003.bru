@@ -1,0 +1,24 @@
+meta {
+  name: 0003 B's bills have none of A's
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/api/billing/invoices
+  body: none
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeB}}
+  Cookie: {{bossB}}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("status is one of 200", function () { expect(res.getStatus()).to.be.oneOf([200]); });
+  test("response does not reveal invoiceNo of hospital A", function () { expect(text).to.not.include(V('invoiceNo')); });
+}

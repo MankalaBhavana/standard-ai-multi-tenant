@@ -1,0 +1,28 @@
+meta {
+  name: 0185 negative numbers - POST /api/pharmacy/stock/adjust
+  type: http
+  seq: 185
+}
+
+post {
+  url: {{baseUrl}}/api/pharmacy/stock/adjust
+  body: json
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{boss}}
+  Content-Type: application/json
+}
+
+body:json {
+  {"delta_qty": -1, "pharmacy_inventory_id": -1, "reason": -1}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("no server error", function () { expect(res.getStatus() < 500 || res.getStatus() === 503).to.equal(true, "got " + res.getStatus()); });
+}

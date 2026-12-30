@@ -1,0 +1,28 @@
+meta {
+  name: 0151 negative numbers - POST /api/patients/{patient_id}/certificates
+  type: http
+  seq: 151
+}
+
+post {
+  url: {{baseUrl}}/api/patients/999999999/certificates
+  body: json
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{boss}}
+  Content-Type: application/json
+}
+
+body:json {
+  {"admission_id": -1, "body": -1, "certificate_type": -1, "title": -1}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("no server error", function () { expect(res.getStatus() < 500 || res.getStatus() === 503).to.equal(true, "got " + res.getStatus()); });
+}

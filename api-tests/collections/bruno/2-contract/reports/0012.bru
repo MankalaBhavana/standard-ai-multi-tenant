@@ -1,0 +1,23 @@
+meta {
+  name: 0012 signed in - GET /api/dashboard/print/pdf
+  type: http
+  seq: 12
+}
+
+get {
+  url: {{baseUrl}}/api/dashboard/print/pdf
+  body: none
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{boss}}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("status is one of 200 or 400 or 503", function () { expect(res.getStatus()).to.be.oneOf([200, 400, 503]); });
+}

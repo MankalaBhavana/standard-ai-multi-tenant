@@ -87,7 +87,7 @@ class AccessIsolationPgTests(unittest.TestCase):
         cls.admin, _ = signup("chiefadmin", "Doctor", cls.dr_a, user_type="admin")
         cls.nurse, cls.nurse_row = signup("nursekavya", "Nurse", cls.dr_a)  # link must be dropped for non-doctors
 
-        cls.pa_op, cls.pa_ip, cls.pb_op = f"TA{tag}1", f"TA{tag}2", f"TB{tag}1"
+        cls.pa_op, cls.pa_ip, cls.pb_op = (f"T{n}{tag}-{uuid.uuid4().hex[:4].upper()}" for n in ("A1", "A2", "B1"))
         for pid in (cls.pa_op, cls.pa_ip, cls.pb_op):
             db.execute(text("INSERT INTO patients (patient_id, name, last_name, hospital_id) VALUES (:p, 'Test', :p, :h)"),
                        {"p": pid, "h": cls.hospital_id})

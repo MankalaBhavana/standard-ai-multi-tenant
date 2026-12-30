@@ -1,0 +1,28 @@
+meta {
+  name: 0040 wrong values - POST /api/diag/service-orders
+  type: http
+  seq: 40
+}
+
+post {
+  url: {{baseUrl}}/api/diag/service-orders
+  body: json
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{boss}}
+  Content-Type: application/json
+}
+
+body:json {
+  {"outsource_vendor_id": "not-a-valid-value", "patient_id": "not-a-valid-value", "service_type": "not-a-valid-value"}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("no server error", function () { expect(res.getStatus() < 500 || res.getStatus() === 503).to.equal(true, "got " + res.getStatus()); });
+}

@@ -1,0 +1,28 @@
+meta {
+  name: 0018 online payment not configured
+  type: http
+  seq: 18
+}
+
+post {
+  url: {{baseUrl}}/api/billing/razorpay/order
+  body: json
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{boss}}
+  Content-Type: application/json
+}
+
+body:json {
+  {"invoice_id": "{{invoiceId}}", "amount": 1}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("status is one of 503", function () { expect(res.getStatus()).to.be.oneOf([503]); });
+}

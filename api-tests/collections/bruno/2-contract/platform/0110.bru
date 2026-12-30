@@ -1,0 +1,22 @@
+meta {
+  name: 0110 no sign-in is refused - POST /api/platform/hospitals/{hospital_code}/whatsapp/check
+  type: http
+  seq: 110
+}
+
+post {
+  url: {{baseUrl}}/api/platform/hospitals/999999999/whatsapp/check
+  body: none
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("status is one of 401 or 403", function () { expect(res.getStatus()).to.be.oneOf([401, 403]); });
+}

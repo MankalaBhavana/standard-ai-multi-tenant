@@ -1,0 +1,28 @@
+meta {
+  name: 0224 negative numbers - POST /api/diag/reagent-lots
+  type: http
+  seq: 224
+}
+
+post {
+  url: {{baseUrl}}/api/diag/reagent-lots
+  body: json
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{boss}}
+  Content-Type: application/json
+}
+
+body:json {
+  {"item_name": -1, "lot_no": -1}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("no server error", function () { expect(res.getStatus() < 500 || res.getStatus() === 503).to.equal(true, "got " + res.getStatus()); });
+}

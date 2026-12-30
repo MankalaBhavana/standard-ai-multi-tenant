@@ -35,6 +35,9 @@ def session_token(cookies):
 class AccountsAndHospitalAdminTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        # One-person-many-hospitals sign-in is off unless an installation opts in; these tests exercise it.
+        cls.saved_shared_accounts = os.environ.get("SHARED_ACCOUNTS")
+        os.environ["SHARED_ACCOUNTS"] = "true"
         schema_setup.ensure_schema()
         cls.tag = uuid.uuid4().hex[:8]
         cls.db = database.SessionLocal()
@@ -59,6 +62,10 @@ class AccountsAndHospitalAdminTests(unittest.TestCase):
 
     @classmethod
     def tearDownClass(cls):
+        if cls.saved_shared_accounts is None:
+            os.environ.pop("SHARED_ACCOUNTS", None)
+        else:
+            os.environ["SHARED_ACCOUNTS"] = cls.saved_shared_accounts
         ids = list(cls.hid.values())
         with database.engine.begin() as conn:
             conn.execute(text("DELETE FROM sessions WHERE hospital_id = ANY(:i)"), {"i": ids})

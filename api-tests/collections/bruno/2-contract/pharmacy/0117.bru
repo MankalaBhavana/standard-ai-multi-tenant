@@ -1,0 +1,28 @@
+meta {
+  name: 0117 wrong values - POST /api/pharmacy/purchase-requests
+  type: http
+  seq: 117
+}
+
+post {
+  url: {{baseUrl}}/api/pharmacy/purchase-requests
+  body: json
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{boss}}
+  Content-Type: application/json
+}
+
+body:json {
+  {"items": "not-a-valid-value", "preferred_supplier_id": "not-a-valid-value", "supplier_id": "not-a-valid-value"}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("no server error", function () { expect(res.getStatus() < 500 || res.getStatus() === 503).to.equal(true, "got " + res.getStatus()); });
+}

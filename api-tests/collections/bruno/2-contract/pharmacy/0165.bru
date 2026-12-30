@@ -1,0 +1,23 @@
+meta {
+  name: 0165 signed in - GET /api/pharmacy/settings
+  type: http
+  seq: 165
+}
+
+get {
+  url: {{baseUrl}}/api/pharmacy/settings
+  body: none
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{boss}}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("status is one of 200 or 400 or 503", function () { expect(res.getStatus()).to.be.oneOf([200, 400, 503]); });
+}

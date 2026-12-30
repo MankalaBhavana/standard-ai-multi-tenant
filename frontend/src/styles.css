@@ -15682,13 +15682,13 @@ label,
   background: #1E4E79 !important;
   border-color: #1E4E79 !important;
 }
-.ui-modal .ui-button.secondary,
+.ui-modal .ui-button.secondary:not(.primary),
 .ui-modal .ui-button.ghost {
   border-color: #D5DEE7 !important;
   color: #181C1C !important;
   border-radius: 10px !important;
 }
-.ui-modal .ui-button.secondary:hover,
+.ui-modal .ui-button.secondary:not(.primary):hover,
 .ui-modal .ui-button.ghost:hover {
   background: #EFF3F7 !important;
 }

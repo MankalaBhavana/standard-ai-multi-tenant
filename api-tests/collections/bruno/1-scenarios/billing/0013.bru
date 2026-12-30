@@ -1,0 +1,28 @@
+meta {
+  name: 0013 unknown payment method
+  type: http
+  seq: 13
+}
+
+post {
+  url: {{baseUrl}}/api/billing/collect-multi
+  body: json
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{boss}}
+  Content-Type: application/json
+}
+
+body:json {
+  {"patient_id": "{{patientA}}", "allocations": [{"invoice_id": "{{secondInvoiceId}}", "amount": "200.20"}], "payments": [{"payment_mode": "bitcoin", "amount": "200.20"}]}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("status is one of 400", function () { expect(res.getStatus()).to.be.oneOf([400]); });
+}

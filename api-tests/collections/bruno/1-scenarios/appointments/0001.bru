@@ -1,0 +1,28 @@
+meta {
+  name: 0001 unregistered patient
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/api/appointments
+  body: json
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{boss}}
+  Content-Type: application/json
+}
+
+body:json {
+  {"patient_id": "NOPE-0000", "patient_name": "x", "visit_type": "OP", "appointment_date": "{{today}}T23:30", "doctor_name": "{{doctorNameA}}"}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("status is one of 400", function () { expect(res.getStatus()).to.be.oneOf([400]); });
+}

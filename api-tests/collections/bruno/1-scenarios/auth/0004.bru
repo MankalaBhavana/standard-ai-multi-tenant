@@ -1,0 +1,27 @@
+meta {
+  name: 0004 unknown hospital
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/api/auth/login
+  body: json
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: no-such-hospital
+  Content-Type: application/json
+}
+
+body:json {
+  {"username": "{{usernameA}}", "password": "{{password}}"}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("status is one of 404", function () { expect(res.getStatus()).to.be.oneOf([404]); });
+}

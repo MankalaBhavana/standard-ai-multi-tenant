@@ -1,0 +1,29 @@
+meta {
+  name: 0017 same key, different content
+  type: http
+  seq: 17
+}
+
+post {
+  url: {{baseUrl}}/api/billing/collect-multi
+  body: json
+  auth: none
+}
+
+headers {
+  X-Idempotency-Key: api-{{tag}}
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{boss}}
+  Content-Type: application/json
+}
+
+body:json {
+  {"patient_id": "{{patientA}}", "allocations": [{"invoice_id": "{{secondInvoiceId}}", "amount": "200.20"}], "payments": [{"payment_mode": "upi", "amount": "200.20"}], "notes": "changed"}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("status is one of 409", function () { expect(res.getStatus()).to.be.oneOf([409]); });
+}

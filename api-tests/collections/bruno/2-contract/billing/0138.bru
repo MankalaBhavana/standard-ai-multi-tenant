@@ -1,0 +1,28 @@
+meta {
+  name: 0138 negative numbers - POST /api/billing/refunds/{refund_id}/reject
+  type: http
+  seq: 138
+}
+
+post {
+  url: {{baseUrl}}/api/billing/refunds/999999999/reject
+  body: json
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{boss}}
+  Content-Type: application/json
+}
+
+body:json {
+  {"reason": -1}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("no server error", function () { expect(res.getStatus() < 500 || res.getStatus() === 503).to.equal(true, "got " + res.getStatus()); });
+}

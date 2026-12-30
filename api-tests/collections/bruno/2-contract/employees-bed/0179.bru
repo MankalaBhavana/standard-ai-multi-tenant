@@ -1,0 +1,28 @@
+meta {
+  name: 0179 malformed JSON - POST /api/patients/{patient_id}/movements
+  type: http
+  seq: 179
+}
+
+post {
+  url: {{baseUrl}}/api/patients/999999999/movements
+  body: json
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{boss}}
+  Content-Type: application/json
+}
+
+body:json {
+  {not json
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("status is one of 400 or 404 or 422", function () { expect(res.getStatus()).to.be.oneOf([400, 404, 422]); });
+}

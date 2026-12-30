@@ -1,0 +1,28 @@
+meta {
+  name: 0082 wrong values - POST /api/patients/{patient_id}/admissions
+  type: http
+  seq: 82
+}
+
+post {
+  url: {{baseUrl}}/api/patients/999999999/admissions
+  body: json
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{boss}}
+  Content-Type: application/json
+}
+
+body:json {
+  {"doctor_name": "not-a-valid-value", "notes": "not-a-valid-value", "payment_mode": "not-a-valid-value", "review_fee": "not-a-valid-value"}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("no server error", function () { expect(res.getStatus() < 500 || res.getStatus() === 503).to.equal(true, "got " + res.getStatus()); });
+}

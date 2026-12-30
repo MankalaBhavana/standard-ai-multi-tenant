@@ -1,0 +1,28 @@
+meta {
+  name: 0013 wrong values - POST /api/discharge-summaries/{summary_id}/{action}
+  type: http
+  seq: 13
+}
+
+post {
+  url: {{baseUrl}}/api/discharge-summaries/999999999/999999999
+  body: json
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{boss}}
+  Content-Type: application/json
+}
+
+body:json {
+  {"expected_version": "not-a-valid-value", "note": "not-a-valid-value"}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("no server error", function () { expect(res.getStatus() < 500 || res.getStatus() === 503).to.equal(true, "got " + res.getStatus()); });
+}

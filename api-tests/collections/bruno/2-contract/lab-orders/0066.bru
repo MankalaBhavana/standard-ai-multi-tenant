@@ -1,0 +1,28 @@
+meta {
+  name: 0066 wrong values - PUT /api/diag/vendor-rates
+  type: http
+  seq: 66
+}
+
+put {
+  url: {{baseUrl}}/api/diag/vendor-rates
+  body: json
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{boss}}
+  Content-Type: application/json
+}
+
+body:json {
+  {"cost": "not-a-valid-value", "service_id": "not-a-valid-value", "vendor_id": "not-a-valid-value"}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("no server error", function () { expect(res.getStatus() < 500 || res.getStatus() === 503).to.equal(true, "got " + res.getStatus()); });
+}

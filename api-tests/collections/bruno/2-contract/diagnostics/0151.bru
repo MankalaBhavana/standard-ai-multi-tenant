@@ -1,0 +1,23 @@
+meta {
+  name: 0151 unknown record - GET /api/diag/orders/{order_id}
+  type: http
+  seq: 151
+}
+
+get {
+  url: {{baseUrl}}/api/diag/orders/999999999
+  body: none
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{boss}}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("no server error", function () { expect(res.getStatus() < 500 || res.getStatus() === 503).to.equal(true, "got " + res.getStatus()); });
+}

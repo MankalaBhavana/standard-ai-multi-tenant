@@ -8,6 +8,7 @@ from fpdf import FPDF
 from docx import Document
 from docx.shared import Pt, RGBColor
 from docx.enum.text import WD_ALIGN_PARAGRAPH
+from input_checks import object_list, text_value
 
 BRAND_NAME = "HospAI"
 BRAND_TAGLINE = "POLYCLINIC & DIAGNOSTICS"
@@ -260,7 +261,7 @@ def _generate_pdf(patient_name, doc_type, ocr_text, date_str=None) -> bytes:
     if date_str is None:
         date_str = datetime.now().strftime("%Y-%m-%d %H:%M")
 
-    is_patient_document = (doc_type or "").strip().lower() not in _NON_PATIENT_DOC_TYPES
+    is_patient_document = text_value(doc_type, "doc_type").strip().lower() not in _NON_PATIENT_DOC_TYPES
 
     class HospitalDocumentPDF(FPDF):
         def footer(self):
@@ -760,7 +761,7 @@ def _generate_standard_report_pdf(payload: dict) -> bytes:
             rows.append(("Address", patient_info.get("address")))
         _two_column_details(rows)
 
-    for section_number, section in enumerate(payload.get("sections") or [], start=1):
+    for section_number, section in enumerate(object_list(payload.get("sections"), "sections"), start=1):
         if analysis:
             _analysis_heading(section_number, section.get("title") or "Details")
         else:
@@ -832,6 +833,7 @@ def generate_word(patient_name: str, doc_type: str, ocr_text: str, date_str: str
 
 
 def _generate_word(patient_name, doc_type, ocr_text, date_str=None) -> bytes:
+    doc_type = text_value(doc_type, "doc_type")
     if date_str is None:
         date_str = datetime.now().strftime("%Y-%m-%d %H:%M")
 
@@ -876,7 +878,7 @@ def _generate_word(patient_name, doc_type, ocr_text, date_str=None) -> bytes:
 
     cells = table.rows[0].cells
     cells[0].text = "Patient Name"
-    cells[1].text = patient_name
+    cells[1].text = str(patient_name or "")
 
     cells = table.rows[1].cells
     cells[0].text = "Document Type"

@@ -1,0 +1,23 @@
+meta {
+  name: 0004 front desk login of hospital B cannot read it
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/api/prescriptions/{{prescriptionId}}
+  body: none
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeB}}
+  Cookie: {{bossB}}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("status is one of 403 or 404 or 405", function () { expect(res.getStatus()).to.be.oneOf([403, 404, 405]); });
+}

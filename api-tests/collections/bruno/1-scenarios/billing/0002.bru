@@ -1,0 +1,30 @@
+meta {
+  name: 0002 create a bill
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/api/billing/invoices
+  body: json
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{boss}}
+  Content-Type: application/json
+}
+
+body:json {
+  {"module": "OP", "patient_id": "{{patientA}}", "total_amount": 100.5, "subtotal": 100.5}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("status is one of 200", function () { expect(res.getStatus()).to.be.oneOf([200]); });
+  if (res.getStatus() < 300) { bru.setEnvVar("invoiceId", body.invoice_id); }
+  if (res.getStatus() < 300) { bru.setEnvVar("invoiceNo", body.invoice_no); }
+}

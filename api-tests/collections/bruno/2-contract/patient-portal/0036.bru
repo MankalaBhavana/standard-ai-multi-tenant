@@ -1,0 +1,28 @@
+meta {
+  name: 0036 malformed JSON - PUT /api/patient-portal/staff/visibility
+  type: http
+  seq: 36
+}
+
+put {
+  url: {{baseUrl}}/api/patient-portal/staff/visibility
+  body: json
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{boss}}
+  Content-Type: application/json
+}
+
+body:json {
+  {not json
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("status is one of 400 or 404 or 422", function () { expect(res.getStatus()).to.be.oneOf([400, 404, 422]); });
+}

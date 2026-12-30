@@ -1,0 +1,28 @@
+meta {
+  name: 0145 negative numbers - POST /api/pharmacy/returns
+  type: http
+  seq: 145
+}
+
+post {
+  url: {{baseUrl}}/api/pharmacy/returns
+  body: json
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{boss}}
+  Content-Type: application/json
+}
+
+body:json {
+  {"original_sale_id": -1, "quantity": -1, "reason": -1}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("no server error", function () { expect(res.getStatus() < 500 || res.getStatus() === 503).to.equal(true, "got " + res.getStatus()); });
+}

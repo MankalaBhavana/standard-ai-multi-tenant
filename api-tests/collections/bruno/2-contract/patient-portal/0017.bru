@@ -1,0 +1,22 @@
+meta {
+  name: 0017 no sign-in is refused - GET /api/patient-portal/prescriptions
+  type: http
+  seq: 17
+}
+
+get {
+  url: {{baseUrl}}/api/patient-portal/prescriptions
+  body: none
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("status is one of 401 or 403", function () { expect(res.getStatus()).to.be.oneOf([401, 403]); });
+}

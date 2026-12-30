@@ -1,0 +1,28 @@
+meta {
+  name: 0002 admit twice is refused
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/api/patients/{{patientA}}/admissions
+  body: json
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{boss}}
+  Content-Type: application/json
+}
+
+body:json {
+  {"notes": "Again"}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("status is one of 409", function () { expect(res.getStatus()).to.be.oneOf([409]); });
+}

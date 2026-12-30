@@ -1,3 +1,4 @@
+import doc_numbers
 from datetime import datetime
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Request
@@ -9,12 +10,21 @@ from access_scope import patient_scope, filter_rows
 from common import (
     rows_to_dicts, validate_required_fields, log_audit_event, client_ip,
     normalize_payment_mode, normalize_billing_module, require_razorpay_configured,
-    to_amount_paise, create_razorpay_order, verify_razorpay_signature, RAZORPAY_KEY_ID,
+    to_amount_paise, create_razorpay_order, verify_razorpay_signature, settled_razorpay_payment, RAZORPAY_KEY_ID,
 )
 import legacy_queries as lq
 import legacy_sql
+from input_checks import whole_number
 
 router = APIRouter(prefix="/api/billing", tags=["billing"])
+
+
+def _record_payment(db: Session, invoice_id: int, data: dict):
+    """A refused payment (not positive, above the balance, bill already paid) is the caller's mistake: 400."""
+    try:
+        return lq.record_invoice_payment(db, invoice_id, data)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
 
 
 @router.get("/invoices")
@@ -27,7 +37,7 @@ def billing_invoices(patient_id: str | None = None, module: str | None = None, d
 def billing_create_invoice(request: Request, payload: dict = Body(...), db: Session = Depends(get_db),
                             user: dict = Depends(require_permissions("billing.write"))):
     validate_required_fields(payload, ["module", "total_amount"])
-    invoice_no = payload.get("invoice_no") or f"INV-{datetime.now().strftime('%Y%m%d%H%M%S%f')}"
+    invoice_no = payload.get("invoice_no") or f"INV-{doc_numbers.stamp()}"
     invoice_id = lq.create_invoice(db, {
         "invoice_no": invoice_no, "patient_id": payload.get("patient_id"), "module": payload.get("module", "OP"),
         "doctor_name": payload.get("doctor_name"), "clinic_name": payload.get("clinic_name"),
@@ -93,7 +103,7 @@ def billing_razorpay_order(request: Request, payload: dict = Body(...), db: Sess
         raise HTTPException(status_code=400, detail="invoice_id must be a valid number.")
     if not lq.get_invoice_by_id(db, invoice_id):
         raise HTTPException(status_code=404, detail="Invoice not found")
-    receipt = payload.get("receipt") or f"bill-{invoice_id}-{datetime.now().strftime('%Y%m%d%H%M%S%f')}"
+    receipt = payload.get("receipt") or f"bill-{invoice_id}-{doc_numbers.stamp()}"
     notes = payload.get("notes") if isinstance(payload.get("notes"), dict) else {}
     notes = {**notes, "invoice_id": str(invoice_id), "hospital_id": str(hospital_id)}
     try:
@@ -111,15 +121,15 @@ def billing_razorpay_verify(request: Request, payload: dict = Body(...), db: Ses
     validate_required_fields(payload, ["invoice_id", "amount", "razorpay_order_id", "razorpay_payment_id", "razorpay_signature"])
     if not verify_razorpay_signature(payload.get("razorpay_order_id"), payload.get("razorpay_payment_id"), payload.get("razorpay_signature")):
         raise HTTPException(status_code=400, detail="Invalid Razorpay signature.")
-    amount = float(payload.get("amount") or 0)
-    if amount <= 0:
-        raise HTTPException(status_code=400, detail="Amount must be greater than zero.")
     try:
         invoice_id = int(payload.get("invoice_id"))
     except (TypeError, ValueError):
         raise HTTPException(status_code=400, detail="invoice_id must be a valid number.")
+    amount, notes = settled_razorpay_payment(db, payload.get("razorpay_order_id"), payload.get("razorpay_payment_id"))
+    if str(notes.get("invoice_id")) != str(invoice_id):
+        raise HTTPException(status_code=400, detail="This payment was made for a different bill.")
 
-    payment_id = lq.record_invoice_payment(db, invoice_id, {
+    payment_id = _record_payment(db, invoice_id, {
         "amount": amount, "payment_mode": normalize_payment_mode(payload.get("payment_mode")),
         "gateway_ref": payload.get("razorpay_payment_id"), "converted_from_mode": payload.get("converted_from_mode"),
         "converted_to_mode": payload.get("converted_to_mode"),
@@ -136,7 +146,7 @@ def billing_razorpay_verify(request: Request, payload: dict = Body(...), db: Ses
 def billing_record_payment(invoice_id: int, request: Request, payload: dict = Body(...), db: Session = Depends(get_db),
                             user: dict = Depends(require_permissions("billing.write"))):
     validate_required_fields(payload, ["amount", "payment_mode"])
-    payment_id = lq.record_invoice_payment(db, invoice_id, {
+    payment_id = _record_payment(db, invoice_id, {
         "amount": payload.get("amount", 0), "payment_mode": payload.get("payment_mode", "cash"),
         "gateway_ref": payload.get("gateway_ref"), "converted_from_mode": payload.get("converted_from_mode"),
         "converted_to_mode": payload.get("converted_to_mode"),
@@ -156,13 +166,13 @@ def billing_direct_payment(request: Request, payload: dict = Body(...), db: Sess
         raise HTTPException(status_code=400, detail="Amount must be greater than zero.")
     payment_for = str(payload.get("payment_for") or payload.get("module") or "OP").strip()
     module = normalize_billing_module(payment_for)
-    invoice_no = f"PAY-{datetime.now().strftime('%Y%m%d%H%M%S%f')}"
+    invoice_no = f"PAY-{doc_numbers.stamp()}"
     invoice_id = lq.create_invoice(db, {
         "invoice_no": invoice_no, "patient_id": payload.get("patient_id"), "module": module,
         "clinic_name": payload.get("patient_name"), "referral_source": payment_for, "total_amount": amount,
         "paid_amount": 0, "advance_amount": 0, "refunded_amount": 0, "payment_status": "due", "created_by": user.get("username"),
     })
-    payment_id = lq.record_invoice_payment(db, invoice_id, {
+    payment_id = _record_payment(db, invoice_id, {
         "amount": amount, "payment_mode": normalize_payment_mode(payload.get("payment_mode")),
         "gateway_ref": payload.get("gateway_ref"), "converted_from_mode": payload.get("converted_from_mode"),
         "converted_to_mode": payload.get("converted_to_mode"),
@@ -268,7 +278,7 @@ def billing_cashier_session_current(counter: str = "Main Billing Counter",
 @router.post("/cashier-session/close")
 def billing_cashier_session_close(payload: dict = Body(...), db: Session = Depends(get_db),
                                   user: dict = Depends(require_permissions("billing.write"))):
-    session_id = int(payload.get("session_id"))
+    session_id = whole_number(payload.get("session_id"), "session_id")
     counted_cash = float(payload.get("counted_cash") or 0)
     notes = str(payload.get("notes") or "")
     return bs.close_cashier_session(db, session_id, counted_cash, notes, user)

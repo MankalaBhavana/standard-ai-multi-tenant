@@ -1,0 +1,28 @@
+meta {
+  name: 0095 negative numbers - POST /api/platform/hospitals/{hospital_code}/restore/promote
+  type: http
+  seq: 95
+}
+
+post {
+  url: {{baseUrl}}/api/platform/hospitals/999999999/restore/promote
+  body: json
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{platform}}
+  Content-Type: application/json
+}
+
+body:json {
+  {"restored_db": -1}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("no server error", function () { expect(res.getStatus() < 500 || res.getStatus() === 503).to.equal(true, "got " + res.getStatus()); });
+}

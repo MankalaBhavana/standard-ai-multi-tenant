@@ -92,7 +92,7 @@ class RoleDashboardPgTests(unittest.TestCase):
         }
 
         cls.today = db.execute(text("SELECT CURRENT_DATE")).scalar().isoformat()
-        cls.pa, cls.pb = f"DA{tag}1", f"DB{tag}1"
+        cls.pa, cls.pb = (f"D{n}{tag}-{uuid.uuid4().hex[:4].upper()}" for n in ("A", "B"))
         for pid in (cls.pa, cls.pb):
             db.execute(text("INSERT INTO patients (patient_id, name, last_name, hospital_id) VALUES (:p, 'Dash', :p, :h)"),
                        {"p": pid, "h": cls.hospital_id})

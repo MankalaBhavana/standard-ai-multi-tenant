@@ -1,0 +1,29 @@
+meta {
+  name: 0002 create
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/api/prescriptions
+  body: json
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{boss}}
+  Content-Type: application/json
+}
+
+body:json {
+  {"patient_id": "{{patientA}}", "doctor_name": "{{doctorNameA}}", "diagnosis": "Fever", "medicines": [{"medicine_name": "Paracetamol", "dosage": "500mg", "frequency": "1-0-1", "duration": "3 days"}], "complete_consultation": false, "save_token": "api-{{tag}}"}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("status is one of 200", function () { expect(res.getStatus()).to.be.oneOf([200]); });
+  if (res.getStatus() < 300) { bru.setEnvVar("prescriptionId", body.prescription_id); }
+}

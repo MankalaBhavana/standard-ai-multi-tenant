@@ -78,6 +78,7 @@ class NurseAssignmentPgTests(unittest.TestCase):
         cls.nurse2 = signup("nursetwo", "Staff Nurse", ipd)
         cls.reception = signup("recept", "Receptionist", ["dashboard", "patients", "patient-registration"])
         cls.reporter = signup("reporter", "Accountant", ["dashboard", "reports"])
+        cls.analyst = signup("analyst", "Accountant", ["dashboard", "analytics"])
         cls.admin = signup("nadmin", "Admin", ipd, user_type="admin")
 
         cls.adm = {}
@@ -181,11 +182,12 @@ class NurseAssignmentPgTests(unittest.TestCase):
 
     def test_07_hospital_wide_endpoints_refuse_non_admin_staff(self):
         guard = require_hospital_overview("patients.read")
-        for user in (self.nurse1, self.head, self.reception):
+        # The billing "reports" module (held by self.reporter) does not unlock hospital-wide figures; Analysis does.
+        for user in (self.nurse1, self.head, self.reception, self.reporter):
             with self.assertRaises(HTTPException) as ctx:
                 guard(user)
             self.assertEqual(ctx.exception.status_code, 403)
-        for user in (self.admin, self.reporter):
+        for user in (self.admin, self.analyst):
             self.assertIs(guard(user), user)
         summary = clinical.dashboard_hospital_summary(date=None, db=self.db, user=guard(self.admin))
         self.assertIn("revenue", summary)

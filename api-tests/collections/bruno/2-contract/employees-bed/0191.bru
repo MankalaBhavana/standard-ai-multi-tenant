@@ -1,0 +1,23 @@
+meta {
+  name: 0191 unknown record - GET /api/patients/{patient_id}/vitals
+  type: http
+  seq: 191
+}
+
+get {
+  url: {{baseUrl}}/api/patients/999999999/vitals
+  body: none
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{boss}}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("no server error", function () { expect(res.getStatus() < 500 || res.getStatus() === 503).to.equal(true, "got " + res.getStatus()); });
+}

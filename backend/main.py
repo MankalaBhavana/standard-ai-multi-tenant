@@ -6,7 +6,7 @@ from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-from sqlalchemy.exc import IntegrityError, OperationalError
+from sqlalchemy.exc import DataError, IntegrityError, OperationalError
 
 import logging
 from database import db_session
@@ -109,6 +109,8 @@ async def handle_global_exception(request: Request, exc: Exception):
         return JSONResponse(status_code=exc.status_code, content=body)
     if isinstance(exc, ValueError):
         return JSONResponse(status_code=400, content={"error": str(exc)})
+    if isinstance(exc, DataError):  # the database refused a value: a word where a number or date belongs
+        return JSONResponse(status_code=400, content={"error": "A value has the wrong format for its field. Check numbers and dates."})
     if isinstance(exc, IntegrityError):
         return JSONResponse(status_code=409, content={"error": "Database integrity error. A required record is missing or duplicate data exists."})
     if isinstance(exc, OperationalError):

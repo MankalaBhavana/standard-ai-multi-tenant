@@ -12,6 +12,7 @@ from fastapi import HTTPException
 from database import IST_TIMEZONE
 import legacy_sql
 from legacy_queries import resolve_hospital_id, current_ist_datetime, get_admission_insurer, create_ip_insurance_claim, NOT_INSURED_MESSAGE
+from input_checks import whole_number
 
 D_ZERO = Decimal("0.00")
 
@@ -31,6 +32,19 @@ def quantize_dec(val) -> Decimal:
     if not isinstance(val, Decimal):
         val = to_decimal(val)
     return val.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+
+TENDER_MODES = ("cash", "card", "upi", "bank_transfer", "net_banking", "cheque")
+
+
+def tender_mode(value) -> str:
+    """'Bank Transfer' -> 'bank_transfer'; blank means cash. Anything unknown is refused, never booked as cash."""
+    mode = "_".join(str(value or "cash").strip().lower().split())
+    if mode == "bank":
+        mode = "bank_transfer"
+    if mode not in TENDER_MODES:
+        raise HTTPException(status_code=400, detail=f"Unknown payment mode '{value}'.")
+    return mode
 
 
 def sanitize_csv_cell(val) -> str:
@@ -271,11 +285,8 @@ def record_multi_bill_payment(db: Session, payload: dict, user: dict, idempotenc
     clean_payments = []
     has_cash = False
     cash_amount = D_ZERO
-    valid_modes = {"cash", "card", "upi", "bank_transfer", "net_banking", "cheque", "advance_allocation"}
     for p in payments:
-        mode = str(p.get("payment_mode") or "cash").strip().lower()
-        if mode not in valid_modes:
-            mode = "cash"
+        mode = tender_mode(p.get("payment_mode"))
         amt = to_decimal(p.get("amount"))
         if amt <= D_ZERO:
             raise HTTPException(status_code=400, detail="Payment tender amount must be greater than zero.")
@@ -453,7 +464,7 @@ def record_patient_advance(db: Session, payload: dict, user: dict):
     patient_id = payload.get("patient_id")
     admission_id = payload.get("admission_id")
     amt = to_decimal(payload.get("amount"))
-    mode = str(payload.get("payment_mode") or "cash").strip().lower()
+    mode = tender_mode(payload.get("payment_mode"))
     ref = payload.get("transaction_ref") or ""
     notes = payload.get("notes") or ""
 
@@ -1182,7 +1193,9 @@ def get_ip_discharge_details(db: Session, admission_id: Any):
         charges_version = hashlib.md5(version_str.encode()).hexdigest()
 
         return {
-            "admission": dict(adm),
+            # The bed the patient is in now (none once released), for the page header.
+            "admission": {**dict(adm), **next(({"ward": b.get("ward"), "bed_no": b.get("bed_no")}
+                                               for b in reversed(beds) if not b.get("released_at")), {})},
             "patient": patient,
             "charges_summary": {
                 "bed_nursing": float(bed_charges),
@@ -1221,7 +1234,7 @@ def finalise_ip_discharge_settlement(db: Session, payload: dict, user: dict):
     creates/updates consolidated IP invoice and receipts without double-counting.
     Leaves accurate remaining balance if partially settled.
     """
-    admission_id = int(payload.get("admission_id"))
+    admission_id = whole_number(payload.get("admission_id"), "admission_id")
     payments = payload.get("payments") or []
     discount_input = to_decimal(payload.get("discount_amount") or 0)
     # Insurance is not a payment received: the balance is billed to the insurer as a claim instead.
@@ -1399,7 +1412,7 @@ def finalise_ip_discharge_settlement(db: Session, payload: dict, user: dict):
         for p in payments:
             amt = to_decimal(p.get("amount"))
             if amt > D_ZERO:
-                mode = str(p.get("payment_mode") or "cash").strip().lower()
+                mode = tender_mode(p.get("payment_mode"))
                 ref = p.get("transaction_ref") or ""
                 total_tendered += amt
                 clean_payments.append({"mode": mode, "amount": amt, "ref": ref})

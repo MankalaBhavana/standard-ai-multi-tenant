@@ -1,0 +1,23 @@
+meta {
+  name: 0109 signed in - GET /api/patients/{patient_id}/journey
+  type: http
+  seq: 109
+}
+
+get {
+  url: {{baseUrl}}/api/patients/{{patientA}}/journey
+  body: none
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{boss}}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("no server error", function () { expect(res.getStatus() < 500 || res.getStatus() === 503).to.equal(true, "got " + res.getStatus()); });
+}

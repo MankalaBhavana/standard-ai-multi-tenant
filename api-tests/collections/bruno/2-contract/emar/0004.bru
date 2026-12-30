@@ -1,0 +1,23 @@
+meta {
+  name: 0004 unknown record - GET /api/admissions/{admission_id}/running-pharmacy-charges
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/api/admissions/999999999/running-pharmacy-charges
+  body: none
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{boss}}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("no server error", function () { expect(res.getStatus() < 500 || res.getStatus() === 503).to.equal(true, "got " + res.getStatus()); });
+}

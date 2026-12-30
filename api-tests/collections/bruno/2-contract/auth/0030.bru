@@ -1,0 +1,22 @@
+meta {
+  name: 0030 public, empty input - GET /api/auth/check-username
+  type: http
+  seq: 30
+}
+
+get {
+  url: {{baseUrl}}/api/auth/check-username
+  body: none
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("no server error", function () { expect(res.getStatus() < 500 || res.getStatus() === 503).to.equal(true, "got " + res.getStatus()); });
+}

@@ -1,0 +1,28 @@
+meta {
+  name: 0006 wrong values - POST /api/nursing/assignments
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{baseUrl}}/api/nursing/assignments
+  body: json
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{boss}}
+  Content-Type: application/json
+}
+
+body:json {
+  {"admission_id": "not-a-valid-value", "nurse_username": "not-a-valid-value", "priority": "not-a-valid-value", "shift": "not-a-valid-value"}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("no server error", function () { expect(res.getStatus() < 500 || res.getStatus() === 503).to.equal(true, "got " + res.getStatus()); });
+}

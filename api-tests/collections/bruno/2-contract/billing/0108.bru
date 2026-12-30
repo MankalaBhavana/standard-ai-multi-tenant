@@ -1,0 +1,23 @@
+meta {
+  name: 0108 unknown record - GET /api/billing/patient-bills/{patient_id}
+  type: http
+  seq: 108
+}
+
+get {
+  url: {{baseUrl}}/api/billing/patient-bills/999999999
+  body: none
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{boss}}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("no server error", function () { expect(res.getStatus() < 500 || res.getStatus() === 503).to.equal(true, "got " + res.getStatus()); });
+}

@@ -1,0 +1,23 @@
+meta {
+  name: 0074 empty input - DELETE /api/billing/invoices/{invoice_id}
+  type: http
+  seq: 74
+}
+
+delete {
+  url: {{baseUrl}}/api/billing/invoices/999999999
+  body: none
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{boss}}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("no server error", function () { expect(res.getStatus() < 500 || res.getStatus() === 503).to.equal(true, "got " + res.getStatus()); });
+}

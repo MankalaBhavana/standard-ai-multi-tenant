@@ -1,0 +1,28 @@
+meta {
+  name: 0001 advance for an unknown patient
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/api/billing/advances
+  body: json
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{boss}}
+  Content-Type: application/json
+}
+
+body:json {
+  {"patient_id": "NOPE-0000", "amount": 10}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("status is one of 404", function () { expect(res.getStatus()).to.be.oneOf([404]); });
+}

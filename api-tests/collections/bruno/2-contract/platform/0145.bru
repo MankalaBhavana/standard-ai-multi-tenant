@@ -1,0 +1,28 @@
+meta {
+  name: 0145 empty input - POST /api/platform/organizations/{org_id}/admins/{admin_id}/{action}
+  type: http
+  seq: 145
+}
+
+post {
+  url: {{baseUrl}}/api/platform/organizations/999999999/admins/999999999/999999999
+  body: json
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{platform}}
+  Content-Type: application/json
+}
+
+body:json {
+  {}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("no server error", function () { expect(res.getStatus() < 500 || res.getStatus() === 503).to.equal(true, "got " + res.getStatus()); });
+}

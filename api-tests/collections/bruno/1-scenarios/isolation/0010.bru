@@ -1,0 +1,28 @@
+meta {
+  name: 0010 doctor B cannot prescribe for doctor A's patient
+  type: http
+  seq: 10
+}
+
+post {
+  url: {{baseUrl}}/api/prescriptions
+  body: json
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{doctorB}}
+  Content-Type: application/json
+}
+
+body:json {
+  {"patient_id": "{{patientA}}", "medicines": [{"medicine_name": "Paracetamol", "dosage": "500mg", "frequency": "1-0-1", "duration": "3 days"}]}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("status is one of 403 or 404", function () { expect(res.getStatus()).to.be.oneOf([403, 404]); });
+}

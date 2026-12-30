@@ -1,0 +1,23 @@
+meta {
+  name: 0098 unknown record - GET /api/billing/ip-discharge/{admission_id}
+  type: http
+  seq: 98
+}
+
+get {
+  url: {{baseUrl}}/api/billing/ip-discharge/999999999
+  body: none
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{boss}}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("no server error", function () { expect(res.getStatus() < 500 || res.getStatus() === 503).to.equal(true, "got " + res.getStatus()); });
+}

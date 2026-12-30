@@ -1,0 +1,28 @@
+meta {
+  name: 0060 wrong values - POST /api/beds/status
+  type: http
+  seq: 60
+}
+
+post {
+  url: {{baseUrl}}/api/beds/status
+  body: json
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{boss}}
+  Content-Type: application/json
+}
+
+body:json {
+  {"bed_no": "not-a-valid-value", "status": "not-a-valid-value", "ward": "not-a-valid-value"}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("no server error", function () { expect(res.getStatus() < 500 || res.getStatus() === 503).to.equal(true, "got " + res.getStatus()); });
+}

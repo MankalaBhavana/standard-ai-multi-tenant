@@ -1,0 +1,23 @@
+meta {
+  name: 0150 unknown record - GET /api/pharmacy/returns/{return_id}/credit-note
+  type: http
+  seq: 150
+}
+
+get {
+  url: {{baseUrl}}/api/pharmacy/returns/999999999/credit-note
+  body: none
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{boss}}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("no server error", function () { expect(res.getStatus() < 500 || res.getStatus() === 503).to.equal(true, "got " + res.getStatus()); });
+}

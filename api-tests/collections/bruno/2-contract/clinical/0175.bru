@@ -1,0 +1,28 @@
+meta {
+  name: 0175 wrong values - POST /api/voice/assistant
+  type: http
+  seq: 175
+}
+
+post {
+  url: {{baseUrl}}/api/voice/assistant
+  body: json
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{boss}}
+  Content-Type: application/json
+}
+
+body:json {
+  {"current": "not-a-valid-value", "patient_id": "not-a-valid-value", "transcript": "not-a-valid-value"}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("status is one of 200 or 400 or 404 or 422 or 502 or 503", function () { expect(res.getStatus()).to.be.oneOf([200, 400, 404, 422, 502, 503]); });
+}

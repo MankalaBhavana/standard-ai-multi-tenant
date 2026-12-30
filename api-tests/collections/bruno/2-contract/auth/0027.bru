@@ -1,0 +1,27 @@
+meta {
+  name: 0027 switched off - POST /api/auth/account-login
+  type: http
+  seq: 27
+}
+
+post {
+  url: {{baseUrl}}/api/auth/account-login
+  body: json
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Content-Type: application/json
+}
+
+body:json {
+  {}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("status is one of 404", function () { expect(res.getStatus()).to.be.oneOf([404]); });
+}

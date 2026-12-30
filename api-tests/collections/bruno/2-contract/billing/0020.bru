@@ -1,0 +1,28 @@
+meta {
+  name: 0020 malformed JSON - POST /api/billing/cashier-session/open
+  type: http
+  seq: 20
+}
+
+post {
+  url: {{baseUrl}}/api/billing/cashier-session/open
+  body: json
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{boss}}
+  Content-Type: application/json
+}
+
+body:json {
+  {not json
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("status is one of 400 or 404 or 422", function () { expect(res.getStatus()).to.be.oneOf([400, 404, 422]); });
+}

@@ -1,0 +1,28 @@
+meta {
+  name: 0006 wrong values - POST /api/appointments
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{baseUrl}}/api/appointments
+  body: json
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{boss}}
+  Content-Type: application/json
+}
+
+body:json {
+  {"_fee_kind": "not-a-valid-value", "appointment_date": "not-a-valid-value", "consultation_fee": "not-a-valid-value", "doctor_name": "not-a-valid-value", "notes": "not-a-valid-value", "patient_id": "not-a-valid-value", "patient_name": "not-a-valid-value", "visit_type": "not-a-valid-value"}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("no server error", function () { expect(res.getStatus() < 500 || res.getStatus() === 503).to.equal(true, "got " + res.getStatus()); });
+}

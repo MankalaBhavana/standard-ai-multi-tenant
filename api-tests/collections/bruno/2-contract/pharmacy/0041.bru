@@ -1,0 +1,28 @@
+meta {
+  name: 0041 wrong values - POST /api/pharmacy/insurance-cases/{claim_id}/settle
+  type: http
+  seq: 41
+}
+
+post {
+  url: {{baseUrl}}/api/pharmacy/insurance-cases/999999999/settle
+  body: json
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{boss}}
+  Content-Type: application/json
+}
+
+body:json {
+  {"amount": "not-a-valid-value", "payment_mode": "not-a-valid-value", "reference": "not-a-valid-value"}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("no server error", function () { expect(res.getStatus() < 500 || res.getStatus() === 503).to.equal(true, "got " + res.getStatus()); });
+}

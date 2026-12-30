@@ -18,6 +18,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 import legacy_queries as lq
+from input_checks import text_value
 
 SHIFTS = ("Morning", "Evening", "Night")
 
@@ -76,7 +77,7 @@ class AssignmentError(ValueError):
 
 def assign(db: Session, hospital_id: int, *, admission_id: int, nurse_username: str,
            shift: Optional[str], priority: Optional[str], actor: str) -> dict:
-    shift = (shift or "").strip() or None
+    shift = text_value(shift, "shift").strip() or None
     if shift and shift not in SHIFTS:
         raise AssignmentError(f"Shift must be one of: {', '.join(SHIFTS)}.")
     nurse = db.execute(text("""

@@ -1,0 +1,23 @@
+meta {
+  name: 0006 forged session token
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{baseUrl}}/api/patients
+  body: none
+  auth: none
+}
+
+headers {
+  Cookie: session=h1.not-a-real-token
+  X-Hospital-Code: {{codeA}}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("status is one of 401 or 404", function () { expect(res.getStatus()).to.be.oneOf([401, 404]); });
+}

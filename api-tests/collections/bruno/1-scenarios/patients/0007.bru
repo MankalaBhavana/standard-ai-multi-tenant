@@ -1,0 +1,24 @@
+meta {
+  name: 0007 read the patient
+  type: http
+  seq: 7
+}
+
+get {
+  url: {{baseUrl}}/api/patients/{{patientA}}
+  body: none
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{boss}}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("status is one of 200", function () { expect(res.getStatus()).to.be.oneOf([200]); });
+  test("is the patient registered for hospital A", function () { expect(text).to.include(V('patientNameA')); });
+}

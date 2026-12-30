@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 import security
 from database import get_control_db, get_db
+from input_checks import text_value
 
 
 def _request_session_token(request: Request) -> Optional[str]:
@@ -106,7 +107,7 @@ def require_hospital_super_admin(user: dict = Depends(get_current_user)) -> dict
 
 def validate_hospital_code(value: str) -> str:
     import re
-    code = (value or "").strip().lower()
+    code = text_value(value, "hospital_code").strip().lower()
     if not code:
         raise HTTPException(status_code=400, detail="hospital_code is required")
     if not re.fullmatch(r"[a-z0-9-]{3,64}", code):

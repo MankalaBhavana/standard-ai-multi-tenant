@@ -1,0 +1,28 @@
+meta {
+  name: 0131 wrong values - POST /api/billing/refunds/{refund_id}/pay
+  type: http
+  seq: 131
+}
+
+post {
+  url: {{baseUrl}}/api/billing/refunds/999999999/pay
+  body: json
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{boss}}
+  Content-Type: application/json
+}
+
+body:json {
+  {"payment_ref": "not-a-valid-value", "reference": "not-a-valid-value"}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("no server error", function () { expect(res.getStatus() < 500 || res.getStatus() === 503).to.equal(true, "got " + res.getStatus()); });
+}

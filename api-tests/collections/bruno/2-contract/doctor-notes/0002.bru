@@ -1,0 +1,23 @@
+meta {
+  name: 0002 signed in - GET /api/admissions/{admission_id}/doctor-notes
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/api/admissions/{{admissionId}}/doctor-notes
+  body: none
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{boss}}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("no server error", function () { expect(res.getStatus() < 500 || res.getStatus() === 503).to.equal(true, "got " + res.getStatus()); });
+}

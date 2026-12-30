@@ -1,0 +1,7 @@
+{
+  "name": "hospai-api-tests",
+  "private": true,
+  "description": "Automated API tests for HospAI (Bruno CLI and Newman, both free and open source)",
+  "scripts": { "test": "python run.py" },
+  "devDependencies": { "@usebruno/cli": "4.4.0", "newman": "6.2.3" }
+}

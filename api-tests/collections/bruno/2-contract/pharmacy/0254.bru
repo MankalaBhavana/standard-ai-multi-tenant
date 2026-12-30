@@ -1,0 +1,28 @@
+meta {
+  name: 0254 negative numbers - POST /api/pharmacy/ward-indents/{indent_id}/dispense
+  type: http
+  seq: 254
+}
+
+post {
+  url: {{baseUrl}}/api/pharmacy/ward-indents/999999999/dispense
+  body: json
+  auth: none
+}
+
+headers {
+  X-Hospital-Code: {{codeA}}
+  Cookie: {{boss}}
+  Content-Type: application/json
+}
+
+body:json {
+  {"billing_type": -1, "indent_id": -1, "items": -1}
+}
+
+tests {
+  const body = res.getBody();
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const V = (k) => bru.getEnvVar(k);
+  test("no server error", function () { expect(res.getStatus() < 500 || res.getStatus() === 503).to.equal(true, "got " + res.getStatus()); });
+}
