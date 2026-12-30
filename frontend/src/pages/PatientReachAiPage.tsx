@@ -650,7 +650,7 @@ export default function PatientReachAiPage({ setNotice, selectedPatient: initial
         .summary-box { background: #f0fdfa; border-left: 4px solid #1B3B5A; padding: 12px 16px; border-radius: 0 8px 8px 0; margin-bottom: 14px; font-size: 13px; }
         .sign { margin-top: 48px; display: flex; justify-content: space-between; font-size: 12px; color: #475569; }
       </style>
-      </head><body>
+      </head><body data-hospai-hide-report-row>
       <div class="header">
         <div>
           <div class="logo-title">${escapeBrandText(brandTitle())}</div>

@@ -2761,7 +2761,7 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate, canEdi
               </div>
 
               {/* Row 2: Consultation Type, Discount, Payment Mode, Appointment Slot */}
-              <div className="resp-grid-4" style={{ marginBottom: "12px" }}>
+              <div className="resp-grid-4 consult-row" style={{ marginBottom: "12px" }}>
                 <div>
                   <label style={{ fontSize: "12.5px", fontWeight: 700, color: "#1e293b", display: "block", marginBottom: "6px" }}>
                     Consultation Type <span style={{ color: "#ef4444" }}>*</span>

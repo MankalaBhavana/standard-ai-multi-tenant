@@ -471,7 +471,7 @@ export default function DischargeSummaryPage({ setNotice, selectedPatient, canEd
         .ds-muted { color: #64748b; font-size: 11px; }
       </style></head><body>
       ${watermark}
-      <div class="ds-doc">
+      <div class="ds-doc" data-hospai-hide-report-row>
       <h1>DISCHARGE SUMMARY</h1>
       <div class="ds-sub">${esc(enc?.type === "EMERGENCY" ? "Emergency visit" : enc?.type === "IP" ? "Inpatient admission" : "Outpatient visit")} · ${esc(versionLine)} · ${esc(isFinal ? "FINAL" : STATUS_META[printStatus as SummaryStatus]?.label || "Unsaved")}</div>
       <div class="ds-grid">

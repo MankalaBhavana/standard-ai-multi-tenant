@@ -19458,3 +19458,13 @@ label.pp-sv-opt:has(input:focus-visible) { outline: 2px solid #0298d1; outline-o
 .find-hero > form > div:first-child > svg { width: 19px; height: 19px; }
 .find-hero .hero-search-input,
 .find-hero .hero-search-btn { height: 42px !important; }
+
+/* A discount heading is exactly as tall as a plain field label, so its input lines up with its neighbours. */
+.discount-head { height: 19px; margin-bottom: 6px; }
+.discount-head .discount-toggle { padding: 1px; }
+.discount-head .discount-toggle button { min-height: 0; height: 19px; padding: 0 9px; line-height: 19px; font-size: 0.72rem; }
+
+/* Consultation row: more room for the longer values so they are not cut off. */
+@media (min-width: 1100px) {
+  .consult-row.resp-grid-4 { grid-template-columns: 1.35fr 0.9fr 1fr 1.35fr; }
+}
