@@ -42,7 +42,7 @@ type EditForm = {
 
 
 const GROUP_LABEL_MAP: Record<string, string> = {
-  overview: "Overview Module",
+  overview: "Dashboard",
   "patient-reach-ai": "Patient Reach AI",
   "op-management": "OP Management Module",
   emergency: "Emergency / Casualty",

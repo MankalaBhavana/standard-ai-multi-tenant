@@ -671,7 +671,7 @@ function App() {
   const sidebarGroups = useMemo(() => {
     const groups: Array<{ key: string; label: string; items: typeof sidebarNavItems }> = [
       { key: "platform", label: "Platform", items: [] },
-      { key: "overview", label: "Overview Module", items: [] },
+      { key: "overview", label: "Dashboard", items: [] },
       { key: "op-management", label: "OP Management Module", items: [] },
       { key: "emergency", label: "Emergency / Casualty", items: [] },
       { key: "inpatient", label: "Inpatient (IPD) Module", items: [] },

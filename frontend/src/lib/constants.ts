@@ -30,8 +30,8 @@ export const USER_TYPE_LABELS = USER_TYPE_OPTIONS.reduce<Record<string, string>>
 
 export const NAV_ITEMS: NavItem[] = [
   // 1. Overview
-  { id: "dashboard", label: "Overview Dashboard", group: "overview", module: "dashboard", permission: "patients.read", deniedHint: "You do not have permission to access this module." },
-  { id: "analytics", label: "Analysis", group: "overview", module: "analytics", permission: "reports.read", deniedHint: "You do not have permission to access this module." },
+  { id: "dashboard", label: "Overview", group: "overview", module: "dashboard", permission: "patients.read", deniedHint: "You do not have permission to access this module." },
+  { id: "analytics", label: "Analytics", group: "overview", module: "analytics", permission: "reports.read", deniedHint: "You do not have permission to access this module." },
 
   // 2. OP Management
   { id: "op-desk", label: "Master Setup", group: "op-management", module: "doctor-scheduling", permission: "patients.read", deniedHint: "You do not have permission to access this module." },

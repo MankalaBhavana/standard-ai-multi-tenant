@@ -5,10 +5,10 @@ Hospital management software for outpatient, emergency, inpatient, diagnostics, 
 ## Navigation
 - On desktop screens the side menu can be collapsed to a narrow icon-only bar to give pages more room, and expanded again; the choice is remembered on that device
 
-## 1. Overview and Analysis
-- Overview Dashboard with the day's patients, collections, bed occupancy and shortcuts
+## 1. Dashboard
+- Dashboard menu with an Overview screen showing the day's patients, collections, bed occupancy and shortcuts
 - Role-based dashboards that show each user their own work
-- Analysis of operations, finance and revenue, clinical figures and demographics, by day, week, month, year or date range
+- Analytics screen for operations, finance and revenue, clinical figures and demographics, by day, week, month, year or date range
 - Drill-down from a figure to the records behind it
 - Export of dashboard data to PDF, CSV and Excel
 
