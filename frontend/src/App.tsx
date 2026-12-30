@@ -397,9 +397,16 @@ function SidebarIcon({ name }: { name: SidebarIconName }) {
   );
 }
 
-function NavIcon({ page }: { page: string }) {
-  const PageIcon = NAV_PAGE_ICONS[page];
-  return <PageIcon size={18} aria-hidden="true" />;
+/** Pharmacy screens reached from inside a menu entry's page, so that entry stays highlighted. */
+function isPharmacySubPage(itemId: string, page: string): boolean {
+  switch (itemId) {
+    case "pharmacy-op-dispense": return page === "pharmacy-dispense";
+    case "pharmacy-ip-dispense": return ["pharmacy-ward-indents", "pharmacy-medication-orders", "pharmacy-emar"].includes(page);
+    case "pharmacy-inventory": return page.startsWith("pharmacy-inventory-");
+    case "pharmacy-purchases": return page.startsWith("pharmacy-purchases-") && page !== "pharmacy-purchases-suppliers";
+    case "pharmacy-suppliers": return page === "pharmacy-purchases-suppliers";
+    default: return false;
+  }
 }
 
 type SidebarTabProps = {
@@ -1391,283 +1398,94 @@ function App() {
       {isSidebarOpen && (
         <div className="sidebar-overlay" onClick={() => setIsSidebarOpen(false)} />
       )}
-      {page.startsWith("pharmacy-") ? (
-        <aside className={`sidebar pharmacy-sidebar-mode ${isSidebarOpen ? "open" : ""}`}>
-          <div className="pharmacy-brand-header">
-            {sidebarRail ? <HospitalBrand variant="collapsed" emblemSize={20} /> : <HospitalBrand variant="sidebar" />}
-            {isDesktop && (
-              <button
-                type="button"
-                className="sidebar-rail-toggle"
-                onClick={toggleSidebarRail}
-                aria-expanded={!sidebarRail}
-                aria-label={sidebarRail ? "Expand sidebar" : "Collapse sidebar"}
-                title={sidebarRail ? "Expand sidebar" : "Collapse sidebar"}
-              >
-                {sidebarRail ? <MdKeyboardDoubleArrowRight size={14} /> : <MdKeyboardDoubleArrowLeft size={14} />}
-              </button>
-            )}
-          </div>
-          <div className="sidebar-scroll-region">
-            <nav className="sidebar-nav">
-              {/* 1. Overview */}
-              <button
-                type="button"
-                title="Overview"
-                className={`sidebar-tab ${page === "pharmacy-overview" ? "active" : ""}`}
-                onClick={() => {
-                  setIsSidebarOpen(false);
-                  navigateToPage("pharmacy-overview");
-                }}
-              >
-                <span className="sidebar-tab-icon"><NavIcon page="pharmacy-overview" /></span>
-                <span>Overview</span>
-              </button>
-
-              {/* 2. OP Dispense */}
-              <button
-                type="button"
-                title="OP Dispense"
-                className={`sidebar-tab ${page === "pharmacy-op-dispense" || page === "pharmacy-dispense" ? "active" : ""}`}
-                onClick={() => {
-                  setIsSidebarOpen(false);
-                  navigateToPage("pharmacy-op-dispense");
-                }}
-              >
-                <span className="sidebar-tab-icon"><NavIcon page="pharmacy-op-dispense" /></span>
-                <span>OP Dispense</span>
-              </button>
-
-              {/* 3. IP Dispense */}
-              <button
-                type="button"
-                title="IP Dispense"
-                className={`sidebar-tab ${page === "pharmacy-ip-dispense" || page === "pharmacy-ward-indents" || page === "pharmacy-medication-orders" || page === "pharmacy-emar" ? "active" : ""}`}
-                onClick={() => {
-                  setIsSidebarOpen(false);
-                  navigateToPage("pharmacy-ip-dispense");
-                }}
-              >
-                <span className="sidebar-tab-icon"><NavIcon page="pharmacy-ip-dispense" /></span>
-                <span>IP Dispense</span>
-              </button>
-
-              {/* 4. Inventory / Stock */}
-              <button
-                type="button"
-                title="Inventory / Stock"
-                className={`sidebar-tab ${page === "pharmacy-inventory" || page.startsWith("pharmacy-inventory-") ? "active" : ""}`}
-                onClick={() => {
-                  setIsSidebarOpen(false);
-                  navigateToPage("pharmacy-inventory");
-                }}
-              >
-                <span className="sidebar-tab-icon"><NavIcon page="pharmacy-inventory" /></span>
-                <span>Inventory / Stock</span>
-              </button>
-
-              {/* 5. Purchase & GRN */}
-              <button
-                type="button"
-                title="Purchase & GRN"
-                className={`sidebar-tab ${page === "pharmacy-purchases" || (page.startsWith("pharmacy-purchases-") && page !== "pharmacy-purchases-suppliers") ? "active" : ""}`}
-                onClick={() => {
-                  setIsSidebarOpen(false);
-                  navigateToPage("pharmacy-purchases");
-                }}
-              >
-                <span className="sidebar-tab-icon"><NavIcon page="pharmacy-purchases" /></span>
-                <span>Purchase & GRN</span>
-              </button>
-
-              {/* 6. Suppliers */}
-              <button
-                type="button"
-                title="Suppliers"
-                className={`sidebar-tab ${page === "pharmacy-suppliers" || page === "pharmacy-purchases-suppliers" ? "active" : ""}`}
-                onClick={() => {
-                  setIsSidebarOpen(false);
-                  navigateToPage("pharmacy-suppliers");
-                }}
-              >
-                <span className="sidebar-tab-icon"><NavIcon page="pharmacy-suppliers" /></span>
-                <span>Suppliers</span>
-              </button>
-
-              {/* Insurance Claims (pharmacy insurance Due bills awaiting settlement) */}
-              <button
-                type="button"
-                title="Insurance Claims"
-                className={`sidebar-tab ${page === "pharmacy-insurance-claims" ? "active" : ""}`}
-                onClick={() => {
-                  setIsSidebarOpen(false);
-                  navigateToPage("pharmacy-insurance-claims");
-                }}
-              >
-                <span className="sidebar-tab-icon"><NavIcon page="pharmacy-insurance-claims" /></span>
-                <span>Insurance Claims</span>
-              </button>
-
-              {/* 7. Reports */}
-              <button
-                type="button"
-                title="Reports"
-                className={`sidebar-tab ${page === "pharmacy-reports" ? "active" : ""}`}
-                onClick={() => {
-                  setIsSidebarOpen(false);
-                  navigateToPage("pharmacy-reports");
-                }}
-              >
-                <span className="sidebar-tab-icon"><NavIcon page="pharmacy-reports" /></span>
-                <span>Reports</span>
-              </button>
-
-              {/* 8. Profit & Loss Analysis */}
-              {hasPermission("pharmacy.report") && (
-                <button
-                  type="button"
-                title="Profit & Loss Analysis"
-                  className={`sidebar-tab ${page === "pharmacy-profit-analysis" ? "active" : ""}`}
-                  onClick={() => {
-                    setIsSidebarOpen(false);
-                    navigateToPage("pharmacy-profit-analysis");
-                  }}
-                >
-                  <span className="sidebar-tab-icon"><NavIcon page="pharmacy-profit-analysis" /></span>
-                  <span>Profit &amp; Loss Analysis</span>
-                </button>
-              )}
-
-              {/* 9. Settings */}
-              <button
-                type="button"
-                title="Settings"
-                className={`sidebar-tab ${page === "pharmacy-settings" ? "active" : ""}`}
-                onClick={() => {
-                  setIsSidebarOpen(false);
-                  navigateToPage("pharmacy-settings");
-                }}
-              >
-                <span className="sidebar-tab-icon"><NavIcon page="pharmacy-settings" /></span>
-                <span>Settings</span>
-              </button>
-            </nav>
-          </div>
-          <div className="sidebar-footer" style={{ padding: "0.75rem 1rem 1rem", borderTop: "1px solid rgba(255, 255, 255, 0.08)" }}>
-            {(!user?.module_access || user.module_access.length > 1 || isAdmin) && (
-              <button
-                type="button"
-                title="Main Hospital HIS"
-                className="sidebar-tab"
-                style={{ color: "#38bdf8", fontWeight: 600, background: "rgba(14, 165, 233, 0.1)", border: "1px solid rgba(14, 165, 233, 0.2)", width: "100%", textAlign: "left", marginBottom: "8px", borderRadius: "6px" }}
-                onClick={() => navigateToPage("dashboard")}
-              >
-                <span className="sidebar-tab-icon"><SidebarIcon name="dashboard" /></span>
-                <span>Main Hospital HIS</span>
-              </button>
-            )}
-            <HospitalSwitcher memberships={memberships} currentHospitalId={user?.hospital_id} onSwitch={(id) => void handleSwitchHospital(id)} />
+      <aside className={`sidebar ${isSidebarOpen ? "open" : ""}`}>
+        <div className="brand-header">
+          {sidebarRail ? <HospitalBrand variant="collapsed" emblemSize={20} /> : <HospitalBrand variant="sidebar" />}
+          {isDesktop && (
             <button
               type="button"
-                title="Sign out"
-              className="sidebar-tab logout-footer-btn"
-              onClick={() => setLogoutConfirmOpen(true)}
-              style={{ marginTop: "4px", color: "#94a3b8", fontWeight: 600 }}
+              className="sidebar-rail-toggle"
+              onClick={toggleSidebarRail}
+              aria-expanded={!sidebarRail}
+              aria-label={sidebarRail ? "Expand sidebar" : "Collapse sidebar"}
+              title={sidebarRail ? "Expand sidebar" : "Collapse sidebar"}
             >
-              <span className="sidebar-tab-icon"><SidebarIcon name="logout" /></span>
-              <span>Sign out</span>
+              {sidebarRail ? <MdKeyboardDoubleArrowRight size={14} /> : <MdKeyboardDoubleArrowLeft size={14} />}
             </button>
-          </div>
-        </aside>
-      ) : (
-        <aside className={`sidebar ${isSidebarOpen ? "open" : ""}`}>
-          <div className="brand-header">
-            {sidebarRail ? <HospitalBrand variant="collapsed" emblemSize={20} /> : <HospitalBrand variant="sidebar" />}
-            {isDesktop && (
-              <button
-                type="button"
-                className="sidebar-rail-toggle"
-                onClick={toggleSidebarRail}
-                aria-expanded={!sidebarRail}
-                aria-label={sidebarRail ? "Expand sidebar" : "Collapse sidebar"}
-                title={sidebarRail ? "Expand sidebar" : "Collapse sidebar"}
-              >
-                {sidebarRail ? <MdKeyboardDoubleArrowRight size={14} /> : <MdKeyboardDoubleArrowLeft size={14} />}
-              </button>
-            )}
-          </div>
-          <div className="sidebar-scroll-region">
-            <nav>
-              {sidebarGroups.map((group) => (
-                <section key={group.key} className="sidebar-nav-group">
-                  <button
-                    type="button"
-                    className="sidebar-nav-toggle"
-                    onClick={() => setCollapsedSidebarGroups((current) => ({ ...current, [group.key]: !current[group.key] }))}
-                    aria-expanded={!collapsedSidebarGroups[group.key]}
-                  >
-                    <span className="sidebar-nav-heading">
-                      <span className="sidebar-nav-title">{group.label}</span>
-                      <span className={group.key === "emergency" ? "sidebar-nav-count sidebar-nav-count-error" : "sidebar-nav-count"}>{group.items.length}</span>
-                    </span>
-                    <span className={collapsedSidebarGroups[group.key] ? "sidebar-nav-chevron collapsed" : "sidebar-nav-chevron"} aria-hidden="true">
-                      <span className="sidebar-nav-chevron-chip">▾</span>
-                    </span>
-                  </button>
-                  {(sidebarRail || !collapsedSidebarGroups[group.key]) && (
-                    <div className="sidebar-nav-items">
-                      {group.items.map((item) => {
-                        const blocked = !!item.permission && !hasPermission(item.permission);
-                        const isActive =
-                          page === item.id ||
-                          (group.key === "patient-reach-ai" && (page === "patient-reach-ai" || page.startsWith("reach-"))) ||
-                          (item.id === "billing-overview" && ["billing-module-collections", "billing-aging", "billing-reconciliation", "billing-mode-breakdown"].includes(page)) ||
-                          (item.id === "billing-patient-bills" && ["billing-invoices", "billing-create-invoice", "billing-record-payment"].includes(page)) ||
-                          (item.id === "billing-doctor-payouts" && page === "accounts-doctor-payouts") ||
-                          (item.id === "billing-reports-day-close" && page === "reports");
-                        return (
-                          <SidebarTab
-                            key={item.id}
-                            label={item.label}
-                            pageId={item.id}
-                            icon={NAV_ICON_MAP[item.id] || "dashboard"}
-                            active={isActive}
-                            disabled={blocked}
-                            hint={blocked ? item.deniedHint : ""}
-                            onClick={() => {
-                              setIsSidebarOpen(false);
-                              if (blocked) {
-                                setNotice({ type: "warning", message: item.deniedHint || "Access denied." });
-                                return;
-                              }
-                              navigateToPage(item.id);
-                            }}
-                          />
-                        );
-                      })}
-                    </div>
-                  )}
-                </section>
-              ))}
-            </nav>
-          </div>
-          <div className="sidebar-footer" style={{ padding: "0.75rem 1rem 1rem", borderTop: "1px solid rgba(255, 255, 255, 0.08)" }}>
-            <HospitalSwitcher memberships={memberships} currentHospitalId={user?.hospital_id} onSwitch={(id) => void handleSwitchHospital(id)} />
-            <button 
-              type="button" 
-              className="sidebar-tab logout-footer-btn" 
-              title="Sign out"
-              onClick={() => setLogoutConfirmOpen(true)}
-              style={{ color: "#94a3b8", fontWeight: 600 }}
-            >
-              <span className="sidebar-tab-icon">
-                <SidebarIcon name="logout" />
-              </span>
-              <span>Sign out</span>
-            </button>
-          </div>
-        </aside>
-      )}
+          )}
+        </div>
+        <div className="sidebar-scroll-region">
+          <nav>
+            {sidebarGroups.map((group) => (
+              <section key={group.key} className="sidebar-nav-group">
+                <button
+                  type="button"
+                  className="sidebar-nav-toggle"
+                  onClick={() => setCollapsedSidebarGroups((current) => ({ ...current, [group.key]: !current[group.key] }))}
+                  aria-expanded={!collapsedSidebarGroups[group.key]}
+                >
+                  <span className="sidebar-nav-heading">
+                    <span className="sidebar-nav-title">{group.label}</span>
+                    <span className={group.key === "emergency" ? "sidebar-nav-count sidebar-nav-count-error" : "sidebar-nav-count"}>{group.items.length}</span>
+                  </span>
+                  <span className={collapsedSidebarGroups[group.key] ? "sidebar-nav-chevron collapsed" : "sidebar-nav-chevron"} aria-hidden="true">
+                    <span className="sidebar-nav-chevron-chip">▾</span>
+                  </span>
+                </button>
+                {(sidebarRail || !collapsedSidebarGroups[group.key]) && (
+                  <div className="sidebar-nav-items">
+                    {group.items.map((item) => {
+                      const blocked = !!item.permission && !hasPermission(item.permission);
+                      const isActive =
+                        page === item.id ||
+                        (group.key === "patient-reach-ai" && (page === "patient-reach-ai" || page.startsWith("reach-"))) ||
+                        (item.id === "billing-overview" && ["billing-module-collections", "billing-aging", "billing-reconciliation", "billing-mode-breakdown"].includes(page)) ||
+                        (item.id === "billing-patient-bills" && ["billing-invoices", "billing-create-invoice", "billing-record-payment"].includes(page)) ||
+                        (item.id === "billing-doctor-payouts" && page === "accounts-doctor-payouts") ||
+                        (item.id === "billing-reports-day-close" && page === "reports") ||
+                          isPharmacySubPage(item.id, page);
+                      return (
+                        <SidebarTab
+                          key={item.id}
+                          label={item.label}
+                          pageId={item.id}
+                          icon={NAV_ICON_MAP[item.id] || "dashboard"}
+                          active={isActive}
+                          disabled={blocked}
+                          hint={blocked ? item.deniedHint : ""}
+                          onClick={() => {
+                            setIsSidebarOpen(false);
+                            if (blocked) {
+                              setNotice({ type: "warning", message: item.deniedHint || "Access denied." });
+                              return;
+                            }
+                            navigateToPage(item.id);
+                          }}
+                        />
+                      );
+                    })}
+                  </div>
+                )}
+              </section>
+            ))}
+          </nav>
+        </div>
+        <div className="sidebar-footer" style={{ padding: "0.75rem 1rem 1rem", borderTop: "1px solid rgba(255, 255, 255, 0.08)" }}>
+          <HospitalSwitcher memberships={memberships} currentHospitalId={user?.hospital_id} onSwitch={(id) => void handleSwitchHospital(id)} />
+          <button 
+            type="button" 
+            className="sidebar-tab logout-footer-btn" 
+            title="Sign out"
+            onClick={() => setLogoutConfirmOpen(true)}
+            style={{ color: "#94a3b8", fontWeight: 600 }}
+          >
+            <span className="sidebar-tab-icon">
+              <SidebarIcon name="logout" />
+            </span>
+            <span>Sign out</span>
+          </button>
+        </div>
+      </aside>
       <main className="app-main-content" aria-live="polite">
         <div className="mobile-top-bar">
           <button type="button" className="hamburger-menu-btn" onClick={() => setIsSidebarOpen(true)} aria-label="Open sidebar menu">

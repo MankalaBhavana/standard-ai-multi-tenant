@@ -3,6 +3,7 @@
 Hospital management software for outpatient, emergency, inpatient, diagnostics, pharmacy and billing work, with patient engagement and multi-hospital administration.
 
 ## Navigation
+- The side menu shows all of a user's modules on every screen, including the pharmacy screens
 - On desktop screens the side menu can be collapsed to a narrow icon-only bar to give pages more room, and expanded again; the choice is remembered on that device
 
 ## 1. Dashboard
