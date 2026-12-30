@@ -99,7 +99,8 @@ export default function HospitalBrand({
         title="HospAI"
         aria-label="HospAI"
       >
-        <BrandEmblem size={size} isSidebar={isSidebar} isPrint={isPrint} />
+        {/* Same full-colour logo as the expanded sidebar, only smaller. */}
+        <BrandEmblem size={size} isSidebar={false} isPrint />
         <span style={VISUALLY_HIDDEN_STYLE}>HospAI</span>
       </div>
     );

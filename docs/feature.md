@@ -2,6 +2,9 @@
 
 Hospital management software for outpatient, emergency, inpatient, diagnostics, pharmacy and billing work, with patient engagement and multi-hospital administration.
 
+## Navigation
+- On desktop screens the side menu can be collapsed to a narrow icon-only bar to give pages more room, and expanded again; the choice is remembered on that device
+
 ## 1. Overview and Analysis
 - Overview Dashboard with the day's patients, collections, bed occupancy and shortcuts
 - Role-based dashboards that show each user their own work
@@ -97,6 +100,7 @@ Hospital management software for outpatient, emergency, inpatient, diagnostics, 
 - Reports and day close with cashier reconciliation
 
 ## 8. Patient Reach AI
+- One menu entry opens the module; Survey Management, Survey Templates, WhatsApp Templates and Survey Reports are tabs inside it
 - Patient outreach with WhatsApp care summaries and message history
 - Patient 360° timeline for the selected patient
 - Survey templates, sending surveys, recording responses and ratings

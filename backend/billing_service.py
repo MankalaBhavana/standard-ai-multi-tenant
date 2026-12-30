@@ -41,6 +41,18 @@ def sanitize_csv_cell(val) -> str:
     return s
 
 
+def _next_number(cursor, table: str, column: str) -> int:
+    """The next running number for codes such as CS-0002 or RCP-<time>-0271.
+
+    Takes a lock held until the transaction ends, so two requests arriving together cannot get the same
+    number, and continues from the highest number used (a row count repeats numbers after a deletion).
+    `table` and `column` are fixed names from this module, never user input.
+    """
+    cursor.execute("SELECT pg_advisory_xact_lock(hashtext(?))", (f"number:{table}",))
+    cursor.execute(f"SELECT COALESCE(MAX(CAST(SUBSTRING({column} FROM '([0-9]+)$') AS BIGINT)), 0) + 1 FROM {table}")
+    return int(cursor.fetchone()[0])
+
+
 # ==============================================================================
 # 1. CASHIER SESSION MANAGEMENT
 # ==============================================================================
@@ -65,9 +77,17 @@ def get_or_create_active_cashier_session(db: Session, user: dict, counter_name: 
             return dict(row)
 
         # Generate new session code e.g. CS-0028
-        cursor.execute("SELECT COUNT(*) FROM cashier_sessions")
-        count = cursor.fetchone()[0] + 1
-        code = f"CS-{count:04d}"
+        code = f"CS-{_next_number(cursor, 'cashier_sessions', 'session_code'):04d}"
+
+        # Another request may have opened this cashier's session while we waited for the lock.
+        cursor.execute(
+            "SELECT * FROM cashier_sessions WHERE cashier_username = ? AND status = 'open' ORDER BY opened_at DESC LIMIT 1",
+            (username,)
+        )
+        row = cursor.fetchone()
+        if row:
+            conn.commit()  # releases the numbering lock
+            return dict(row)
 
         cursor.execute(
             """
@@ -98,6 +118,7 @@ def open_cashier_session(db: Session, payload: dict, user: dict):
 
     with legacy_sql.get_connection(db) as conn:
         cursor = conn.cursor()
+        number = _next_number(cursor, "cashier_sessions", "session_code")
         cursor.execute(
             """
             SELECT id, session_code FROM cashier_sessions
@@ -113,9 +134,7 @@ def open_cashier_session(db: Session, payload: dict, user: dict):
                 detail=f"Session {existing['session_code']} is already open for {username}. Close it before opening a new one."
             )
 
-        cursor.execute("SELECT COUNT(*) FROM cashier_sessions")
-        count = cursor.fetchone()[0] + 1
-        code = f"CS-{count:04d}"
+        code = f"CS-{number:04d}"
 
         cursor.execute(
             """
@@ -318,8 +337,7 @@ def record_multi_bill_payment(db: Session, payload: dict, user: dict, idempotenc
         # Generate unique receipt number e.g. RCP-0271
         now_ist = current_ist_datetime()
         ts_str = now_ist.strftime("%y%m%d%H%M%S")
-        cursor.execute("SELECT COUNT(*) FROM financial_receipts")
-        rcp_seq = cursor.fetchone()[0] + 1
+        rcp_seq = _next_number(cursor, "financial_receipts", "receipt_no")
         receipt_no = f"RCP-{ts_str}-{rcp_seq:04d}"
 
         cursor.execute(
@@ -460,13 +478,11 @@ def record_patient_advance(db: Session, payload: dict, user: dict):
         session_id = active_session["id"]
 
         # Generate advance no e.g. ADV-0091
-        cursor.execute("SELECT COUNT(*) FROM patient_advances")
-        adv_seq = cursor.fetchone()[0] + 1
+        adv_seq = _next_number(cursor, "patient_advances", "advance_no")
         advance_no = f"ADV-{adv_seq:04d}"
 
         # Generate receipt
-        cursor.execute("SELECT COUNT(*) FROM financial_receipts")
-        rcp_seq = cursor.fetchone()[0] + 1
+        rcp_seq = _next_number(cursor, "financial_receipts", "receipt_no")
         receipt_no = f"RCP-{ts_str}-{rcp_seq:04d}"
 
         cursor.execute(
@@ -556,8 +572,7 @@ def request_advance_refund(db: Session, payload: dict, user: dict):
             (float(new_reserved), advance_id)
         )
 
-        cursor.execute("SELECT COUNT(*) FROM refund_requests")
-        rf_seq = cursor.fetchone()[0] + 1
+        rf_seq = _next_number(cursor, "refund_requests", "refund_no")
         refund_no = f"RF-{rf_seq:04d}"
 
         cursor.execute(
@@ -662,8 +677,7 @@ def pay_approved_refund(db: Session, refund_id: int, payment_ref: str, user: dic
 
         now_ist = current_ist_datetime()
         ts_str = now_ist.strftime("%y%m%d%H%M%S")
-        cursor.execute("SELECT COUNT(*) FROM financial_receipts")
-        rcp_seq = cursor.fetchone()[0] + 1
+        rcp_seq = _next_number(cursor, "financial_receipts", "receipt_no")
         voucher_no = f"VCH-{ts_str}-{rcp_seq:04d}"
 
         # Insert refund voucher receipt
@@ -1447,8 +1461,7 @@ def finalise_ip_discharge_settlement(db: Session, payload: dict, user: dict):
             session_id = active_session["id"]
 
             ts_str = now_ist.strftime("%y%m%d%H%M%S")
-            cursor.execute("SELECT COUNT(*) FROM financial_receipts")
-            rcp_seq = cursor.fetchone()[0] + 1
+            rcp_seq = _next_number(cursor, "financial_receipts", "receipt_no")
             receipt_no = f"RCP-{ts_str}-{rcp_seq:04d}"
 
             cursor.execute(
@@ -1688,8 +1701,7 @@ def get_doctor_payout_summary_and_statements(db: Session, period_month: str = No
             )
             stmt = cursor.fetchone()
             if not stmt and fees > D_ZERO and period_month <= now_month:
-                cursor.execute("SELECT COALESCE(MAX(id), 0) + 1 FROM doctor_statements")
-                stmt_no = f"ST-{cursor.fetchone()[0]:04d}"
+                stmt_no = f"ST-{_next_number(cursor, 'doctor_statements', 'statement_no'):04d}"
                 cursor.execute(
                     """
                     INSERT INTO doctor_statements (statement_no, doctor_id, doctor_name, department, period_month, fees_earned,

@@ -16876,7 +16876,8 @@ label,
 
 .prai-kpi-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  /* four cards in one row, or two rows of two: never three and one */
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 16px;
   margin-bottom: 20px;
 }
@@ -17165,7 +17166,8 @@ label,
   padding: 0 6px;
   background: #FFFFFF;
   border-radius: 14px 14px 0 0;
-  overflow-x: auto;
+  flex-wrap: wrap;
+  row-gap: 0;
 }
 
 .prai-tab {
@@ -19419,3 +19421,40 @@ label.pp-sv-opt:has(input:focus-visible) { outline: 2px solid #0298d1; outline-o
 .an-op-chip--pending { background: #fef3c7; color: #92400e; }
 .an-op-track { display: block; height: 6px; overflow: hidden; border-radius: 999px; background: #eef1f5; }
 .an-op-track span { display: block; height: 100%; border-radius: 999px; }
+
+/* Collapsible sidebar: icon-only rail (desktop only; the class is never set on small screens) */
+.sidebar .brand-header, .sidebar .pharmacy-brand-header { position: relative; }
+.sidebar .sidebar-rail-toggle { position: absolute; top: 20px; right: 20px; z-index: 2; display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; min-height: 0; padding: 0; border-radius: 6px; border: 1px solid #cbd5e1; background: #ffffff; color: #475569; cursor: pointer; }
+.sidebar .sidebar-rail-toggle:hover { background: #1B3B5A; border-color: #1B3B5A; color: #ffffff; }
+.sidebar .sidebar-rail-toggle:focus-visible { outline: 2px solid #38bdf8; outline-offset: 1px; }
+.sidebar-rail .sidebar .brand-header, .sidebar-rail .sidebar .pharmacy-brand-header { flex-direction: column !important; gap: 8px; }
+.sidebar-rail .sidebar .sidebar-rail-toggle { position: static; }
+.app-shell.sidebar-rail:not(.app-shell-single) { grid-template-columns: 72px minmax(0, 1fr); }
+.app-shell.sidebar-rail > .sidebar { width: 72px !important; min-width: 72px !important; overflow-x: hidden; }
+.sidebar-rail .sidebar .brand-header,
+.sidebar-rail .sidebar .pharmacy-brand-header { padding: 10px 8px !important; }
+.sidebar-rail .sidebar .hospital-brand-collapsed { background: #ffffff; border-radius: 10px; padding: 4px 0 !important; }
+.sidebar-rail .sidebar .hospital-brand-collapsed img { width: 54px !important; max-width: 100%; height: auto !important; object-fit: contain; }
+.sidebar-rail .sidebar-scroll-region { padding: 10px 8px !important; scrollbar-width: none; }
+.sidebar-rail .sidebar-nav-toggle { display: none !important; }
+.sidebar-rail .sidebar .sidebar-tab { display: flex; justify-content: center; align-items: center; gap: 0; width: 100%; padding-left: 0; padding-right: 0; }
+.sidebar-rail .sidebar .sidebar-tab > span:not(.sidebar-tab-icon) { display: none; }
+.sidebar-rail .sidebar .sidebar-footer { padding: 8px !important; }
+.sidebar-rail .sidebar .sidebar-footer > label { display: none !important; }
+
+/* Patient Reach AI: page buttons sit apart from the summary cards */
+.prai-module-tabs { margin-bottom: 16px; }
+@media (max-width: 1200px) {
+  .prai-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* "Find a patient" screens: compact, so the search box sits near the top (overrides the inline spacing). */
+.find-hero { padding: 6px 16px 8px !important; margin-bottom: 12px !important; }
+.find-hero h2 { font-size: 1.15rem !important; }
+.find-hero h2 + p { margin: 2px 0 12px !important; }
+.find-hero > div > div:first-child,
+.find-hero > form > div:first-child { width: 38px !important; height: 38px !important; margin-bottom: 6px !important; }
+.find-hero > div > div:first-child > svg,
+.find-hero > form > div:first-child > svg { width: 19px; height: 19px; }
+.find-hero .hero-search-input,
+.find-hero .hero-search-btn { height: 42px !important; }

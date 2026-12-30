@@ -534,7 +534,7 @@ export default function PatientBillsPaymentsPage({ setNotice, onNavigate, select
       {!patientData && !loading ? (
         <>
           {/* Landing: shown until a patient is opened */}
-          <section style={{ borderRadius: "16px", padding: "34px 28px 30px", marginBottom: "1.25rem", }}>
+          <section className="find-hero" style={{ borderRadius: "16px", padding: "34px 28px 30px", marginBottom: "1.25rem", }}>
             <form onSubmit={handleSearchSubmit} style={{ maxWidth: "720px", margin: "0 auto", textAlign: "center" }}>
               <div style={{ width: 52, height: 52, borderRadius: "50%", background: "#e2ebf3", display: "inline-flex", alignItems: "center", justifyContent: "center", marginBottom: 14 }}>
                 <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#1B3B5A" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

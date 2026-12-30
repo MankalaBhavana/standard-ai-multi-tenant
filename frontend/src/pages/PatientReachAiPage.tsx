@@ -1,6 +1,7 @@
 import { brandTitle, escapeBrandText } from "../lib/branding";
 import { useEffect, useMemo, useState } from "react";
 import PhoneInput from "../components/PhoneInput";
+import { Button } from "../components/ui";
 import { splitStoredPhone, toWhatsAppNumber } from "../lib/phone";
 import type { Dispatch, SetStateAction } from "react";
 import { apiFetch, reportError } from "../lib/api";
@@ -15,6 +16,9 @@ type Props = {
   selectedPatient?: Patient | null;
   onSelectPatient?: (patient: Patient) => void;
   onNavigate?: (page: string) => void;
+  /** The module's screens this user can open, shown as tabs; `page` is the one on screen. */
+  sections?: { id: string; label: string }[];
+  page?: string;
   /** Sidebar sub-pages of the module render one survey panel instead of the patient workspace. */
   view?: "workspace" | "survey-management" | "survey-templates" | "whatsapp-templates" | "survey-reports";
   canWriteSurveys?: boolean;
@@ -167,7 +171,7 @@ const CheckIcon = ({ size = 16 }: { size?: number }) => (
   </svg>
 );
 
-export default function PatientReachAiPage({ setNotice, selectedPatient: initialPatient, onSelectPatient, view = "workspace", canWriteSurveys = false }: Props) {
+export default function PatientReachAiPage({ setNotice, selectedPatient: initialPatient, onSelectPatient, view = "workspace", canWriteSurveys = false, onNavigate, sections = [], page }: Props) {
   // Patients directory state
   const [patients, setPatients] = useState<Patient[]>([]);
   const [loadingPatients, setLoadingPatients] = useState(false);
@@ -742,6 +746,23 @@ export default function PatientReachAiPage({ setNotice, selectedPatient: initial
         </div>
         )}
       </div>
+
+      {sections.length > 1 && (
+        <div className="module-inline-actions prai-module-tabs" role="tablist" aria-label="Patient Reach AI pages">
+          {sections.map((section) => (
+            <Button
+              key={section.id}
+              type="button"
+              role="tab"
+              aria-selected={section.id === page}
+              variant={section.id === page ? "primary" : "secondary"}
+              onClick={() => onNavigate?.(section.id)}
+            >
+              {section.label}
+            </Button>
+          ))}
+        </div>
+      )}
 
       {/* KPI Summary Row (survey figures from /api/reach/survey-summary) */}
       <div className="prai-kpi-grid">

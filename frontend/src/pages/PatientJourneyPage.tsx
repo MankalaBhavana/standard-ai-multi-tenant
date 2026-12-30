@@ -752,7 +752,7 @@ export default function PatientJourneyPage({ setNotice, onNavigate, selectedPati
       </div>
 
       {!journey ? (
-        <section
+        <section className="find-hero"
           style={{
             borderRadius: "16px",
             padding: "36px 32px 32px",
