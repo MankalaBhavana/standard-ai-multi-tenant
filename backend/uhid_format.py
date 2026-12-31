@@ -4,13 +4,14 @@ A format is literal text plus tokens in braces:
 
     {YYYYMMDD} {YYYY} {YY} {MM} {DD}   the registration date (hospital local time)
     {####}                             the running number: 4 to 8 '#', the count is the zero-padded width
+                                       (it grows past that width when the numbers run out)
 
 You can also just type an example ID: a prefix followed by 4 to 8 digits, e.g. AWHC0001. That means "AWHC, then a
 running number of that width, starting at the number typed" (AWHC0001, AWHC0002, ...). It is stored as AWHC{####}
 (AWHC{####:1000} if you typed AWHC1000).
 
 Rules: letters, digits and - _ / . only for the literal text; exactly one running-number token and it must be
-the LAST thing in the format (staff look a patient up by the last four digits, and those are unique per
+the LAST thing in the format (staff look a patient up by the number at the end, which is unique per
 hospital); at most 30 characters once rendered. Examples:
 
     PAT-{YYYYMMDD}-{####}   ->  PAT-20261217-0001        (the default when no format is set)
@@ -97,8 +98,6 @@ def render(fmt: str, number: int, when: datetime) -> str:
             out.append(when.strftime(_DATE_FORMATS[value]))
         else:
             width = int(value.split(":")[0])
-            if number >= 10 ** width:
-                raise RuntimeError("UHID running number is exhausted for this format. Use a longer {####} in the format.")
             out.append(str(number).zfill(width))
     return "".join(out)
 
@@ -109,7 +108,7 @@ def example(fmt: str, when: datetime | None = None) -> str:
 
 def next_id(fmt: str, existing_ids, when: datetime) -> str:
     """The next UHID: one more than the highest running number used by existing IDs of this format. Also skips any
-    number whose last four characters another patient's UHID already ends with (the hospital-wide last-4 rule)."""
+    number another patient's UHID already ends with (the number at the end is unique across the hospital)."""
     regex_parts, start_number = [], 1
     for kind, value in _parts(fmt):
         if kind == "lit":
@@ -118,16 +117,22 @@ def next_id(fmt: str, existing_ids, when: datetime) -> str:
             regex_parts.append(_DATE_REGEX[value])
         else:
             width, start_number = (int(x) for x in value.split(":"))
-            regex_parts.append(rf"(\d{{{width}}})")
+            regex_parts.append(rf"(\d{{{width},}})")
     pattern = re.compile("".join(regex_parts))
-    used_last4, highest = set(), start_number - 1
+    used, highest = set(), start_number - 1
     for value in existing_ids:
         text_value = str(value or "")
-        used_last4.add(text_value[-4:])
+        used.add(_ending(text_value))
         found = pattern.fullmatch(text_value)
         if found:
             highest = max(highest, int(found.group(1)))
     number = highest + 1
-    while render(fmt, number, when)[-4:] in used_last4:
+    while _ending(render(fmt, number, when)) in used:
         number += 1
     return render(fmt, number, when)
+
+
+def _ending(uhid: str) -> str:
+    """The digits at the end of a UHID without leading zeros."""
+    found = re.search(r"[0-9]+$", uhid)
+    return found.group().lstrip("0") if found else ""

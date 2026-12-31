@@ -10,6 +10,7 @@ import hashlib
 import hmac
 import os
 import sys
+import threading
 import unittest
 import uuid
 from datetime import date, timedelta
@@ -345,6 +346,61 @@ class CoreWorkflowTests(unittest.TestCase):
         closed = self.api("POST", "/api/billing/cashier-session/close", body)
         self.assertEqual(money(closed["variance"]), money("-0.25"))
         self.api("POST", "/api/billing/cashier-session/close", body, expect=409)
+
+    # ----------------------------------------------- the same thing at once --
+
+    def together(self, calls):
+        gate, statuses = threading.Barrier(len(calls)), [None] * len(calls)
+
+        def run(i, c):
+            gate.wait()
+            statuses[i] = c()
+
+        workers = [threading.Thread(target=run, args=(i, c)) for i, c in enumerate(calls)]
+        for worker in workers:
+            worker.start()
+        for worker in workers:
+            worker.join()
+        return statuses
+
+    def test_one_bed_cannot_go_to_two_patients_at_once(self):
+        patients = [self.register() for _ in range(8)]
+        bed = "B-" + uuid.uuid4().hex[:6]
+        codes = self.together([lambda p=p: self.status_of("POST", "/api/bed/allot", {
+            "patient_id": p, "ward": "General", "room_no": "R1", "bed_no": bed, "total_days": 1}) for p in patients])
+        self.assertEqual(sorted(codes), [200] + [409] * 7)
+        self.assertEqual(self.row("SELECT COUNT(*) AS n FROM bed_allocations WHERE bed_no = :b AND status = 'active'", b=bed)["n"], 1)
+
+    def test_registrations_at_once_all_succeed_with_their_own_uhid(self):
+        results = []
+
+        def one():
+            results.append(self.register())
+
+        self.together([one] * 8)
+        self.assertEqual(len(set(results)), 8, results)
+
+    def test_uhid_numbers_continue_past_9999_and_lookups_stay_exact(self):
+        with database.db_session(hospital_id=self.hid) as db:  # every four-digit number is taken
+            db.execute(text(
+                "INSERT INTO patients (hospital_id, patient_id, name, last_name) "
+                "SELECT :h, 'PAT-20200101-' || lpad(n::text, 4, '0'), 'Old' || n, 'Patient' FROM generate_series(1, 9999) n "
+                "WHERE NOT EXISTS (SELECT 1 FROM patients p WHERE ltrim(substring(p.patient_id from '[0-9]+$'), '0') = n::text)"),
+                {"h": self.hid})
+            db.commit()
+        try:
+            first, second = self.register(), self.register()
+            self.assertTrue(first.endswith("-10000"), first)
+            self.assertTrue(second.endswith("-10001"), second)
+            one = self.row("SELECT patient_id FROM patients WHERE patient_id ~ '-0001$'")["patient_id"]
+            found = self.api("GET", "/api/patients/0001")
+            self.assertEqual((found.get("patient") or found)["patient_id"], one)  # not the newer 10001
+            found = self.api("GET", "/api/patients/10001")
+            self.assertEqual((found.get("patient") or found)["patient_id"], second)
+        finally:
+            with database.db_session(hospital_id=self.hid) as db:
+                db.execute(text("DELETE FROM patients WHERE patient_id LIKE 'PAT-20200101-%'"))
+                db.commit()
 
     # ----------------------------------------------- pharmacy and credit notes --
 

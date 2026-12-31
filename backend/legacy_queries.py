@@ -657,8 +657,43 @@ def _extract_uhid_date(patient_id):
 
 
 
+def lock_until_commit(cursor, name):
+    """Make requests that check and then write the same thing take turns. Released when the transaction ends."""
+    cursor.execute("SELECT pg_advisory_xact_lock(hashtext(?))", (name,))
+
+
+
+def lock_uhid(db, hospital_id):
+    """Hold before looking for a duplicate patient or picking the next UHID, until the patient is saved."""
+    with get_connection(db) as conn:
+        lock_until_commit(conn.cursor(), f"uhid:{hospital_id}")
+
+
+
+# The number at the end of a UHID (PAT-20261231-0001 -> 1), unique per hospital; leading zeros do not count.
+UHID_NUMBER_SQL = "ltrim(substring(patient_id from '[0-9]+$'), '0')"
+
+
+
+def find_patient_id_by_number(cursor, hospital_id, digits):
+    """The patient staff mean by typing the digits at the end of a UHID. The whole number must match, so 0001 is
+    never patient 10001. Older formats that run a date into the number match by ending, only when just one does."""
+    digits = str(digits or "").strip()
+    if not digits.isdigit() or not digits.lstrip("0"):
+        return None
+    cursor.execute(f"SELECT patient_id FROM patients WHERE hospital_id = ? AND {UHID_NUMBER_SQL} = ?",
+                   (hospital_id, digits.lstrip("0")))
+    rows = cursor.fetchall()
+    if not rows and len(digits) >= 4:
+        cursor.execute("SELECT patient_id FROM patients WHERE hospital_id = ? AND patient_id LIKE ? LIMIT 2",
+                       (hospital_id, f"%{digits}"))
+        rows = cursor.fetchall()
+    return rows[0]["patient_id"] if len(rows) == 1 else None
+
+
+
 def _extract_uhid_suffix(patient_id):
-    """Return the numeric last-4 UHID suffix for PAT and legacy IDs."""
+    """Return the number at the end of a PAT or legacy UHID."""
     value = str(patient_id or "").strip()
     digits = ""
     for ch in reversed(value):
@@ -669,7 +704,7 @@ def _extract_uhid_suffix(patient_id):
     if not digits:
         return None
     try:
-        return int(digits[-4:])
+        return int(digits)
     except (TypeError, ValueError):
         return None
 
@@ -720,7 +755,7 @@ def generate_patient_id(db, hospital_id=None):
     Required desktop format:
     PAT-YYYYMMDD-0001, PAT-YYYYMMDD-0002, PAT-YYYYMMDD-0003 ...
 
-    The last 4 digits are the client-facing sequence and always start at
+    The number at the end is the client-facing sequence (four digits, more after 9999) and starts at
     0001 for a clean database. Existing legacy IDs are respected so the next
     generated ID stays unique and does not overwrite client data.
     """
@@ -749,8 +784,6 @@ def generate_patient_id(db, hospital_id=None):
         next_number = 1
         while next_number in used_numbers:
             next_number += 1
-        if next_number > 9999:
-            raise RuntimeError("UHID last-4 sequence exhausted. Please archive old data or widen the UHID suffix length.")
         return f"PAT-{today}-{next_number:04d}"
 
 
@@ -879,8 +912,8 @@ def get_patient(db, patient_id, hospital_id=None):
         )
         row = cursor.fetchone()
         
-        if not row and identifier.isdigit():
-            suffix = identifier[-4:].zfill(4)
+        by_number = None if row else find_patient_id_by_number(cursor, scoped_hospital_id, identifier)
+        if by_number:
             cursor.execute(
                 """
                 SELECT p.*,
@@ -888,11 +921,9 @@ def get_patient(db, patient_id, hospital_id=None):
                         FROM appointments a
                         WHERE a.patient_id = p.patient_id AND a.status = 'completed' AND a.visit_type = 'OP') AS last_consultation_date
                 FROM patients p
-                WHERE p.hospital_id = ? AND p.patient_id LIKE ?
-                ORDER BY p.created_at DESC
-                LIMIT 1
+                WHERE p.hospital_id = ? AND p.patient_id = ?
                 """,
-                (scoped_hospital_id, f"%{suffix}"),
+                (scoped_hospital_id, by_number),
             )
             row = cursor.fetchone()
             
@@ -4060,6 +4091,7 @@ def assign_bed(db, data):
     with get_connection(db) as conn:
         cursor = conn.cursor()
         if str(data.get("status", "active")) == "active":
+            lock_until_commit(cursor, "beds")
             ensure_not_currently_admitted(cursor, data["patient_id"])
         cursor.execute(
             """

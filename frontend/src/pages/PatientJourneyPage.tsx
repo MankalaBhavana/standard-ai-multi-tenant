@@ -65,7 +65,30 @@ type JourneyPrescription = {
 
 type JourneyDocument = { type: string; label: string; available: boolean; ref: number | null };
 
-type JourneyPayment = { date: string; time: string; mode: string; reference: string; invoice_no: string; amount: number };
+type JourneyPayment = { date: string; time: string; mode: string; reference: string; invoice_no: string; module?: string | null; amount: number };
+
+/** The bill category an invoice's module pays for. Invoices that cover several categories (IP, master) have none. */
+const PAYMENT_CATEGORY: Record<string, string> = { OP: "Consultation", PHARMACY: "Pharmacy", LAB: "Laboratory", RADIOLOGY: "Imaging" };
+
+/** Printed bill: charges and the payments against them in one table, each amount printed once. A payment sits on its
+ *  category's line and repeats no figure unless it differs from the charge (part or split payment). One that cannot be
+ *  tied to a single category (IP bills, advances) gets its own "Payment" line. */
+const billAndPayments = (categories: { label: string; amount: number }[], payments: JourneyPayment[]) => {
+  const left = [...payments];
+  const how = (p: JourneyPayment) => `${p.date} ${p.time} · ${p.mode} · ${p.reference}`;
+  const rows: string[][] = [];
+  categories.forEach((c) => {
+    const own = left.filter((p) => PAYMENT_CATEGORY[(p.module || "").toUpperCase()] === c.label);
+    own.forEach((p) => left.splice(left.indexOf(p), 1));
+    if (!own.length) rows.push([c.label, formatCurrency(c.amount), "-", "-"]);
+    own.forEach((p, i) => rows.push([
+      i ? "" : c.label, i ? "" : formatCurrency(c.amount),
+      own.length === 1 && p.amount === c.amount ? how(p) : `Paid ${formatCurrency(p.amount)} · ${how(p)}`, p.invoice_no || "-",
+    ]));
+  });
+  left.forEach((p) => rows.push(["Payment", "", `Paid ${formatCurrency(p.amount)} · ${how(p)}`, p.invoice_no || "-"]));
+  return { title: "Charges and Payments", headers: ["Category", "Amount", "Payment", "Invoice"], rows };
+};
 
 type JourneyInsuranceClaim = {
   id: number;
@@ -547,15 +570,7 @@ export default function PatientJourneyPage({ setNotice, onNavigate, selectedPati
         rows: stay.bed_history.map((b) => [b.label, when(b.from), b.to ? when(b.to) : "Current", b.rate ? formatCurrency(b.rate) : "-", String(b.days ?? "-"), b.amount ? formatCurrency(b.amount) : "-"]),
       });
     }
-    if (journey.payments.length) {
-      extraSections.push({
-        title: "Payments Received", headers: ["Date", "Mode", "Reference", "Invoice", "Amount"],
-        rows: journey.payments.map((p) => [`${p.date} ${p.time}`, p.mode, p.reference, p.invoice_no || "-", formatCurrency(p.amount)]),
-      });
-    }
-    if (fs.categories.length) {
-      extraSections.push({ title: "Charges by Category", headers: ["Category", "Amount"], rows: fs.categories.map((c) => [c.label, formatCurrency(c.amount)]) });
-    }
+    if (fs.categories.length || journey.payments.length) extraSections.push(billAndPayments(fs.categories, journey.payments));
     const bill = journey.bill;
     if (bill) {
       extraSections.unshift({
@@ -1244,8 +1259,7 @@ export default function PatientJourneyPage({ setNotice, onNavigate, selectedPati
                             void openDocumentPdf("Final bill", async () => ({
                               subtitle: journey.selected?.label || "Final bill", suffix: "Final_Bill",
                               sections: [
-                                { title: "Charges by Category", headers: ["Category", "Amount"], rows: fs.categories.length ? fs.categories.map((c) => [c.label, formatCurrency(c.amount)]) : [["Total charges", formatCurrency(fs.total_charges)]] },
-                                ...(journey.payments.length ? [{ title: "Payments Received", headers: ["Date", "Mode", "Reference", "Invoice", "Amount"], rows: journey.payments.map((p) => [`${p.date} ${p.time}`, p.mode, p.reference, p.invoice_no || "-", formatCurrency(p.amount)]) }] : []),
+                                billAndPayments(fs.categories.length ? fs.categories : [{ label: "Total charges", amount: fs.total_charges }], journey.payments),
                               ],
                               totals: { subtotal: formatCurrency(fs.total_charges), grand_total: formatCurrency(fs.total_charges), amount_received: formatCurrency(fs.payments_received), balance: formatCurrency(fs.outstanding) },
                             }));

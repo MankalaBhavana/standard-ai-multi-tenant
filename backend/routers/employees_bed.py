@@ -396,6 +396,7 @@ def _get_or_create_active_admission(db: Session, patient_id, hospital_id, reques
     old stay's bed, pharmacy and discharge charges."""
     with legacy_sql.get_connection(db) as conn:
         cursor = conn.cursor()
+        lq.lock_until_commit(cursor, f"admission:{patient_id}")  # two clicks must not open two admissions
         if requested_admission_id:
             cursor.execute(
                 "SELECT id, discharge_date FROM admissions WHERE id = ? AND patient_id = ? AND hospital_id = ?",
@@ -499,13 +500,11 @@ def allot_bed_api(request: Request, payload: dict = Body(...), db: Session = Dep
     with legacy_sql.get_connection(db) as conn:
         cursor = conn.cursor()
         patient_id = text_value(patient_id, "patient_id")
-        if len(patient_id) == 4 and patient_id.isdigit():
-            cursor.execute("SELECT patient_id FROM patients WHERE hospital_id = ? AND patient_id LIKE ?", (hospital_id, f"%{patient_id}"))
-            row = cursor.fetchone()
-            if row:
-                patient_id = row[0]
-            else:
-                raise HTTPException(status_code=404, detail="Patient not found matching those last 4 digits")
+        if 4 <= len(patient_id) <= 8 and patient_id.isdigit():
+            found = lq.find_patient_id_by_number(cursor, hospital_id, patient_id)
+            if not found:
+                raise HTTPException(status_code=404, detail="No single patient matches those UHID digits. Enter the full UHID.")
+            patient_id = found
         else:
             cursor.execute("SELECT patient_id FROM patients WHERE hospital_id = ? AND patient_id = ?", (hospital_id, patient_id))
             if not cursor.fetchone():
@@ -515,6 +514,7 @@ def allot_bed_api(request: Request, payload: dict = Body(...), db: Session = Dep
 
     with legacy_sql.get_connection(db) as conn:
         cursor = conn.cursor()
+        lq.lock_until_commit(cursor, "beds")  # checking the bed is free and taking it happen as one step
         cursor.execute(
             """
             SELECT id, patient_id FROM bed_allocations

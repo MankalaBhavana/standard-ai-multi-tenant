@@ -178,6 +178,7 @@ def patients_create(request: Request, payload: dict = Body(...), db: Session = D
     if validation_errors:
         raise HTTPException(status_code=400, detail={"error": "Patient registration validation failed.", "fields": validation_errors})
 
+    lq.lock_uhid(db, hospital_id)  # two registrations at once must not check, or number, against the same state
     duplicate = lq.check_duplicate_patient(db, payload.get("name"), payload.get("last_name"), payload.get("dob"),
                                             payload.get("gender"), normalized_phone, hospital_id=hospital_id)
     if duplicate:

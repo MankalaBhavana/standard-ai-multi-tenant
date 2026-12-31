@@ -337,10 +337,11 @@ def billing_advances_list(patient_id: str | None = None, admission_id: int | Non
                    OR LOWER(name) LIKE ?
                    OR LOWER(COALESCE(last_name, '')) LIKE ?
                    OR LOWER(TRIM(COALESCE(name, '') || ' ' || COALESCE(last_name, ''))) LIKE ?
-                ORDER BY CASE WHEN LOWER(patient_id) = LOWER(?) THEN 0 ELSE 1 END, created_at DESC
+                ORDER BY CASE WHEN LOWER(patient_id) = LOWER(?) THEN 0
+                              WHEN ltrim(substring(patient_id from '[0-9]+$'), '0') = ltrim(?, '0') THEN 1 ELSE 2 END, created_at DESC
                 LIMIT 1
                 """,
-                (q, f"%{q}", like, like, like, q)
+                (q, f"%{q}", like, like, like, q, q)
             )
             resolved = cursor.fetchone()
             if resolved:

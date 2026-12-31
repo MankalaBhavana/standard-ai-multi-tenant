@@ -1116,14 +1116,14 @@ def get_patient_journey(db, patient_id, encounter_type=None, encounter_id=None):
             outstanding = max(0.0, total_charges - payments_received)
 
         cursor.execute(
-            "SELECT ip.id, ip.invoice_id, ip.amount, ip.payment_mode, ip.created_at, i.invoice_no "
+            "SELECT ip.id, ip.invoice_id, ip.amount, ip.payment_mode, ip.created_at, i.invoice_no, i.module "
             "FROM invoice_payments ip JOIN invoices i ON i.id = ip.invoice_id WHERE ip.invoice_id = ANY(?) ORDER BY ip.created_at",
             (list(invoice_ids) or [-1],),
         )
         payments = [
             {"date": _split_dt(p["created_at"])[0], "time": _split_dt(p["created_at"])[1],
              "mode": (p["payment_mode"] or "cash").title(), "reference": f"PMT-{p['id']}",
-             "invoice_no": p["invoice_no"], "amount": float(p["amount"] or 0)}
+             "invoice_no": p["invoice_no"], "module": p["module"], "amount": float(p["amount"] or 0)}
             for p in cursor.fetchall()
         ]
 

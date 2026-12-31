@@ -2178,10 +2178,11 @@ def get_patient_bills_and_history(db: Session, patient_id_or_q: str):
                OR LOWER(COALESCE(last_name, '')) LIKE ?
                OR LOWER(TRIM(COALESCE(name, '') || ' ' || COALESCE(last_name, ''))) LIKE ?
                OR phone LIKE ?
-            ORDER BY CASE WHEN LOWER(patient_id) = LOWER(?) THEN 0 ELSE 1 END, created_at DESC
+            ORDER BY CASE WHEN LOWER(patient_id) = LOWER(?) THEN 0
+                          WHEN ltrim(substring(patient_id from '[0-9]+$'), '0') = ltrim(?, '0') THEN 1 ELSE 2 END, created_at DESC
             LIMIT 1
             """,
-            (q, f"%{q}", like, like, like, f"%{q}%", q)
+            (q, f"%{q}", like, like, like, f"%{q}%", q, q)
         )
         p_row = cursor.fetchone()
 

@@ -50,6 +50,7 @@ Hospital management software for outpatient, emergency, inpatient, diagnostics, 
 - Certificates
 - Follow-up and re-visit booking
 - Patient 360°: one timeline of a patient's visits, vitals, prescriptions, tests, medicines and bills
+- The Patient 360° printed bill shows each charge and the payment against it together in one table
 - Doctors History: the patients seen by each doctor
 
 ## 3. Emergency
