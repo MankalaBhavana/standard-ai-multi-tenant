@@ -62,8 +62,9 @@ Hospital management software for outpatient, emergency, inpatient, diagnostics, 
 - Notification of new inpatient registrations: when a patient is registered with visit type IP, staff who have Inpatient Admission see a pop-up message and a bell with the number waiting, without refreshing the page; the admission screen lists those patients so they can be admitted in one click
 - Bed management: wards, bed categories, occupancy, release, cleaning and maintenance
 - Inpatient list with admitted and discharged patients
-- Doctor Clinicals: daily progress notes, medicine orders and transfer to another doctor
+- Doctor Clinicals: daily progress notes, medicine orders and transfer to another doctor; the history for the stay lists both the notes and the medicines ordered
 - Nursing Station: vitals, care logs, nurse assignments and medication administration record
+- Medication administration history: every dose given, held, refused, missed, discontinued or returned, with time, person and reason, is shown in Nursing Station and Doctor Clinicals; it also appears in Patient 360° (doses given, held, refused and missed) and in the Discharge Summary and its printout
 - Discharge Summary: AI-assisted draft from the patient's records, review, approval, finalisation and version history
 
 ## 5. Lab & Diagnostics
@@ -81,6 +82,7 @@ Hospital management software for outpatient, emergency, inpatient, diagnostics, 
 ## 6. Pharmacy
 - Overview of sales, cost, profit, returns and notifications
 - OP and IP dispensing, including ward indents
+- Medicines a doctor writes for an admitted patient (in Doctor Clinicals or Doctor Prescription) appear on that patient's IP Dispense screen without refreshing; one click adds the pending quantity to the dispense cart, using the earliest-expiry stock first, and dispensing it marks the order as issued
 - On OP sales, GST follows the rate entered when the stock was received (none entered means no GST), and a different GST percentage can be typed on the bill when needed
 - Stock overview showing each medicine's dosage, which can be entered or changed there
 - Stock by batch and expiry, stock ledger, physical count and adjustments

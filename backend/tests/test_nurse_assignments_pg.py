@@ -83,7 +83,7 @@ class NurseAssignmentPgTests(unittest.TestCase):
 
         cls.adm = {}
         for i, bed in enumerate(("N1", "N2", "N3")):
-            pid = f"NP{tag}{i}"
+            pid = f"NP{i}{tag}X"  # ends in a letter, so it cannot clash with a real patient number
             db.execute(text("INSERT INTO patients (patient_id, name, last_name, hospital_id) VALUES (:p, 'Ward', :p, :h)"),
                        {"p": pid, "h": cls.hospital_id})
             adm = db.execute(text("INSERT INTO admissions (patient_id, admission_date, hospital_id) "

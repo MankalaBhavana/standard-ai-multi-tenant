@@ -5,6 +5,7 @@ import { apiFetch, reportError } from "../lib/api";
 import { filterInteger, filterDecimal } from "../lib/format";
 import type { Notice } from "../types";
 import NurseAssignmentsPanel from "../components/NurseAssignmentsPanel";
+import AdministrationHistory from "../components/AdministrationHistory";
 import type { NurseAssignment } from "../components/NurseAssignmentsPanel";
 
 /** BP is entered as "120/80" -- digits and a single separating slash only. */
@@ -540,25 +541,34 @@ export default function NurseEmarPage({ setNotice }: Props) {
                 </div>
               )}
 
-              {reasonTarget && (
-                <div className="diag-form-grid" style={{ marginTop: "1rem" }}>
-                  <div className="diag-form-full">
-                    <Label>
-                      {reasonTarget.early
-                        ? `${reasonTarget.row.medicine_name} is scheduled for ${formatTime(reasonTarget.row.scheduled_time)} - reason for giving it early`
-                        : `Mark ${reasonTarget.row.medicine_name} (${formatTime(reasonTarget.row.scheduled_time)}) as ${reasonTarget.action} - reason`}
-                    </Label>
-                    <Textarea value={reasonText} onChange={(e) => setReasonText(e.target.value)}
-                      placeholder={reasonTarget.early ? "e.g. Doctor advised to give now" : reasonTarget.action === "held" ? "e.g. BP 90/60, held per doctor" : reasonTarget.action === "refused" ? "e.g. Patient refused, counselled" : "e.g. Patient away for scan"} />
+              <AdministrationHistory patientId={selected.patient_id} admissionId={selected.admission_id} version={rows} />
+
+              {/* A dialog, so it is in view whichever dose in the list was clicked. */}
+              <Modal
+                open={!!reasonTarget}
+                onClose={() => setReasonTarget(null)}
+                title={!reasonTarget ? "" : reasonTarget.early ? "Give this dose early?" : `Mark dose as ${reasonTarget.action}`}
+              >
+                {reasonTarget && (
+                  <div className="diag-form-grid">
+                    <div className="diag-form-full">
+                      <Label>
+                        {reasonTarget.early
+                          ? `${reasonTarget.row.medicine_name} is scheduled for ${formatTime(reasonTarget.row.scheduled_time)} - reason for giving it early`
+                          : `Mark ${reasonTarget.row.medicine_name} (${formatTime(reasonTarget.row.scheduled_time)}) as ${reasonTarget.action} - reason`}
+                      </Label>
+                      <Textarea autoFocus value={reasonText} onChange={(e) => setReasonText(e.target.value)}
+                        placeholder={reasonTarget.early ? "e.g. Doctor advised to give now" : reasonTarget.action === "held" ? "e.g. BP 90/60, held per doctor" : reasonTarget.action === "refused" ? "e.g. Patient refused, counselled" : "e.g. Patient away for scan"} />
+                    </div>
+                    <div className="diag-form-full">
+                      <Button variant="primary" disabled={busyId === reasonTarget.row.id || !reasonText.trim()} onClick={() => void submitDose(reasonTarget.row, reasonTarget.action, reasonText.trim())}>
+                        Confirm {reasonTarget.action === "given" ? "administered" : reasonTarget.action}
+                      </Button>
+                      <Button variant="ghost" onClick={() => setReasonTarget(null)}>Cancel</Button>
+                    </div>
                   </div>
-                  <div className="diag-form-full">
-                    <Button variant="primary" disabled={busyId === reasonTarget.row.id || !reasonText.trim()} onClick={() => void submitDose(reasonTarget.row, reasonTarget.action, reasonText.trim())}>
-                      Confirm {reasonTarget.action === "given" ? "administered" : reasonTarget.action}
-                    </Button>
-                    <Button variant="ghost" onClick={() => setReasonTarget(null)}>Cancel</Button>
-                  </div>
-                </div>
-              )}
+                )}
+              </Modal>
 
               {discontinueTarget && (
                 <div className="diag-form-grid" style={{ marginTop: "1rem" }}>

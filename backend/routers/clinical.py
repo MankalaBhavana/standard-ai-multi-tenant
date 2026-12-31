@@ -723,7 +723,7 @@ def prescriptions_list(patient_id: str | None = None, db: Session = Depends(get_
             cursor.execute(
                 """
                 SELECT id, appointment_id, patient_id, doctor_name, department, diagnosis, lab_tests, advice, follow_up_date, created_at,
-                       lab_fbs, lab_ppbs, lab_hba1c, lab_tchol, lab_ldl, lab_tgl, lab_vitd, chief_complaint
+                       lab_fbs, lab_ppbs, lab_hba1c, lab_tchol, lab_ldl, lab_tgl, lab_vitd, chief_complaint, admission_id
                 FROM prescriptions WHERE patient_id = ? ORDER BY created_at DESC
                 """,
                 (patient_id,),

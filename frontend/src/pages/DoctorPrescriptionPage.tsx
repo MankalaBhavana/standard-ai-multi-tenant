@@ -2,7 +2,8 @@ import LabTestsInput from "../components/LabTestsInput";
 import VoiceAssistant from "../components/VoiceAssistant";
 import FitA4Page from "../components/FitA4Page";
 import type { AssistantResult } from "../components/VoiceAssistant";
-import React, { useState, useEffect, useMemo, useRef } from "react";
+import React, { useState, useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { createPortal } from "react-dom";
 import { formatTimeIST } from "../lib/format";
 import { cleanCountryCode, splitStoredPhone, toWhatsAppNumber } from "../lib/phone";
 import type { Dispatch, SetStateAction } from "react";
@@ -157,11 +158,41 @@ export const FrequencyCombobox: React.FC<FrequencyComboboxProps> = ({
   const [isOpen, setIsOpen] = useState(false);
   const [newOption, setNewOption] = useState("");
   const containerRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const [menuAt, setMenuAt] = useState<{ top: number; left: number } | null>(null);
+
+  // The menu is drawn on the page body so a scrolling table cannot cut it off. It follows the
+  // field, and opens upward when there is not enough room below.
+  useLayoutEffect(() => {
+    if (!isOpen) {
+      setMenuAt(null);
+      return;
+    }
+    const place = () => {
+      const field = containerRef.current?.getBoundingClientRect();
+      const menu = menuRef.current;
+      if (!field || !menu) return;
+      const height = menu.offsetHeight;
+      const above = field.top - height - 4;
+      const fitsBelow = field.bottom + 4 + height <= window.innerHeight;
+      const top = fitsBelow || above < 0 ? Math.max(4, Math.min(field.bottom + 4, window.innerHeight - height - 4)) : above;
+      const left = Math.max(4, Math.min(field.left, window.innerWidth - menu.offsetWidth - 4));
+      setMenuAt((at) => (at && at.top === top && at.left === left ? at : { top, left }));
+    };
+    place();
+    window.addEventListener("resize", place);
+    window.addEventListener("scroll", place, true);
+    return () => {
+      window.removeEventListener("resize", place);
+      window.removeEventListener("scroll", place, true);
+    };
+  }, [isOpen, options.length, value]);
 
   // Close on outside click
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      if (containerRef.current && !containerRef.current.contains(target) && !menuRef.current?.contains(target)) {
         setIsOpen(false);
       }
     };
@@ -230,18 +261,22 @@ export const FrequencyCombobox: React.FC<FrequencyComboboxProps> = ({
         </button>
       </div>
 
-      {isOpen && (
+      {isOpen && createPortal(
         <div
+          ref={menuRef}
+          role="group"
+          aria-label="Frequency options"
           style={{
-            position: "absolute",
-            top: "calc(100% + 4px)",
-            left: 0,
+            position: "fixed",
+            top: menuAt?.top ?? 0,
+            left: menuAt?.left ?? 0,
+            visibility: menuAt ? "visible" : "hidden",
             width: "235px",
             background: "#ffffff",
             border: "1.5px solid #cbd5e1",
             borderRadius: "8px",
             boxShadow: "0 10px 25px -5px rgba(15, 23, 42, 0.2), 0 8px 10px -6px rgba(15, 23, 42, 0.1)",
-            zIndex: 1000,
+            zIndex: 4000, // above dialogs
             padding: "6px",
           }}
         >
@@ -440,7 +475,8 @@ export const FrequencyCombobox: React.FC<FrequencyComboboxProps> = ({
               </button>
             </form>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );

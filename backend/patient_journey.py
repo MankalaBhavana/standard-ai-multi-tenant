@@ -167,6 +167,18 @@ def _ip_stay_events(cursor, patient_id, admission_id, admission, beds, window_st
                                                            _dr(ind["doctor_name"]),
                                                            ", ".join(meds)] if p), "charge": None, "received": None})
 
+    # What the nurse recorded for each dose (Nursing Station). Discontinued and returned doses carry no time of
+    # their own; they are listed in the administration history instead of being dated here.
+    OUTCOMES = {"given": "Given", "held": "Held", "refused": "Refused", "missed": "Missed"}
+    cursor.execute("SELECT * FROM emar_records WHERE patient_id = ? AND admission_id = ? AND status IN ('given', 'held', 'refused', 'missed') "
+                   "ORDER BY administered_at, id", (patient_id, admission_id))
+    for dose in _all(cursor):
+        d, t = _split_dt(dose["administered_at"] or dose["scheduled_time"])
+        events.append({"date": d, "time": t, "type": "medication_dose", "title": "Medication administration",
+                        "subtitle": " · ".join(str(p) for p in [OUTCOMES[dose["status"]], dose["medicine_name"], dose["dose"], dose["route"],
+                                                                f"by {dose['administered_by']}" if dose["administered_by"] else "", dose["notes"]] if p),
+                        "charge": None, "received": None})
+
     cursor.execute("SELECT * FROM ot_surgeries WHERE patient_id = ? AND scheduled_start >= ? AND scheduled_start <= ? ORDER BY scheduled_start",
                    (patient_id, f"{d0} 00:00:00", f"{d1} 23:59:59"))
     for sg in _all(cursor):

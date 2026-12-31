@@ -202,6 +202,7 @@ function eventDotColor(type: string) {
   if (type === "doctor_note" || type === "doctor_transfer") return "#1d4ed8";
   if (type === "doctor_round" || type === "observation_note" || type === "surgery") return "#2563eb";
   if (type === "medication_order") return "#ea580c";
+  if (type === "medication_dose") return "#7c3aed";
   if (type === "vitals") return "#db2777";
   if (type === "prescription") return "#2563eb";
   if (type === "pharmacy_issued") return "#ea580c";
@@ -215,7 +216,7 @@ const EVENT_DEPARTMENTS: Record<string, string> = {
   room_charges: "Room & Nursing", payment: "Billing", insurance_claim: "Insurance", discharge: "Discharge",
   disposition: "Emergency", nursing_note: "Nursing",
   advance: "Billing", doctor_note: "Doctor Rounds", doctor_transfer: "Doctor Rounds", bed_allocated: "Bed & Ward", bed_released: "Bed & Ward", doctor_round: "Doctor Rounds", observation_note: "Doctor Rounds",
-  medication_order: "Pharmacy", surgery: "Surgery",
+  medication_order: "Pharmacy", medication_dose: "Nursing", surgery: "Surgery",
   prescription: "Consultation", pharmacy_issued: "Pharmacy",
   lab_bill: "Diagnostics", lab_collected: "Diagnostics", imaging_completed: "Diagnostics", report_released: "Diagnostics",
   critical_alert: "Diagnostics", critical_ack: "Diagnostics",

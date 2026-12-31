@@ -6,6 +6,7 @@ import { apiFetch, reportError } from "../lib/api";
 import { formatDateTimeIST } from "../lib/format";
 import type { Notice } from "../types";
 import { DEFAULT_FREQUENCIES, FREQUENCIES_STORAGE_KEY, FrequencyCombobox, getStoredFrequencies } from "./DoctorPrescriptionPage";
+import AdministrationHistory from "../components/AdministrationHistory";
 
 type Props = {
   setNotice: Dispatch<SetStateAction<Notice | null>>;
@@ -63,6 +64,15 @@ type ClinicalNote = {
   updated_at?: string | null;
 };
 
+/** Medicines saved for a stay: from this screen or Doctor Prescription. */
+type StayPrescription = {
+  id: number;
+  admission_id?: number | null;
+  doctor_name?: string | null;
+  created_at?: string | null;
+  medicines?: { id: number; medicine_name: string; dosage?: string | null; frequency?: string | null; freq_custom?: string | null; duration?: string | null; instructions?: string | null }[];
+};
+
 type RxMedicine = { medicine_name: string; dosage: string; frequency: string; duration: string; instructions: string };
 const EMPTY_MED: RxMedicine = { medicine_name: "", dosage: "", frequency: "", duration: "", instructions: "" };
 const DURATIONS = ["3 Days", "5 Days", "7 Days", "10 Days", "14 Days", "1 Month", "Continuous"];
@@ -116,6 +126,7 @@ export default function DoctorClinicalNotesPage({ setNotice, scopedDoctor, isNur
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [notes, setNotes] = useState<ClinicalNote[]>([]);
   const [loadingNotes, setLoadingNotes] = useState(false);
+  const [prescriptions, setPrescriptions] = useState<StayPrescription[]>([]);
   const [form, setForm] = useState(EMPTY_FORM);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
@@ -172,6 +183,17 @@ export default function DoctorClinicalNotesPage({ setNotice, scopedDoctor, isNur
     }
   };
 
+  const loadMedicines = async (admissionId: number) => {
+    const patientId = patients.find((p) => p.admission_id === admissionId)?.patient_id;
+    if (!patientId) return;
+    try {
+      const data = await apiFetch<{ prescriptions?: StayPrescription[] }>(`/api/prescriptions?patient_id=${encodeURIComponent(patientId)}`);
+      setPrescriptions((data.prescriptions || []).filter((r) => r.admission_id === admissionId && (r.medicines || []).length > 0));
+    } catch (error) {
+      reportError(setNotice, error as { message?: string; status?: number }, "Unable to load the medicine history.");
+    }
+  };
+
   useEffect(() => { void loadPatients(); }, []);
   const loadTransfers = async (admissionId: number) => {
     try {
@@ -189,7 +211,8 @@ export default function DoctorClinicalNotesPage({ setNotice, scopedDoctor, isNur
     setTransferDept("");
     setTransferDoctor("");
     setTransferReason("");
-    if (selectedId) { void loadNotes(selectedId); void loadTransfers(selectedId); }
+    setPrescriptions([]);
+    if (selectedId) { void loadNotes(selectedId); void loadTransfers(selectedId); void loadMedicines(selectedId); }
     else { setNotes([]); setTransfers([]); }
   }, [selectedId]);
 
@@ -278,7 +301,7 @@ export default function DoctorClinicalNotesPage({ setNotice, scopedDoctor, isNur
       setForm(EMPTY_FORM);
       setMedicines([{ ...EMPTY_MED }]);
       setEditingId(null);
-      await Promise.all([loadNotes(selected.admission_id), loadPatients()]);
+      await Promise.all([loadNotes(selected.admission_id), loadMedicines(selected.admission_id), loadPatients()]);
     } catch (error) {
       reportError(setNotice, error as { message?: string; status?: number }, "Unable to save the clinical note.");
     } finally {
@@ -535,7 +558,25 @@ export default function DoctorClinicalNotesPage({ setNotice, scopedDoctor, isNur
               <div style={{ background: "#fff", border: "1px solid #e2e8f0", borderRadius: 14, padding: "16px 20px" }}>
                 <div style={{ fontSize: 12, fontWeight: 800, color: "#334155", textTransform: "uppercase", marginBottom: 10 }}>Clinical notes this stay ({notes.length}) · {selected.patient_name} · {selected.patient_id}</div>
                 {loadingNotes && <p style={{ color: "#64748b", fontSize: 13 }}>Loading…</p>}
-                {!loadingNotes && notes.length === 0 && <p style={{ color: "#94a3b8", fontSize: 13 }}>No clinical notes recorded yet.</p>}
+                {prescriptions.length > 0 && (
+                  <section aria-label="Medicines ordered this stay" style={{ borderTop: "1px solid #f1f5f9", padding: "12px 0" }}>
+                    <strong style={{ fontSize: 12, fontWeight: 800, color: "#0f172a", textTransform: "uppercase" }}>Medicines ordered</strong>
+                    {prescriptions.map((rx) => (
+                      <div key={rx.id} style={{ marginTop: 8 }}>
+                        <div style={{ fontSize: 12.5, color: "#475569" }}>
+                          <strong style={{ color: "#0f172a" }}>{rx.doctor_name || "-"}</strong> · {formatDateTimeIST(rx.created_at)}
+                        </div>
+                        <ul style={{ margin: "4px 0 0", paddingLeft: 18, fontSize: 13, color: "#0f172a" }}>
+                          {(rx.medicines || []).map((m) => (
+                            <li key={m.id}>{[m.medicine_name, m.dosage, m.frequency || m.freq_custom, m.duration, m.instructions].filter(Boolean).join(" · ")}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    ))}
+                  </section>
+                )}
+                <AdministrationHistory patientId={selected.patient_id} admissionId={selected.admission_id} />
+                {!loadingNotes && notes.length === 0 && prescriptions.length === 0 && <p style={{ color: "#94a3b8", fontSize: 13 }}>No clinical notes recorded yet.</p>}
                 {notes.map((n) => (
                   <div key={n.id} style={{ borderTop: "1px solid #f1f5f9", padding: "12px 0" }}>
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>

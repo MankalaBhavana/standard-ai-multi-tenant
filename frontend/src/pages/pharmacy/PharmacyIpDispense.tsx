@@ -2,6 +2,7 @@ import { useEffect, useState, useMemo } from "react";
 import type { Dispatch, SetStateAction } from "react";
 import { Button, Input, Modal } from "../../components/ui";
 import { apiFetch, reportError } from "../../lib/api";
+import { useLiveRefresh } from "../../lib/useLiveRefresh";
 import type { Notice } from "../../types";
 import { printViaIframe } from "../../lib/printViaIframe";
 import { buildPrintDocumentHtml } from "../../lib/printTemplates";
@@ -93,6 +94,9 @@ type IpCartItem = {
   route?: string;
   frequency?: string;
   stock_source: "CASH" | "INSURANCE";
+  /** Set when the line came from a doctor's order: dispensing it counts against that order. */
+  indent_id?: number;
+  indent_item_id?: number;
 };
 
 export default function PharmacyIpDispense({ setNotice, onNavigate }: Props) {
@@ -325,6 +329,17 @@ export default function PharmacyIpDispense({ setNotice, onNavigate }: Props) {
     }
   };
 
+  // Orders a doctor writes while this screen is open appear without a reload. No spinner or error
+  // popup for these reads, and `background` so they do not keep an idle session signed in.
+  useLiveRefresh(async () => {
+    try {
+      const res = await apiFetch<{ indents?: WardIndent[] }>("/api/pharmacy/ward-indents", { background: true });
+      if (res?.indents) setIndents(res.indents);
+    } catch {
+      // the next read tries again
+    }
+  });
+
   // Full medicine master catalog (not just current stock) -- a doctor's
   // order can name a medicine that's temporarily out of stock; that's a
   // procurement problem for pharmacy, not a reason to block the order.
@@ -434,6 +449,29 @@ export default function PharmacyIpDispense({ setNotice, onNavigate }: Props) {
     return indents.filter((ind) => ind.patient_id === selectedPatient.patient_id);
   }, [indents, selectedPatient]);
 
+  // Ordered by the doctor for the selected patient's current stay and not yet fully issued.
+  const pendingOrders = useMemo(() => {
+    if (!selectedPatient) return [];
+    return indents
+      .filter((ind) => ind.patient_id === selectedPatient.patient_id && ind.status !== "cancelled"
+        && (!selectedPatient.admission_id || ind.admission_id === selectedPatient.admission_id))
+      .flatMap((ind) => (ind.items || [])
+        .filter((item) => item.status !== "cancelled" && item.quantity_ordered > (item.quantity_dispensed || 0))
+        .map((item) => ({ indent: ind, item })));
+  }, [indents, selectedPatient]);
+
+  useEffect(() => {
+    setIpCart([]);
+  }, [selectedPatient?.patient_id, selectedPatient?.admission_id]);
+
+  useEffect(() => {
+    setIpCart((cart) => {
+      const open = new Set(pendingOrders.map((o) => o.item.id));
+      const kept = cart.filter((c) => !c.indent_item_id || open.has(c.indent_item_id));
+      return kept.length === cart.length ? cart : kept;
+    });
+  }, [pendingOrders]);
+
   const patientStats = useMemo(() => {
     if (!selectedPatient) return null;
     let totalItems = 0;
@@ -513,20 +551,21 @@ export default function PharmacyIpDispense({ setNotice, onNavigate }: Props) {
       return;
     }
 
-    if (qty > selectedStockBatch.qty_available) {
+    const fromOrders = ipCart.filter((c) => c.batch_id === selectedStockBatch.id && c.indent_item_id).reduce((n, c) => n + c.quantity, 0);
+    if (qty > selectedStockBatch.qty_available - fromOrders) {
       setNotice({
         type: "warning",
-        message: `Quantity cannot exceed available stock (${selectedStockBatch.qty_available}).`,
+        message: `Quantity cannot exceed available stock (${selectedStockBatch.qty_available - fromOrders}).`,
       });
       return;
     }
 
     // Check existing item in cart
-    const existingIndex = ipCart.findIndex((c) => c.batch_id === selectedStockBatch.id);
+    const existingIndex = ipCart.findIndex((c) => c.batch_id === selectedStockBatch.id && !c.indent_item_id);
     if (existingIndex >= 0) {
       const updated = [...ipCart];
       const newQty = updated[existingIndex].quantity + qty;
-      if (newQty > selectedStockBatch.qty_available) {
+      if (newQty > selectedStockBatch.qty_available - fromOrders) {
         setNotice({
           type: "warning",
           message: `Total in cart (${newQty}) exceeds available stock (${selectedStockBatch.qty_available}).`,
@@ -564,6 +603,50 @@ export default function PharmacyIpDispense({ setNotice, onNavigate }: Props) {
     setShowMedDropdown(false);
   };
 
+  // Puts a doctor's order into the cart: the pending quantity, earliest-expiry batches first.
+  const handleAddOrderToCart = (indent: WardIndent, item: WardIndentItem) => {
+    const pending = item.quantity_ordered - (item.quantity_dispensed || 0);
+    const wanted = item.medicine_name.toLowerCase().trim();
+    const today = new Date().toLocaleDateString("en-CA");
+    const usable = stockBatches.filter((b) => b.qty_available > 0 && (!b.expiry_date || b.expiry_date.slice(0, 10) > today));
+    let matches = usable.filter((b) => b.medicine_name.toLowerCase().trim() === wanted);
+    if (matches.length === 0) {
+      const similar = usable.filter((b) => {
+        const name = b.medicine_name.toLowerCase().trim();
+        return name.includes(wanted) || wanted.includes(name);
+      });
+      // Different strengths or forms must be chosen by the pharmacist, never picked automatically.
+      if (new Set(similar.map((b) => b.medicine_name.toLowerCase().trim())).size === 1) matches = similar;
+    }
+    matches = [...matches].sort((a, b) => (a.expiry_date || "9999").localeCompare(b.expiry_date || "9999"));
+
+    const lines: IpCartItem[] = [];
+    let left = pending;
+    for (const b of matches) {
+      const used = ipCart.filter((c) => c.batch_id === b.id).reduce((n, c) => n + c.quantity, 0);
+      const take = Math.min(left, b.qty_available - used);
+      if (take <= 0) continue;
+      lines.push({
+        batch_id: b.id, medicine_id: b.medicine_id, medicine_name: b.medicine_name, generic_name: b.generic_name,
+        batch_no: b.batch_no, expiry_date: b.expiry_date, available_qty: b.qty_available, quantity: take,
+        unit_price: b.unit_price || 0, mrp: b.mrp || b.unit_price || 0,
+        dose: item.dose, route: item.route, frequency: item.frequency, stock_source: directStockSource,
+        indent_id: indent.id, indent_item_id: item.id,
+      });
+      left -= take;
+      if (left === 0) break;
+    }
+    if (lines.length === 0) {
+      // Not in stock under this name: the issue window lets the pharmacist pick a substitute.
+      handleOpenIssueModal(indent, item);
+      return;
+    }
+    setIpCart((cart) => [...cart, ...lines]);
+    setNotice(left > 0
+      ? { type: "warning", message: `Only ${pending - left} of ${pending} ${item.medicine_name} are in stock and were added to the cart.` }
+      : { type: "success", message: `${item.medicine_name}: ${pending} added to the cart.` });
+  };
+
   const handleRemoveFromCart = (index: number) => {
     setIpCart(ipCart.filter((_, idx) => idx !== index));
   };
@@ -571,12 +654,23 @@ export default function PharmacyIpDispense({ setNotice, onNavigate }: Props) {
   const handleUpdateCartQty = (index: number, newQty: number) => {
     if (newQty <= 0) return;
     const item = ipCart[index];
-    if (newQty > item.available_qty) {
+    const others = ipCart.filter((_, i) => i !== index);
+    const free = item.available_qty - others.filter((c) => c.batch_id === item.batch_id).reduce((n, c) => n + c.quantity, 0);
+    if (newQty > free) {
       setNotice({
         type: "warning",
-        message: `Quantity cannot exceed available stock (${item.available_qty}).`,
+        message: `Quantity cannot exceed available stock (${free}).`,
       });
       return;
+    }
+    if (item.indent_item_id) {
+      const order = pendingOrders.find((o) => o.item.id === item.indent_item_id);
+      const pending = order ? order.item.quantity_ordered - (order.item.quantity_dispensed || 0) : item.quantity;
+      const inOtherBatches = others.filter((c) => c.indent_item_id === item.indent_item_id).reduce((n, c) => n + c.quantity, 0);
+      if (newQty + inOtherBatches > pending) {
+        setNotice({ type: "warning", message: `The doctor ordered ${pending} more of ${item.medicine_name}.` });
+        return;
+      }
     }
     const updated = [...ipCart];
     updated[index].quantity = newQty;
@@ -594,35 +688,48 @@ export default function PharmacyIpDispense({ setNotice, onNavigate }: Props) {
     }
 
     setSubmittingDirect(true);
+    const dispensed: IpCartItem[] = [];
     try {
-      const payload = {
-        patient_id: selectedPatient.patient_id,
-        admission_id: selectedPatient.admission_id || undefined,
-        billing_type: "IPD_RUNNING",
-        stock_source: directStockSource,
-        payment_mode: directStockSource === "INSURANCE" ? "insurance" : "ipd_running",
-        items: ipCart.map((c) => ({
-          batch_id: c.batch_id,
-          pharmacy_inventory_id: c.batch_id,
-          medicine_name: c.medicine_name,
-          quantity: c.quantity,
-          unit_price: c.unit_price,
-          price: c.unit_price,
-          dose: c.dose || "1 dose",
-          route: c.route || "Oral",
-          frequency: c.frequency || "OD",
-        })),
-      };
-
-      const res = await apiFetch<any>("/api/pharmacy/dispense", {
-        method: "POST",
-        body: JSON.stringify(payload),
-      });
+      const groups = new Map<number, IpCartItem[]>(); // 0 = added by hand, otherwise the doctor's order
+      ipCart.forEach((c) => groups.set(c.indent_id || 0, [...(groups.get(c.indent_id || 0) || []), c]));
+      const invoices: string[] = [];
+      const short: string[] = [];
+      for (const [indentId, lines] of groups) {
+        const payload = {
+          patient_id: selectedPatient.patient_id,
+          admission_id: selectedPatient.admission_id || undefined,
+          billing_type: "IPD_RUNNING",
+          stock_source: directStockSource,
+          payment_mode: directStockSource === "INSURANCE" ? "insurance" : "ipd_running",
+          items: lines.map((c) => ({
+            batch_id: c.batch_id,
+            pharmacy_inventory_id: c.batch_id,
+            medicine_name: c.medicine_name,
+            quantity: c.quantity,
+            unit_price: c.unit_price,
+            price: c.unit_price,
+            dose: c.dose || "1 dose",
+            route: c.route || "Oral",
+            frequency: c.frequency || "OD",
+            ...(c.indent_item_id ? { indent_item_id: c.indent_item_id } : {}),
+          })),
+        };
+        const res = await apiFetch<any>(indentId ? `/api/pharmacy/ward-indents/${indentId}/dispense` : "/api/pharmacy/dispense", {
+          method: "POST",
+          body: JSON.stringify(payload),
+        });
+        dispensed.push(...lines);
+        // Dropped from the cart at once, so a later failure cannot lead to issuing these twice.
+        setIpCart((cart) => cart.filter((c) => !lines.includes(c)));
+        if (res?.invoice_no) invoices.push(res.invoice_no);
+        (res?.shortfalls || []).forEach((f: any) => short.push(`${f.medicine_name} (${f.pending} not issued)`));
+      }
+      const invoiceNo = invoices.join(", ");
 
       setDispensedSlipData({
         patient: selectedPatient,
-        items: [...ipCart],
-        invoice_no: res?.invoice_no || `IPD-DISP-${Date.now().toString().slice(-6)}`,
+        items: dispensed,
+        invoice_no: invoiceNo || `IPD-DISP-${Date.now().toString().slice(-6)}`,
         total_amount: cartTotals.grandTotal,
         dispensed_at: new Date().toLocaleString("en-IN", {
           day: "2-digit",
@@ -634,16 +741,19 @@ export default function PharmacyIpDispense({ setNotice, onNavigate }: Props) {
         }),
       });
 
-      setNotice({
-        type: "success",
-        message: directStockSource === "INSURANCE"
-          ? `Dispensed ${ipCart.length} medicine(s) to ${selectedPatient.patient_name}, billed to insurance as Due${res?.invoice_no ? ` (${res.invoice_no})` : ""}. Stock is deducted when the insurance claim is settled.`
-          : `Successfully dispensed ${ipCart.length} medicine(s) to ${selectedPatient.patient_name}. Running charge added to IP Admission Account!`,
-      });
+      const count = new Set(dispensed.map((c) => c.medicine_name)).size;
+      setNotice(short.length > 0
+        ? { type: "warning", message: `Dispensed to ${selectedPatient.patient_name}, but not all of it: ${short.join(", ")}.` }
+        : {
+          type: "success",
+          message: directStockSource === "INSURANCE"
+            ? `Dispensed ${count} medicine(s) to ${selectedPatient.patient_name}, billed to insurance as Due${invoiceNo ? ` (${invoiceNo})` : ""}. Stock is deducted when the insurance claim is settled.`
+            : `Successfully dispensed ${count} medicine(s) to ${selectedPatient.patient_name}. Running charge added to IP Admission Account!`,
+        });
 
       setDirectPrintModalOpen(true);
-      setIpCart([]);
       void loadStock();
+      void loadIndents();
 
       // Refresh running balance
       const key = selectedPatient.admission_id || selectedPatient.patient_id;
@@ -659,7 +769,9 @@ export default function PharmacyIpDispense({ setNotice, onNavigate }: Props) {
           .catch(() => {});
       }
     } catch (err: any) {
-      reportError(setNotice, err, "IP Dispense failed");
+      reportError(setNotice, err, dispensed.length ? "Some medicines were dispensed; the ones still in the cart were not." : "IP Dispense failed");
+      void loadStock();
+      void loadIndents();
     } finally {
       setSubmittingDirect(false);
     }
@@ -1329,6 +1441,36 @@ export default function PharmacyIpDispense({ setNotice, onNavigate }: Props) {
             </div>
           )}
 
+          {pendingOrders.length > 0 && (
+            <section aria-label="Doctor's medicine orders" style={{ background: "#ffffff", borderRadius: "12px", border: "1.5px solid #fbbf24", padding: "1.25rem 1.5rem" }}>
+              <h3 style={{ margin: "0 0 0.25rem 0", fontSize: "1.1rem", fontWeight: 800, color: "#0f172a" }}>
+                Doctor&apos;s Medicine Orders to Issue ({pendingOrders.length})
+              </h3>
+              <p style={{ margin: "0 0 0.5rem 0", fontSize: "0.825rem", color: "#64748b" }}>
+                Written by the doctor for this admission. &quot;Issue Medicine&quot; adds the pending quantity to the cart below; then dispense the cart.
+              </p>
+              {pendingOrders.map(({ indent, item }) => (
+                <div key={item.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.75rem", padding: "0.6rem 0", borderTop: "1px solid #f1f5f9" }}>
+                  <div style={{ fontSize: "0.875rem", color: "#475569" }}>
+                    <strong style={{ color: "#0f172a" }}>{item.medicine_name}</strong>
+                    {" · "}{item.dose || "-"} · {item.route || "-"} · {item.frequency || "OD"}
+                    {" · "}Pending {item.quantity_ordered - (item.quantity_dispensed || 0)} of {item.quantity_ordered}
+                    {indent.doctor_name ? ` · ${indent.doctor_name}` : ""}
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    style={{ background: "#1B3B5A", borderColor: "#1B3B5A", color: "#ffffff", fontWeight: 700 }}
+                    disabled={ipCart.some((c) => c.indent_item_id === item.id)}
+                    onClick={() => handleAddOrderToCart(indent, item)}
+                  >
+                    {ipCart.some((c) => c.indent_item_id === item.id) ? "In cart" : "Issue Medicine"}
+                  </Button>
+                </div>
+              ))}
+            </section>
+          )}
+
           {/* STEP 2: When Patient is Selected -> Search Medicine & Cart Workstation */}
           {selectedPatient && (
             <div className="resp-grid-2" style={{ gap: "1.5rem" }}>
@@ -1636,7 +1778,7 @@ export default function PharmacyIpDispense({ setNotice, onNavigate }: Props) {
                       </thead>
                       <tbody>
                         {ipCart.map((item, idx) => (
-                          <tr key={item.batch_id} style={{ borderBottom: "1px solid #f1f5f9" }}>
+                          <tr key={`${item.batch_id}-${item.indent_item_id || 0}`} style={{ borderBottom: "1px solid #f1f5f9" }}>
                             <td style={{ padding: "0.6rem 0.5rem" }}>
                               <div style={{ fontWeight: 700, color: "#0f172a" }}>{item.medicine_name}</div>
                               <div style={{ fontSize: "0.75rem", color: "#64748b" }}>

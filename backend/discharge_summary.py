@@ -149,6 +149,7 @@ def gather_patient_records(db, patient_id, encounter_type=None, encounter_id=Non
 
     vitals, prescriptions, rounds, observations, nursing, round_meds, procedures = [], [], [], [], [], [], []
     surgeries, reports, medication_orders, pharmacy_items, emergency = [], [], [], [], None
+    administration = []
     admission = None
     clinical_notes = []
     attending_doctor = (journey or {}).get("doctor_name")
@@ -251,6 +252,9 @@ def gather_patient_records(db, patient_id, encounter_type=None, encounter_id=Non
                     (patient_id, eid, MAX_ROWS * 2),
                 )
                 medication_orders = [_compact(o, ["medicine_name", "dose", "frequency", "route", "status", "doses_given"]) for o in orders]
+                administration = [_compact(r, ["medicine_name", "dose", "route", "status", "scheduled_time", "administered_at", "administered_by", "notes"])
+                                  for r in _fetch(cursor, "SELECT * FROM emar_records WHERE patient_id = ? AND admission_id = ? AND status <> 'pending' "
+                                                          "ORDER BY COALESCE(administered_at, scheduled_time), id LIMIT ?", (patient_id, eid, MAX_ROWS * 4))]
 
             # ---- surgeries in the encounter window (not OP)
             if etype in ("IP", "EMERGENCY") and win_start:
@@ -328,6 +332,7 @@ def gather_patient_records(db, patient_id, encounter_type=None, encounter_id=Non
         "observation_notes": observations,
         "inpatient_medications": round_meds,
         "medication_orders": medication_orders,
+        "medication_administration": administration,
         "procedures": procedures,
         "surgeries": surgeries,
         "nursing": nursing,
@@ -416,7 +421,7 @@ def _ai_input(records):
                                       "current_medication", "symptoms") if k in p},
         "encounter": {k: v for k, v in (records.get("encounter") or {}).items() if k in ("type", "label", "start", "end", "status", "ward", "attending_doctor")},
         **{k: records.get(k) for k in ("emergency", "admission", "doctor_clinical_notes", "vitals", "prescriptions", "doctor_rounds", "observation_notes", "inpatient_medications",
-                                        "medication_orders", "procedures", "surgeries", "nursing", "diagnostic_reports") if records.get(k)},
+                                        "medication_orders", "medication_administration", "procedures", "surgeries", "nursing", "diagnostic_reports") if records.get(k)},
     }
 
 

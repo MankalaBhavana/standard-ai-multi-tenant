@@ -25,6 +25,7 @@ type Records = {
   observation_notes: Record<string, unknown>[];
   inpatient_medications: Record<string, unknown>[];
   medication_orders?: Record<string, unknown>[];
+  medication_administration?: Record<string, unknown>[];
   procedures: Record<string, unknown>[];
   surgeries: Record<string, unknown>[];
   nursing: Record<string, unknown>[];
@@ -413,6 +414,7 @@ export default function DischargeSummaryPage({ setNotice, selectedPatient, canEd
         { label: "Doctor rounds", count: records.doctor_rounds.length },
         { label: "Observation notes", count: records.observation_notes.length },
         { label: "Medication orders", count: (records.medication_orders || []).length },
+        { label: "Doses recorded", count: (records.medication_administration || []).length },
         { label: "Diagnostic reports", count: records.diagnostic_reports.length },
         { label: "Procedures / OT", count: records.procedures.length + records.surgeries.length },
         { label: "Doctor clinical notes", count: ((records as unknown as { doctor_clinical_notes?: unknown[] }).doctor_clinical_notes || []).length },
@@ -441,6 +443,12 @@ export default function DischargeSummaryPage({ setNotice, selectedPatient, canEd
     const reportsRows = records.diagnostic_reports.length
       ? `<table class="ds-table"><thead><tr><th>Test</th><th>Released</th><th>Result</th></tr></thead><tbody>${records.diagnostic_reports
           .map((r) => `<tr><td>${esc(r.test)}</td><td>${esc(fmtDate(r.released_at))}</td><td>${esc(r.result)}</td></tr>`)
+          .join("")}</tbody></table>`
+      : "";
+    const doses = records.medication_administration || [];
+    const dosesRows = doses.length
+      ? `<table class="ds-table"><thead><tr><th>Medicine</th><th>Outcome</th><th>Due</th><th>Recorded</th><th>By</th><th>Reason / note</th></tr></thead><tbody>${doses
+          .map((d) => `<tr><td>${esc([d.medicine_name, d.dose, d.route].filter(Boolean).join(" · "))}</td><td>${esc(d.status)}</td><td>${esc(fmtDateTime(String(d.scheduled_time || "")))}</td><td>${esc(d.administered_at ? fmtDateTime(String(d.administered_at)) : "—")}</td><td>${esc(d.administered_by || "—")}</td><td>${esc(d.notes || "—")}</td></tr>`)
           .join("")}</tbody></table>`
       : "";
     const watermark = isFinal ? "" : `<div class="ds-watermark">${printStatus === "APPROVED" ? "APPROVED – NOT FINALISED" : "DRAFT – NOT FOR CLINICAL USE"}</div>`;
@@ -486,6 +494,7 @@ export default function DischargeSummaryPage({ setNotice, selectedPatient, canEd
       ${REPORT_SECTIONS.map((s) => `<div class="ds-section"><h2>${esc(s.label)}</h2><p>${esc((shown[s.key] as string) || "Not recorded")}</p></div>`).join("")}
       ${vitalsRows ? `<div class="ds-section"><h2>Vitals (first / last recorded this visit)</h2>${vitalsRows}</div>` : ""}
       ${reportsRows ? `<div class="ds-section"><h2>Released Investigation Reports</h2>${reportsRows}</div>` : ""}
+      ${dosesRows ? `<div class="ds-section"><h2>Medicines Administered During Stay</h2>${dosesRows}</div>` : ""}
       <div class="ds-section"><h2>Discharge Medications</h2>${meds}</div>
       <div class="ds-sign">
         <div>Prepared by: ${esc(saved?.created_by || "—")}<br/><span class="ds-muted">${esc(fmtDateTime(saved?.created_at))}</span></div>
