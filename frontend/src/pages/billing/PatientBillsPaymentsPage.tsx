@@ -843,7 +843,8 @@ export default function PatientBillsPaymentsPage({ setNotice, onNavigate, select
                             )}
                           </td>
                           <td>
-                            <div style={{ fontWeight: 600, color: "#0f172a" }}>{b.invoice_no}</div>
+                            <div style={{ fontWeight: 600, color: "#0f172a" }}>{b.service_name || b.invoice_no}</div>
+                            {b.service_name && <div style={{ fontSize: "0.8rem", color: "#334155", overflowWrap: "anywhere" }}>{b.invoice_no}</div>}
                             <div style={{ fontSize: "0.75rem", color: "#64748b" }}>
                               {b.module || "General"} · {b.payment_status?.toUpperCase() || "OP"}{b.date ? ` · ${b.date}` : ""}
                             </div>
@@ -913,7 +914,7 @@ export default function PatientBillsPaymentsPage({ setNotice, onNavigate, select
                     <tr>
                       <td>
                         <div style={{ fontWeight: 600 }}>
-                          {expandedBill.module === "Pharmacy" ? "Prescribed Medicines & Supplies" : `${expandedBill.module} Clinical Service`}
+                          {expandedBill.service_name || `${expandedBill.module} Clinical Service`}
                         </div>
                         <div style={{ fontSize: "0.75rem", color: "#64748b" }}>
                           Attending: {expandedBill.doctor_name || "Hospital Staff"}

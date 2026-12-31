@@ -19483,7 +19483,8 @@ label:has(> .required-star):not(:has(input, select, textarea)) { display: block;
 .ip-adm-label-row button { min-height: 0 !important; height: 22px; }
 
 /* Notification bell */
-.notify-bar { position: sticky; top: 8px; z-index: 100; display: flex; justify-content: flex-end; margin: 0 0 8px; pointer-events: none; }
+/* Pages without their own header slot: a header strip, edge to edge, with the bell centred at its right end. */
+.notify-bar { position: relative; z-index: 100; display: flex; justify-content: flex-end; align-items: center; margin: 0 -24px 16px; padding: 9px 24px; background: #ffffff; border-bottom: 1px solid #D5DEE7; }
 .notify-bar > * { pointer-events: auto; }
 .notify-bell { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; min-height: 0; padding: 0; border-radius: 999px; border: 1px solid #cbd5e1; background: #ffffff; color: #1B3B5A; cursor: pointer; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.12); }
 .notify-bell.has-items { border-color: #fca5a5; color: #BA1A1A; }
@@ -19546,3 +19547,12 @@ input::placeholder, textarea::placeholder { opacity: 0.5 !important; }
 .hosp-dashboard-calendar-popover .hosp-dashboard-calendar-grid button { width: 30px; height: 30px; min-height: 0 !important; aspect-ratio: auto; justify-self: center; padding: 0; font-size: 0.76rem; box-shadow: none; }
 .hosp-dashboard-calendar-popover .hosp-dashboard-calendar-actions { margin-top: 0.35rem; }
 .hosp-dashboard-calendar-popover .hosp-dashboard-calendar-actions button { min-height: 0; padding: 0.3rem 0.55rem; border-radius: 8px; font-size: 0.8rem; }
+/* The strip scrolls with the page, so it never covers a button; an emergency keeps it in view. */
+.notify-bar:has(.notify-bell.urgent) { position: sticky; top: 0; }
+@media (max-width: 1024px) {
+  .notify-bar { margin: -14px -16px 12px; padding: 8px 16px; }
+  .notify-bar:has(.notify-bell.urgent) { top: 56px; }
+}
+@media (max-width: 768px) {
+  .notify-bar { margin: -10px -10px 10px; padding: 7px 10px; }
+}

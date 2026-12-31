@@ -2158,6 +2158,20 @@ def get_billing_worklist(db: Session, tab: str = "pending_payments", department:
         }
 
 
+def _bill_service_name(inv: dict, items: list) -> str:
+    """What the bill is for, in words: its line items, else the kind of bill it is."""
+    names = list(dict.fromkeys(str(i.get("name") or "").strip() for i in items if str(i.get("name") or "").strip()))
+    if names:
+        return ", ".join(names[:3]) + (f" +{len(names) - 3} more" if len(names) > 3 else "")
+    module = str(inv.get("module") or "OP").upper()
+    if module == "OP":
+        # INV-OP- numbers are only given to doctor fee bills.
+        fee_bill = inv.get("appointment_id") or str(inv.get("invoice_no") or "").startswith("INV-OP-")
+        return "OP Consultation" if fee_bill else "OP Service"
+    return {"PHARMACY": "Pharmacy medicines", "IP": "Inpatient charges", "IPD": "Inpatient charges", "LAB": "Lab tests",
+            "DIAGNOSTICS": "Diagnostic tests", "RADIOLOGY": "Imaging"}.get(module, f"{module.title()} service")
+
+
 def get_patient_bills_and_history(db: Session, patient_id_or_q: str):
     with legacy_sql.get_connection(db) as conn:
         cursor = conn.cursor()
@@ -2265,6 +2279,7 @@ def get_patient_bills_and_history(db: Session, patient_id_or_q: str):
                 "invoice_no": inv["invoice_no"],
                 "module": inv.get("module") or "OP",
                 "service_desc": f"{inv.get('module')} · {inv.get('invoice_no')}",
+                "service_name": _bill_service_name(inv, items),
                 "net_bill": float(tot),
                 "total_amount": float(tot),
                 "applied": float(paid),

@@ -105,7 +105,7 @@ Hospital management software for outpatient, emergency, inpatient, diagnostics, 
 - Edit a bill's amount, discount and tax with a recorded reason (Super Admin, and employees given this permission)
 - Give a discount as a percentage or a flat rupee amount on consultation booking and readmission, service bills, pharmacy OP sales, lab orders and inpatient discharge bills
 - Billing overview and worklist
-- Patient bills and payments, including payment across several bills and split tender
+- Patient bills and payments, including payment across several bills and split tender; each bill shows what it is for (consultation, medicines, tests or services) along with its invoice number
 - Online payment through Razorpay, when configured
 - IP discharge billing that brings together stay, pharmacy, test and consultation charges
 - Advances, refund requests and approvals
