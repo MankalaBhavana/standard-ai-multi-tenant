@@ -9,11 +9,12 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from database import get_db, IST_TIMEZONE
-from deps import require_permissions, require_hospital_overview, current_hospital_id
+from deps import require_permissions, require_hospital_overview, current_hospital_id, get_current_user
 from access_scope import patient_scope, ensure_patient_allowed
 from common import rows_to_dicts, validate_required_fields, log_audit_event, client_ip, normalize_payment_mode, normalize_department_name
 import legacy_queries as lq
 import legacy_sql
+import notifications
 import prescription_suggestions
 import role_dashboard
 import security
@@ -117,6 +118,12 @@ def dashboard_my(date: str | None = None, db: Session = Depends(get_db),
     Admins / super admins get persona "admin" back and keep the executive dashboard.
     """
     return role_dashboard.build_role_dashboard(db, user, selected_date=date, hospital_id=hospital_id)
+
+
+@router.get("/notifications")
+def role_notifications(db: Session = Depends(get_db), user: dict = Depends(get_current_user)):
+    # Every section inside is limited by the login's role and permissions.
+    return notifications.build(db, user)
 
 
 # ------------------------------------------------------------ appointments --

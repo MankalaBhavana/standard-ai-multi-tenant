@@ -742,11 +742,17 @@ function App() {
   const inMenu = (id: string) => sidebarNavItems.some((item) => item.id === id);
   const bellAccess = {
     showStock: inMenu("pharmacy-inventory"),
-    showNursing: inMenu("nurse-station") && hasPermission("patients.write"),
+    showNursing: (inMenu("nurse-station") && hasPermission("patients.write")) || inMenu("doctor-clinicals"),
+    showArrivals: inMenu("op-queue-management") || inMenu("doctor-prescription"),
+    showLab: inMenu("diag-laboratory"),
+    showPayments: inMenu("billing-overview"),
     showOrders: inMenu("pharmacy-ip-dispense"),
     showEmergency: inMenu("emergency-worklist"),
     showIp: canAdmit,
   };
+  const announceArrival = useCallback((name: string, uhid: string) => {
+    setNotice({ type: "info", message: `Patient arriving: ${name} (${uhid}).` });
+  }, []);
   const announceEmergency = useCallback((name: string, uhid: string) => {
     setNotice({ type: "warning", message: `Emergency patient arrived: ${name} (${uhid}). See the Emergency Worklist.` });
   }, []);
@@ -1550,7 +1556,7 @@ function App() {
             {...bellAccess} storageKey={`notify-removed:${user.username}:${user.hospital_id}`}
             ipRequests={ipRequests}
             onOpen={(target) => navigateToPage(target)}
-            onNewEmergency={announceEmergency}
+            onNewEmergency={announceEmergency} onNewArrival={announceArrival}
           />
         )}
         <Container size="full">

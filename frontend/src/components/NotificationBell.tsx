@@ -30,6 +30,39 @@ function loadRemoved(key: string): Record<string, number> {
   }
 }
 
+type Arrival = { id: number; patient_id: string; patient_name: string; token_no?: number | null; doctor_name?: string | null; status: string; time?: string };
+type TestLine = { id: number; patient_id: string; patient_name?: string; service_name: string; priority?: string };
+type Payment = { id: number; patient_id: string; patient_name?: string; module?: string; due: string };
+type Feed = { persona: string; arrivals: Arrival[]; lab_pending: TestLine[]; lab_results: TestLine[]; payments: Payment[] };
+
+/** The kinds of notification each role is told about. Roles not listed get whatever their screens allow. */
+const ROLE_GROUPS: Record<string, string[]> = {
+  doctor: ["arrivals", "er", "results", "not-given"],
+  nurse: ["er", "ip", "give", "not-given", "awaiting"],
+  pharmacist: ["orders", "out", "low", "expired", "expiring"],
+  receptionist: ["arrivals", "er", "ip"],
+  lab_technician: ["lab"],
+  billing: ["payments"],
+};
+const roleHears = (persona: string, key: string) => !ROLE_GROUPS[persona] || ROLE_GROUPS[persona].includes(key);
+
+function feedGroups(feed: Feed, can: { arrivals: boolean; lab: boolean; payments: boolean }): Group[] {
+  const doctor = feed.persona === "doctor";
+  const person = (r: { patient_name?: string; patient_id: string }) => `${r.patient_name || "Patient"} (${r.patient_id})`;
+  return [
+    { key: "arrivals", title: doctor ? "Your patients arriving" : "Patients arriving", page: doctor ? "doctor-prescription" : "op-queue-management", tone: "amber",
+      lines: can.arrivals ? feed.arrivals.map((a) => ({ id: `${a.id}|${a.status}`,
+        text: [`${person(a)} ${a.status === "checked_in" ? "has checked in" : "is arriving"}`, a.token_no ? `Token ${a.token_no}` : "", a.time,
+          !doctor && a.doctor_name ? `Dr. ${a.doctor_name.replace(/^dr\.?\s*/i, "")}` : ""].filter(Boolean).join(" · ") })) : [] },
+    { key: "results", title: "Test results ready", page: "doctors-history", tone: "amber",
+      lines: feed.lab_results.map((t) => ({ id: String(t.id), text: `${person(t)}: ${t.service_name}` })) },
+    { key: "lab", title: "Tests waiting", page: "diag-laboratory", tone: "amber",
+      lines: can.lab ? feed.lab_pending.map((t) => ({ id: String(t.id), text: `${person(t)}: ${t.service_name}${t.priority && t.priority !== "Routine" ? ` · ${t.priority}` : ""}` })) : [] },
+    { key: "payments", title: "Payments pending", page: "billing-overview", tone: "amber",
+      lines: can.payments ? feed.payments.map((p) => ({ id: `${p.id}|${p.due}`, text: `${person(p)}: ₹${p.due} due · ${p.module || "OP"}` })) : [] },
+  ];
+}
+
 type Group = { key: string; title: string; page: string; tone: "red" | "amber"; lines: Line[] };
 
 /** Medicines judged the same way as Inventory / Stock: all batches of a name together against its reorder level. */
@@ -99,8 +132,12 @@ const patientName = (e: Encounter) => `${e.patient_first_name || ""} ${e.patient
  * Things that need attention, limited to the screens this login can open. Everything is read
  * in the background (it does not keep an idle session signed in) and refreshes by itself.
  */
-export default function NotificationBell({ storageKey, showStock, showNursing, showOrders, showEmergency, ipRequests, showIp, onOpen, onNewEmergency }: {
+export default function NotificationBell({ showArrivals, showLab, showPayments, onNewArrival, storageKey, showStock, showNursing, showOrders, showEmergency, ipRequests, showIp, onOpen, onNewEmergency }: {
   storageKey: string;
+  showArrivals: boolean;
+  showLab: boolean;
+  showPayments: boolean;
+  onNewArrival: (name: string, uhid: string) => void;
   showStock: boolean;
   showNursing: boolean;
   showOrders: boolean;
@@ -120,6 +157,9 @@ export default function NotificationBell({ storageKey, showStock, showNursing, s
   const [emergencies, setEmergencies] = useState<Encounter[]>([]);
   const [indents, setIndents] = useState<Indent[]>([]);
   const [ward, setWard] = useState<WardPatient[]>([]);
+  // Nothing is listed until the server has said which role this login is.
+  const [feed, setFeed] = useState<Feed | null>(null);
+  const seenArrivals = useRef<Set<number> | null>(null);
   const seen = useRef<Set<number> | null>(null);
   const box = useRef<HTMLDivElement>(null);
   const slot = useNotificationSlot();
@@ -133,11 +173,21 @@ export default function NotificationBell({ storageKey, showStock, showNursing, s
   }, [showStock]);
 
   const loadPatients = useCallback(async () => {
+    let persona = "";
+    try {
+      const next = await apiFetch<Feed>("/api/notifications", { background: true });
+      persona = next.persona;
+      setFeed(next);
+      if (persona === "doctor" && showArrivals) {
+        if (seenArrivals.current) next.arrivals.filter((a) => !seenArrivals.current!.has(a.id)).forEach((a) => onNewArrival(a.patient_name, a.patient_id));
+        seenArrivals.current = new Set([...(seenArrivals.current || []), ...next.arrivals.map((a) => a.id)]);
+      }
+    } catch { /* next read */ }
     if (showEmergency) {
       try {
         const list = (await apiFetch<{ encounters?: Encounter[] }>("/api/encounters?encounter_type=EMERGENCY&active_only=true", { background: true })).encounters || [];
         setEmergencies(list);
-        if (seen.current) list.filter((e) => !seen.current!.has(e.id)).forEach((e) => onNewEmergency(patientName(e), e.patient_id));
+        if (seen.current && persona && roleHears(persona, "er")) list.filter((e) => !seen.current!.has(e.id)).forEach((e) => onNewEmergency(patientName(e), e.patient_id));
         seen.current = new Set([...(seen.current || []), ...list.map((e) => e.id)]);
       } catch { /* next read */ }
     }
@@ -151,7 +201,7 @@ export default function NotificationBell({ storageKey, showStock, showNursing, s
         setIndents((await apiFetch<{ indents?: Indent[] }>("/api/pharmacy/ward-indents", { background: true })).indents || []);
       } catch { /* next read */ }
     }
-  }, [showEmergency, showNursing, showOrders, onNewEmergency]);
+  }, [showEmergency, showNursing, showOrders, onNewEmergency, showArrivals, onNewArrival]);
 
   useEffect(() => { void loadStock(); }, [loadStock]);
   useEffect(() => { void loadPatients(); }, [loadPatients]);
@@ -181,7 +231,14 @@ export default function NotificationBell({ storageKey, showStock, showNursing, s
     ...(showNursing ? wardGroups(ward, !showOrders) : []),
     ...(showOrders ? [{ key: "orders", title: "Medicines to issue", page: "pharmacy-ip-dispense", tone: "amber" as const, lines: orders }] : []),
     ...(showStock ? stockGroups(batches) : []),
+    ...(feed ? feedGroups(feed, { arrivals: showArrivals, lab: showLab, payments: showPayments }) : []),
   ];
+  const persona = feed?.persona;
+  groups = groups.filter((g) => persona !== undefined && roleHears(persona, g.key));
+  // A doctor reads about their own inpatients on Doctor Clinicals, not on the Nursing Station.
+  if (persona === "doctor") groups = groups.map((g) => (g.key === "not-given" ? { ...g, page: "doctor-clinicals" } : g));
+  const order = ["er", "arrivals", "give", "ip", "orders", "results", "lab", "not-given", "awaiting", "payments", "out", "low", "expired", "expiring"];
+  groups.sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));
   const keyOf = (g: Group, line: Line) => `${g.key}|${line.id}`;
   const hidden = groups.reduce((n, g) => n + g.lines.filter((l) => keyOf(g, l) in removed).length, 0);
   groups = groups.map((g) => ({ ...g, lines: g.lines.filter((l) => !(keyOf(g, l) in removed)) })).filter((g) => g.lines.length > 0);

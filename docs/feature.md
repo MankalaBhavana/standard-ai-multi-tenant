@@ -3,6 +3,7 @@
 Hospital management software for outpatient, emergency, inpatient, diagnostics, pharmacy and billing work, with patient engagement and multi-hospital administration.
 
 - Notification bell on every screen (on the dashboard it sits in the header beside your profile), which blinks while an emergency patient is active: emergency patients, patients waiting for admission, for nursing staff the medicines to give to admitted patients (overdue, due now or coming in the next 24 hours), doses held, refused or missed, orders still waiting for pharmacy and each patient's latest vitals, doctors' medicines still to be issued, and out-of-stock, low-stock, expired and soon-to-expire medicines; each login sees only what it has access to, and the list refreshes by itself
+- Notifications follow the login's role: a doctor sees their own patients arriving (name and ID), their emergency cases, test results and doses not given; nurses see medication alerts; reception sees arrivals and admissions waiting; pharmacists see medicine orders and stock; lab staff see tests waiting; billing staff see payments pending; administrators see everything
 - Notifications can be removed one at a time or a group at a time, and brought back; a removed one returns if its situation changes, or after a day if still unresolved (removal applies to that login on that device)
 
 ## Navigation
