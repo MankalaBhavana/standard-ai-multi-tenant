@@ -11,8 +11,9 @@ INTEGRITY = [
      "SELECT count(*) FROM (SELECT 1 FROM bed_allocations WHERE status = 'active' GROUP BY patient_id HAVING count(*) > 1) d"),
     ("Stock batch below zero", "SELECT count(*) FROM pharmacy_inventory WHERE qty_available < 0"),
     ("Units sold differ from units taken out of stock",
-     """SELECT abs((SELECT COALESCE(sum(100000 - qty_available), 0) FROM pharmacy_inventory)
-                 - (SELECT COALESCE(sum(quantity), 0) FROM pharmacy_sales))"""),
+     # seeded batches hold 100000 units; the collision tests make their own small "Race..." batches and check them there
+     """SELECT abs((SELECT COALESCE(sum(100000 - qty_available), 0) FROM pharmacy_inventory WHERE medicine_name NOT LIKE 'Race%')
+                 - (SELECT COALESCE(sum(quantity), 0) FROM pharmacy_sales WHERE medicine_name NOT LIKE 'Race%'))"""),
     ("Bill where paid + due differs from total",
      "SELECT count(*) FROM invoices WHERE abs(round((paid_amount + due_amount - total_amount)::numeric, 2)) > 0.01"),
     ("Test bill fully paid in two parts but not marked paid",

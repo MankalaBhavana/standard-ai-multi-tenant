@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Dispatch, FormEvent, ReactNode, SetStateAction } from "react";
 import { FiSettings } from "react-icons/fi";
 import AuthView from "./components/AuthView";
@@ -9,6 +9,8 @@ import ShareModal from "./components/ShareModal";
 import ExportShareModal from "./components/ExportShareModal";
 import Toast from "./components/ui/Toast";
 import { useIdleLogout } from "./lib/useIdleLogout";
+import { useIpRequests } from "./lib/useIpRequests";
+import type { IpRequest } from "./lib/useIpRequests";
 import SessionTimeoutWarning from "./components/SessionTimeoutWarning";
 import ConfirmDialog from "./components/ui/ConfirmDialog";
 import { Button, Container } from "./components/ui";
@@ -76,7 +78,7 @@ import { resolvePermissions } from "./lib/format";
 import type { DashboardAnalytics, HospitalMembership, HospitalSummary, Notice, Patient, Stats, User } from "./types";
 import { downloadExportBlob } from "./lib/exportShare";
 import { NAV_PAGE_ICONS } from "./lib/navIcons";
-import { MdKeyboardDoubleArrowLeft, MdKeyboardDoubleArrowRight } from "react-icons/md";
+import { MdKeyboardDoubleArrowLeft, MdNotificationsActive, MdKeyboardDoubleArrowRight } from "react-icons/md";
 
 type SidebarIconName = "dashboard" | "add" | "patients" | "readmit" | "billing" | "lab" | "hrms" | "ot" | "employees" | "settings" | "logout" | "profile" | "appointment" | "home" | "prescription" | "pill" | "box" | "cart" | "shield-check" | "chart" | "team" | "user-doctor" | "bed" | "check-circle" | "document-list" | "patient-reach-ai";
 
@@ -416,10 +418,12 @@ type SidebarTabProps = {
   active: boolean;
   disabled?: boolean;
   hint?: string;
+  /** Items waiting on this screen; shown as a notification bell. */
+  count?: number;
   onClick: () => void;
 };
 
-function SidebarTab({ label, pageId, icon, active, disabled = false, hint, onClick }: SidebarTabProps) {
+function SidebarTab({ label, pageId, icon, active, disabled = false, hint, count = 0, onClick }: SidebarTabProps) {
   const PageIcon = pageId ? NAV_PAGE_ICONS[pageId] : undefined;
   return (
     <button
@@ -435,6 +439,12 @@ function SidebarTab({ label, pageId, icon, active, disabled = false, hint, onCli
         {PageIcon ? <PageIcon size={18} aria-hidden="true" /> : <SidebarIcon name={icon} />}
       </span>
       <span>{label}</span>
+      {count > 0 && (
+        <span className="sidebar-notify" aria-label={`${count} waiting for admission`}>
+          <MdNotificationsActive size={12} aria-hidden="true" />
+          {count}
+        </span>
+      )}
     </button>
   );
 }
@@ -710,6 +720,22 @@ function App() {
       return next;
     });
   }, [sidebarGroups]);
+
+  // IP registrations waiting for admission: every role with IP Admission sees them arrive without refreshing.
+  const canAdmit = !!user && sidebarNavItems.some((item) => item.id === "ip-admission") && hasPermission("patients.write");
+  const announceIpRequests = useCallback((added: IpRequest[]) => {
+    const [first] = added;
+    setNotice({
+      type: "info",
+      message: added.length === 1
+        ? `New inpatient registration: ${first.patient_name} (${first.patient_id}). Open Inpatient Admission to allocate a bed.`
+        : `${added.length} new inpatient registrations are waiting in Inpatient Admission.`,
+    });
+  }, []);
+  const { requests: ipRequests, refresh: refreshIpRequests } = useIpRequests(
+    canAdmit ? `${user.username}:${user.hospital_id}` : null,
+    announceIpRequests,
+  );
 
   const getDefaultPage = (currentUser: User | null) => {
     const currentPermissions = resolvePermissions(currentUser);
@@ -1427,6 +1453,12 @@ function App() {
                   <span className="sidebar-nav-heading">
                     <span className="sidebar-nav-title">{group.label}</span>
                     <span className={group.key === "emergency" ? "sidebar-nav-count sidebar-nav-count-error" : "sidebar-nav-count"}>{group.items.length}</span>
+                    {group.key === "inpatient" && collapsedSidebarGroups[group.key] && ipRequests.length > 0 && (
+                      <span className="sidebar-notify" aria-label={`${ipRequests.length} waiting for admission`}>
+                        <MdNotificationsActive size={12} aria-hidden="true" />
+                        {ipRequests.length}
+                      </span>
+                    )}
                   </span>
                   <span className={collapsedSidebarGroups[group.key] ? "sidebar-nav-chevron collapsed" : "sidebar-nav-chevron"} aria-hidden="true">
                     <span className="sidebar-nav-chevron-chip">▾</span>
@@ -1453,6 +1485,7 @@ function App() {
                           active={isActive}
                           disabled={blocked}
                           hint={blocked ? item.deniedHint : ""}
+                          count={item.id === "ip-admission" ? ipRequests.length : 0}
                           onClick={() => {
                             setIsSidebarOpen(false);
                             if (blocked) {
@@ -1601,7 +1634,7 @@ function App() {
             isAdmin={isAdmin}
           />
         )}
-        {page === "ip-admission" && hasPermission("patients.write") && <InpatientAdmissionPage key={pageKeys[page] || 0} setNotice={setNotice} onNavigate={navigateToPage} />}
+        {page === "ip-admission" && hasPermission("patients.write") && <InpatientAdmissionPage key={pageKeys[page] || 0} setNotice={setNotice} onNavigate={navigateToPage} requests={ipRequests} onAdmitted={refreshIpRequests} />}
         {page === "bed-management" && hasPermission("patients.write") && <BedManagementPage key={pageKeys[page] || 0} setNotice={setNotice} onNavigate={navigateToPage} />}
         {page === "inpatient-patients" && hasPermission("patients.read") && <InpatientPatientsPage key={pageKeys[page] || 0} setNotice={setNotice} onNavigate={navigateToPage} />}
         {page === "doctor-clinicals" && hasPermission("patients.read") && (

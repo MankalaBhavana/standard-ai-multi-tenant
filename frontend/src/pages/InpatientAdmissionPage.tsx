@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from "react";
+import { MdNotificationsActive } from "react-icons/md";
 import { brandTitle, escapeBrandText, getBranding } from "../lib/branding";
 import type { Dispatch, SetStateAction } from "react";
 import type { Notice } from "../types";
@@ -12,10 +13,14 @@ import type { HospitalBed } from "./BedManagementPage";
 import { doctorsInDepartment, useDoctorDirectory } from "../lib/doctorDirectory";
 import AdmissionPayerFields, { EMPTY_PAYER, payerError, payerLabel } from "../components/AdmissionPayerFields";
 import type { AdmissionPayer } from "../components/AdmissionPayerFields";
+import type { IpRequest } from "../lib/useIpRequests";
 
 type Props = {
   setNotice: Dispatch<SetStateAction<Notice | null>>;
   onNavigate?: (pageId: string) => void;
+  /** IP registrations waiting for admission, kept current by the app. */
+  requests?: IpRequest[];
+  onAdmitted?: () => void | Promise<unknown>;
 };
 
 type SelectedPatient = {
@@ -43,7 +48,7 @@ const DEFAULT_ADMISSION_TYPES = [
   "Inter-facility Transfer",
 ];
 
-export default function InpatientAdmissionPage({ setNotice, onNavigate }: Props) {
+export default function InpatientAdmissionPage({ setNotice, onNavigate, requests = [], onAdmitted }: Props) {
   // The patient being admitted -- always an already-registered patient,
   // found by search. Registration itself happens once, at the Registration
   // Desk (AddPatientPage); this page only records the doctor's admission
@@ -391,6 +396,7 @@ export default function InpatientAdmissionPage({ setNotice, onNavigate }: Props)
       });
 
       void loadBeds();
+      void onAdmitted?.();
     } catch (err: any) {
       reportError(setNotice, err, "Failed to complete inpatient admission.");
     } finally {
@@ -531,6 +537,34 @@ export default function InpatientAdmissionPage({ setNotice, onNavigate }: Props)
           </div>
         </header>
 
+        {requests.length > 0 && (
+          <section aria-label="New inpatient registrations" role="status" className="ip-adm-card ip-adm-requests">
+            <h2 className="ip-adm-requests-title">
+              <MdNotificationsActive size={18} aria-hidden="true" />
+              New inpatient registrations ({requests.length})
+            </h2>
+            <ul>
+              {requests.map((r) => (
+                <li key={r.admission_id}>
+                  <span><strong>{r.patient_name}</strong> · {r.patient_id} · {r.age ? `${r.age} yrs` : "-"} / {r.gender || "-"}</span>
+                  <button
+                    type="button"
+                    className="ip-adm-btn-outline"
+                    onClick={() => void handleSelectPatient({
+                      uhid: r.patient_id,
+                      patientName: r.patient_name,
+                      ageGender: `${r.age ? r.age + " yrs" : "-"} / ${r.gender || "-"}`,
+                      mobile: r.phone || "-",
+                    })}
+                  >
+                    Admit
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
         {/* Step 1: Search Registered Patient */}
         <section
           aria-label="Search registered patient"
@@ -670,7 +704,7 @@ export default function InpatientAdmissionPage({ setNotice, onNavigate }: Props)
                 </div>
 
                 <div className="ip-adm-field">
-                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "6px" }}>
+                  <div className="ip-adm-label-row" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "6px" }}>
                     <label htmlFor="ip-type" className="ip-adm-label">Admission Type <span className="required-star">*</span></label>
                     <div style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "12px" }}>
                       <button

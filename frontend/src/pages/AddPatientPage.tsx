@@ -628,6 +628,8 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate, canEdi
         insurance_provider: visitType !== "OP" ? insuranceProvider.trim() || undefined : undefined,
         insurance_policy_no: visitType !== "OP" ? policyNumber.trim() || undefined : undefined,
         registered_at: canEditRegistrationDate && registeredAt ? registeredAt : undefined,
+        // Tells the server to open an inpatient request, which IP Admission is notified of.
+        visit_type: visitType === "IP" ? "IP" : undefined,
       };
 
       if (onCreate) {

@@ -59,6 +59,7 @@ Hospital management software for outpatient, emergency, inpatient, diagnostics, 
 
 ## 4. Inpatient (IPD)
 - Inpatient admission with admission types, payer details and bed allotment
+- Notification of new inpatient registrations: when a patient is registered with visit type IP, staff who have Inpatient Admission see a pop-up message and a bell with the number waiting, without refreshing the page; the admission screen lists those patients so they can be admitted in one click
 - Bed management: wards, bed categories, occupancy, release, cleaning and maintenance
 - Inpatient list with admitted and discharged patients
 - Doctor Clinicals: daily progress notes, medicine orders and transfer to another doctor

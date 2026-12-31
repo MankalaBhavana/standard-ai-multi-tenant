@@ -19468,3 +19468,19 @@ label.pp-sv-opt:has(input:focus-visible) { outline: 2px solid #0298d1; outline-o
 @media (min-width: 1100px) {
   .consult-row.resp-grid-4 { grid-template-columns: 1.35fr 0.9fr 1fr 1.35fr; }
 }
+
+/* IP registration notification */
+.sidebar .sidebar-notify { display: inline-flex; align-items: center; gap: 3px; margin-left: auto; padding: 2px 7px; border-radius: 999px; background: #BA1A1A; color: #ffffff; font-size: 0.68rem; font-weight: 800; line-height: 1.2; flex-shrink: 0; }
+.sidebar-rail .sidebar .sidebar-tab { position: relative; }
+.sidebar-rail .sidebar .sidebar-tab > span.sidebar-notify { display: inline-flex; position: absolute; top: 1px; right: 1px; padding: 1px 4px; gap: 1px; }
+.ip-adm-requests { border: 1px solid #fca5a5; background: #fff7f7; }
+.ip-adm-requests-title { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 1rem; color: #BA1A1A; }
+.ip-adm-requests ul { list-style: none; margin: 0; padding: 0; max-height: 220px; overflow-y: auto; }
+.ip-adm-requests li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 0; border-top: 1px solid #fde2e2; }
+
+/* The global `label` rule is a grid, which drops a hand-written required star onto its own line. */
+label:has(> .required-star):not(:has(input, select, textarea)) { display: block; }
+/* Inpatient admission form: every label row is the same height, so fields line up across columns. */
+.ip-adm-field > label.ip-adm-label, .ip-adm-label-row { min-height: 22px; line-height: 22px; margin-bottom: 0 !important; }
+.ip-adm-label-row label.ip-adm-label { margin-bottom: 0 !important; line-height: 22px; }
+.ip-adm-label-row button { min-height: 0 !important; height: 22px; }
