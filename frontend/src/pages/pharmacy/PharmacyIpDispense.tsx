@@ -2457,7 +2457,7 @@ export default function PharmacyIpDispense({ setNotice, onNavigate }: Props) {
             <div style={{ display: "flex", flexDirection: "column", gap: "0.85rem" }}>
               <div>
                 <label style={{ display: "block", fontSize: "0.825rem", fontWeight: 700, marginBottom: "4px" }}>
-                  Medicine Name {editingItem && "(cannot be changed once ordered)"} *
+                  Medicine Name {editingItem && "(cannot be changed once ordered)"} <span className="required-star">*</span>
                 </label>
                 {(() => {
                   const typed = orderForm.medicine_name.trim();

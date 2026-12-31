@@ -364,6 +364,21 @@ class CoreWorkflowTests(unittest.TestCase):
             "patient_id": patient_id, "billing_type": "CASH_OPD", "payment_mode": "cash",
             "items": [{"medicine_name": name, "quantity": quantity, "unit_price": price}], **kwargs.pop("extra", {})}, **kwargs)
 
+    def test_batch_gst_is_what_was_entered_never_an_assumed_rate(self):
+        name = self.stock(20, 12)
+        rate = lambda: next(b["gst_rate"] for b in self.api("GET", "/api/pharmacy/stock")["batches"]
+                            if b["medicine_name"] == name)
+        self.assertEqual(rate(), 0)  # nothing entered anywhere
+        with database.db_session(hospital_id=self.hid) as db:
+            db.execute(text("INSERT INTO medicines (name, gst_rate) VALUES (:m, 5)"), {"m": name})
+            db.commit()
+        self.assertEqual(rate(), 5)  # no goods receipt: the medicine master's rate
+        with database.db_session(hospital_id=self.hid) as db:
+            db.execute(text("INSERT INTO goods_receipt_items (grn_id, medicine_name, batch_no, gst_rate) "
+                            "VALUES (0, :m, 'B1', 0)"), {"m": name})
+            db.commit()
+        self.assertEqual(rate(), 0)  # received with GST left blank
+
     def test_dispensing_reduces_stock_once_and_bills_the_exact_amount(self):
         name, patient_id = self.stock(10, 2.35), self.register()
         key = {"idempotency_key": uuid.uuid4().hex}

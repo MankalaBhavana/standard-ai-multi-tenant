@@ -79,6 +79,7 @@ Hospital management software for outpatient, emergency, inpatient, diagnostics, 
 ## 6. Pharmacy
 - Overview of sales, cost, profit, returns and notifications
 - OP and IP dispensing, including ward indents
+- On OP sales, GST follows the rate entered when the stock was received (none entered means no GST), and a different GST percentage can be typed on the bill when needed
 - Stock overview showing each medicine's dosage, which can be entered or changed there
 - Stock by batch and expiry, stock ledger, physical count and adjustments
 - Purchase requests, purchase orders and goods receipt (GRN), including invoice import and OCR

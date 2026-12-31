@@ -32,6 +32,8 @@ def start():
     url, conn = api_stack.connect(admin_url)
     stack = {"prefix": f"apit_{secrets.token_hex(3)}_", "conn": conn, "server": None, "web": None, "work": None}
     try:
+        # as on a real install: the portal only accepts requests from the site's own address
+        api_stack.SHELL_ENV["CORS_ALLOWED_ORIGINS"] = WEB
         stack["server"], stack["work"] = api_stack.start_server(url, conn, stack["prefix"])
         data = api_stack.seed(secrets.token_hex(3))
         data = {k: v for k, v in data.items() if k not in ("platform", "boss", "bossB", "front", "doctorA", "doctorB")}

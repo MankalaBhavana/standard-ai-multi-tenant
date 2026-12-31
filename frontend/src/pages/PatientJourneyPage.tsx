@@ -98,7 +98,8 @@ type JourneyBill = {
   bed_total: number; pharmacy_count: number; pharmacy_total: number; diag_count: number; diag_total: number; grand_total: number | null;
 };
 
-/** Pharmacy history: after the last row of each date, add a "Total for <date>" row that sums Qty and the money columns. */
+/** Pharmacy history: after the last row of each date, add a "Total for <date>" row that sums Qty and the money columns.
+ *  A day with a single sale gets none: it would only repeat that row and read as a second purchase. */
 const withDateTotals = (columns: string[], rows: (string | number)[][]): { row: (string | number)[]; total: boolean }[] => {
   const sumCols = columns.map((c) => /^(qty|amount|gst|total)/i.test(c));
   const out: { row: (string | number)[]; total: boolean }[] = [];
@@ -106,7 +107,7 @@ const withDateTotals = (columns: string[], rows: (string | number)[][]): { row: 
   let count = 0;
   const flush = (day: string) => {
     if (!count) return;
-    out.push({
+    if (count > 1) out.push({
       total: true,
       row: columns.map((_, ci) => (ci === 0 ? `Total ${day}` : sumCols[ci] ? Math.round(acc[ci] * 100) / 100 : "")),
     });

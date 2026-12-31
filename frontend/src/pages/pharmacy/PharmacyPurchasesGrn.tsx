@@ -983,7 +983,7 @@ export default function PharmacyPurchasesGrn({ setNotice, onNavigate }: Props) {
 
             <div>
               <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#475569", marginBottom: "4px" }}>
-                Supplier Invoice Number *:
+                Supplier Invoice Number <span className="required-star">*</span>:
               </label>
               <Input
                 value={grnInvoiceNo}

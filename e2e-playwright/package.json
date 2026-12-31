@@ -6,6 +6,7 @@
     "test": "python run.py"
   },
   "devDependencies": {
-    "@playwright/test": "^1.66.1"
+    "@playwright/test": "^1.66.1",
+    "jsqr": "^1.4.0"
   }
 }

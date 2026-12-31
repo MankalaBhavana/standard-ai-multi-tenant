@@ -846,18 +846,21 @@ function RecordsView({ kind, onExpired }: { kind: string; onExpired: () => void 
   if (error) return <p className="pp-error" role="alert">{error}</p>;
   if (!data) return <p className="muted">Loading…</p>;
   const isMoney = (c: string) => /^(amount|gst|total)/i.test(c);
-  // Pharmacy purchases: a "Total <date>" row after the last purchase of each day (Qty, Amount, GST and Total summed).
+  // Pharmacy purchases: a "Total <date>" row after the last purchase of each day with two or more (Qty, Amount, GST and Total summed).
   const shown: { row: (string | number)[]; total: boolean }[] = [];
   if (kind === "pharmacy") {
     let acc = data.columns.map(() => 0);
+    let count = 0;
     data.rows.forEach((row, i) => {
       const day = String(row[0] || "").slice(0, 10);
       shown.push({ row, total: false });
+      count += 1;
       row.forEach((v, ci) => { if ((isMoney(data.columns[ci]) || /^qty/i.test(data.columns[ci])) && typeof v === "number") acc[ci] += v; });
       const next = i + 1 < data.rows.length ? String(data.rows[i + 1][0] || "").slice(0, 10) : null;
       if (next !== day) {
-        shown.push({ total: true, row: data.columns.map((c, ci) => (ci === 0 ? `Total ${day}` : isMoney(c) || /^qty/i.test(c) ? Math.round(acc[ci] * 100) / 100 : "")) });
+        if (count > 1) shown.push({ total: true, row: data.columns.map((c, ci) => (ci === 0 ? `Total ${day}` : isMoney(c) || /^qty/i.test(c) ? Math.round(acc[ci] * 100) / 100 : "")) });
         acc = data.columns.map(() => 0);
+        count = 0;
       }
     });
   } else data.rows.forEach((row) => shown.push({ row, total: false }));

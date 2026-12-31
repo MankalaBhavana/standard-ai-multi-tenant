@@ -225,6 +225,8 @@ export default function PharmacyOpDispense({ setNotice, onNavigate }: Props) {
   const [cart, setCart] = useState<CartItem[]>([]);
   // One bill-level discount (% or flat ₹) applied to every line; totals, print and the saved sale all follow it.
   const [billDiscount, setBillDiscount] = useState("");
+  // GST % typed at billing. Empty = each medicine keeps the rate it was received with.
+  const [billGst, setBillGst] = useState("");
   const [discountMode, setDiscountMode] = useState<DiscountMode>("percent");
   const [paymentMode, setPaymentMode] = useState<string>("cash");
   const [dispenseStockSource, setDispenseStockSource] = useState<"CASH" | "INSURANCE">("CASH");
@@ -421,7 +423,7 @@ export default function PharmacyOpDispense({ setNotice, onNavigate }: Props) {
           sell_unit: batchUnit,
           units_per_pack: batch.units_per_strip && batch.units_per_strip > 0 ? Math.round(batch.units_per_strip) : parsePackUnits(batch.pack_size),
           discount_percent: 0,
-          gst_rate: batch.gst_rate || 12,
+          gst_rate: batch.gst_rate ?? 0,
           stock_source: batch.stock_source || "CASH",
         });
         remaining -= take;
@@ -570,7 +572,7 @@ export default function PharmacyOpDispense({ setNotice, onNavigate }: Props) {
           sell_unit: selectedBatch.effective_unit_type || selectedBatch.unit_type || selectedBatch.medicine_unit || selectedBatch.medicine_dosage_form || selectedBatch.medicine_category || "Tablet",
           units_per_pack: selectedBatch.units_per_strip && selectedBatch.units_per_strip > 0 ? Math.round(selectedBatch.units_per_strip) : parsePackUnits(selectedBatch.pack_size),
           discount_percent: 0,
-          gst_rate: selectedBatch.gst_rate || 12,
+          gst_rate: selectedBatch.gst_rate ?? 0,
           stock_source: selectedBatch.stock_source || "CASH",
         },
       ]);
@@ -631,6 +633,8 @@ export default function PharmacyOpDispense({ setNotice, onNavigate }: Props) {
     setCart(updated);
   };
 
+  const gstRateOf = (item: CartItem) => (billGst === "" ? item.gst_rate : Number(billGst) || 0);
+
   // Cart Calculations
   const cartTotals = useMemo(() => {
     let subtotal = 0;
@@ -641,7 +645,7 @@ export default function PharmacyOpDispense({ setNotice, onNavigate }: Props) {
       const basePrice = item.unit_price * item.quantity;
       const discount = basePrice * (item.discount_percent / 100);
       const afterDiscount = basePrice - discount;
-      const tax = afterDiscount * (item.gst_rate / 100);
+      const tax = afterDiscount * (gstRateOf(item) / 100);
 
       subtotal += basePrice;
       totalDiscount += discount;
@@ -656,7 +660,7 @@ export default function PharmacyOpDispense({ setNotice, onNavigate }: Props) {
       totalTax,
       grandTotal: Math.max(0, grandTotal),
     };
-  }, [cart]);
+  }, [cart, billGst]);
 
   // Partial Payment calculations
   const effectivePaidAmount = useMemo(() => {
@@ -961,7 +965,7 @@ export default function PharmacyOpDispense({ setNotice, onNavigate }: Props) {
           units_per_pack: c.units_per_pack,
           price: c.unit_price,
           discount: (c.unit_price * c.quantity * (c.discount_percent / 100)),
-          tax: ((c.unit_price * c.quantity * (1 - c.discount_percent / 100)) * (c.gst_rate / 100)),
+          tax: ((c.unit_price * c.quantity * (1 - c.discount_percent / 100)) * (gstRateOf(c) / 100)),
         })),
       };
 
@@ -979,7 +983,7 @@ export default function PharmacyOpDispense({ setNotice, onNavigate }: Props) {
       };
 
       setDispenseResult(fullResult);
-      setDispensedItems(cart);
+      setDispensedItems(cart.map((c) => ({ ...c, gst_rate: gstRateOf(c) })));
       setDispensedPatient(saleMode === "internal" ? selectedPatient : null);
       setDispensedCustomer(
         saleMode === "external"
@@ -1013,6 +1017,7 @@ export default function PharmacyOpDispense({ setNotice, onNavigate }: Props) {
       setPrintModalOpen(true);
       setCart([]);
       setBillDiscount("");
+      setBillGst("");
       setLoadedRx(null);
       setPaymentType("full");
       setPaidAmountInput("");
@@ -1729,7 +1734,7 @@ export default function PharmacyOpDispense({ setNotice, onNavigate }: Props) {
                     type="button"
                     className="ui-button ghost"
                     style={{ color: "#e11d48", fontSize: "0.8rem", padding: 0 }}
-                    onClick={() => { setCart([]); setBillDiscount(""); }}
+                    onClick={() => { setCart([]); setBillDiscount(""); setBillGst(""); }}
                   >
                     Clear Cart
                   </button>
@@ -1890,7 +1895,7 @@ export default function PharmacyOpDispense({ setNotice, onNavigate }: Props) {
                       {cart.map((item, idx) => {
                         const basePrice = item.unit_price * item.quantity;
                         const disc = basePrice * (item.discount_percent / 100);
-                        const tax = (basePrice - disc) * (item.gst_rate / 100);
+                        const tax = (basePrice - disc) * (gstRateOf(item) / 100);
                         const lineTotal = basePrice - disc + tax;
                         const isStripOrTab = ["strip", "tablet"].includes((item.batch_unit_type || "").toLowerCase());
                         const isConverted = item.sell_unit.toLowerCase() !== item.batch_unit_type.toLowerCase();
@@ -2051,8 +2056,22 @@ export default function PharmacyOpDispense({ setNotice, onNavigate }: Props) {
                   <span>Discount amount:</span>
                   <span style={{ fontWeight: 600 }}>- ₹{cartTotals.totalDiscount.toFixed(2)}</span>
                 </div>
-                <div style={{ display: "flex", justifyContent: "space-between", color: "#475569" }}>
-                  <span>GST / Tax:</span>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", color: "#475569" }}>
+                  <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+                    GST / Tax:
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      value={billGst}
+                      onChange={(e) => setBillGst(cleanDiscount(e.target.value, "percent"))}
+                      placeholder="Auto"
+                      title="Leave empty to use each medicine's own GST rate"
+                      disabled={cart.length === 0}
+                      aria-label="GST percent"
+                      style={{ width: 70, padding: "4px 8px", borderRadius: 6, border: "1px solid #cbd5e1", textAlign: "right", fontWeight: 700 }}
+                    />
+                    <span style={{ fontWeight: 700 }}>%</span>
+                  </span>
                   <span style={{ fontWeight: 600 }}>+ ₹{cartTotals.totalTax.toFixed(2)}</span>
                 </div>
                 <div style={{ height: "1px", background: "#e2e8f0", margin: "4px 0" }} />

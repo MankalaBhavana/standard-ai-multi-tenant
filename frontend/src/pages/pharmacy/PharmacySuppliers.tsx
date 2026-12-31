@@ -425,7 +425,7 @@ export default function PharmacySuppliers({ setNotice, onNavigate }: Props) {
             <div className="resp-grid-2" style={{ gap: "1rem", marginBottom: "1rem" }}>
               <div style={{ gridColumn: "1 / -1" }}>
                 <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#475569", marginBottom: "4px" }}>
-                  Supplier / Agency Name *:
+                  Supplier / Agency Name <span className="required-star">*</span>:
                 </label>
                 <Input
                   value={formName}
@@ -672,7 +672,7 @@ export default function PharmacySuppliers({ setNotice, onNavigate }: Props) {
 
             <div style={{ marginBottom: "1rem" }}>
               <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#475569", marginBottom: "4px" }}>
-                Payment Amount (₹) *:
+                Payment Amount (₹) <span className="required-star">*</span>:
               </label>
               <Input
                 type="number"

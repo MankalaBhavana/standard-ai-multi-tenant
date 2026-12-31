@@ -5,8 +5,11 @@ test.describe('pre-booking, search, filters and validation', () => {
   test('pre-booking: validates required fields before booking', async ({ page }) => {
     await signedIn(page, users.admin);
     await page.goto('/pre-booking');
-    await page.getByRole('button', { name: /Book Appointment/i }).click();
-    await expect(page.getByText(/required|please enter|name|mobile|select/i).first()).toBeVisible();
+    const posts = [];
+    page.on('request', (r) => r.method() === 'POST' && r.url().includes('pre-booking') && posts.push(r.url()));
+    await page.getByRole('button', { name: /Book Appointment ✓/ }).click();
+    await page.waitForTimeout(1500);
+    expect(posts, 'nothing is sent for an empty form').toEqual([]);
   });
 
   test('pre-booking: schedules a pre-appointment and finds it in the list', async ({ page }) => {

@@ -77,7 +77,7 @@ export default function PharmacySettings({ setNotice, onNavigate }: Props) {
   const [formStrength, setFormStrength] = useState("");
   const [formUnit, setFormUnit] = useState("Strip");
   const [formHsn, setFormHsn] = useState("3004");
-  const [formGst, setFormGst] = useState<number>(12);
+  const [formGst, setFormGst] = useState<number>(0);
   const [formMfr, setFormMfr] = useState("");
   const [formReorder, setFormReorder] = useState<number>(20);
   const [submittingMed, setSubmittingMed] = useState(false);
@@ -260,7 +260,7 @@ export default function PharmacySettings({ setNotice, onNavigate }: Props) {
     setFormStrength("");
     setFormUnit("Strip");
     setFormHsn("3004");
-    setFormGst(12);
+    setFormGst(0);
     setFormMfr("");
     setFormReorder(20);
     setMedModalOpen(true);
@@ -276,7 +276,7 @@ export default function PharmacySettings({ setNotice, onNavigate }: Props) {
     setFormStrength(m.strength || "");
     setFormUnit(m.unit || "Strip");
     setFormHsn(m.hsn_code || "3004");
-    setFormGst(m.gst_rate || 12);
+    setFormGst(m.gst_rate ?? 0);
     setFormMfr(m.manufacturer || "");
     setFormReorder(m.reorder_level || 20);
     setMedModalOpen(true);
@@ -421,7 +421,7 @@ export default function PharmacySettings({ setNotice, onNavigate }: Props) {
                     <td style={{ padding: "0.5rem", color: "#64748b" }}>{m.category || m.dosage_form || "Tablet"}</td>
                     <td style={{ padding: "0.5rem", color: "#334155" }}>{m.strength || "-"}</td>
                     <td style={{ padding: "0.5rem", textAlign: "center", fontWeight: 600 }}>{m.reorder_level || 20}</td>
-                    <td style={{ padding: "0.5rem", textAlign: "right", color: "#64748b" }}>{m.gst_rate || 12}%</td>
+                    <td style={{ padding: "0.5rem", textAlign: "right", color: "#64748b" }}>{m.gst_rate ?? 0}%</td>
                     <td style={{ padding: "0.5rem", textAlign: "center" }}>
                       <span style={{ padding: "2px 8px", borderRadius: "10px", fontSize: "0.72rem", fontWeight: 700, background: "#dcfce7", color: "#166534" }}>
                         Active
@@ -654,7 +654,7 @@ export default function PharmacySettings({ setNotice, onNavigate }: Props) {
             <div className="resp-grid-2" style={{ gap: "1rem", marginBottom: "1rem" }}>
               <div style={{ gridColumn: "1 / -1" }}>
                 <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#475569", marginBottom: "4px" }}>
-                  Commercial / Brand Name *:
+                  Commercial / Brand Name <span className="required-star">*</span>:
                 </label>
                 <Input
                   value={formName}

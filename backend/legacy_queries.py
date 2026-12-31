@@ -5777,6 +5777,9 @@ def list_inventory_items(db, stock_source=None):
                    m.generic_name AS generic_name,
                    m.id AS master_medicine_id,
                    m.strength AS strength,
+                   -- The GST entered on the goods receipt that brought this batch (blank = 0);
+                   -- stock with no goods receipt takes the medicine master's rate.
+                   COALESCE((SELECT COALESCE(gri.gst_rate, 0) FROM goods_receipt_items gri WHERE gri.medicine_name = pi.medicine_name AND gri.batch_no IS NOT DISTINCT FROM pi.batch_no ORDER BY gri.id DESC LIMIT 1), m.gst_rate, 0) AS gst_rate,
                    COALESCE(NULLIF(m.manufacturer, ''), (SELECT gri.manufacturer FROM goods_receipt_items gri WHERE gri.medicine_name = pi.medicine_name AND gri.batch_no IS NOT DISTINCT FROM pi.batch_no AND gri.manufacturer IS NOT NULL AND gri.manufacturer <> '' ORDER BY gri.id DESC LIMIT 1), '') AS brand_name,
                    COALESCE(NULLIF(pi.total_strips, 0), NULLIF((SELECT COALESCE(SUM(sm.delta_qty), 0) FROM stock_movements sm WHERE sm.pharmacy_inventory_id = pi.id AND sm.movement_type = 'receipt'), 0), pi.qty_available, 0) AS qty_added,
                    COALESCE((SELECT gri.pack_size FROM goods_receipt_items gri WHERE gri.medicine_name = pi.medicine_name AND gri.batch_no IS NOT DISTINCT FROM pi.batch_no ORDER BY gri.id DESC LIMIT 1), '') AS pack_size,
