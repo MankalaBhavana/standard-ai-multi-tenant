@@ -221,6 +221,18 @@ def pharmacy_goods_receipts_verify(grn_id: int, request: Request, db: Session = 
     return {"status": "ok"}
 
 
+@router.put("/goods-receipts/{grn_id}/amounts")
+def pharmacy_goods_receipts_amounts(grn_id: int, request: Request, payload: dict = Body(...), db: Session = Depends(get_db),
+                                     user: dict = Depends(require_permissions("pharmacy.receive"))):
+    """Enter or correct the amounts on a receipt, before or after it has been verified."""
+    try:
+        changes = lq.update_goods_receipt_amounts(db, grn_id, payload.get("items"))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    log_audit_event(db, user, client_ip(request), "update", "goods_receipts", str(grn_id), {"amounts": changes})
+    return {"status": "ok", "changed": len(changes)}
+
+
 @router.get("/prescriptions")
 def pharmacy_prescriptions_list(status: str | None = None, db: Session = Depends(get_db), user: dict = Depends(require_permissions("pharmacy.read")), scope: set | None = Depends(patient_scope)):
     return {"prescriptions": filter_rows(lq.list_pharmacy_incoming_prescriptions(db, status=status), scope)}
@@ -617,6 +629,12 @@ def patient_emar_list(patient_id: str, admission_id: int | None = None, status: 
         "awaiting_pharmacy": lq.list_unissued_medication_orders(db, patient_id, admission_id=admission_id),
         "server_time": lq.current_ist_datetime().replace(tzinfo=None).isoformat(timespec="seconds"),
     }
+
+
+@emar_router.get("/emar/ward-status")
+def emar_ward_status(db: Session = Depends(get_db), user: dict = Depends(require_permissions("patients.read")),
+                     hospital_id: int = Depends(current_hospital_id), scope: set | None = Depends(patient_scope)):
+    return {"patients": filter_rows(lq.list_ward_medication_status(db, hospital_id), scope)}
 
 
 @emar_router.post("/emar/{emar_id}/administer")

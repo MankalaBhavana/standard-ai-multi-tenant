@@ -195,6 +195,24 @@ type GoodsReceipt = {
   items?: GoodsReceiptItem[];
 };
 
+type GoodsReceiptAmounts = {
+  id: number; medicine_name: string; batch_no: string; billed: number;
+  purchase_price: string; discount_pct: string; mrp: string; selling_price: string; gst_rate: string;
+};
+
+const AMOUNT_COLUMNS = [
+  ["purchase_price", "Rate (₹)"], ["discount_pct", "Disc %"], ["mrp", "MRP (₹)"], ["selling_price", "Sale Rate (₹)"], ["gst_rate", "GST %"],
+] as const;
+
+const amountOf = (billed: number, rate: unknown, discount: unknown, gst: unknown) =>
+  billed * Number(rate || 0) * (1 - Number(discount || 0) / 100) * (1 + Number(gst || 0) / 100);
+
+/** A saved receipt's invoice total, and whether any line was saved without a rate. */
+const receiptTotal = (items: any[] = []) => ({
+  total: items.reduce((n, it) => n + amountOf(Math.max(0, Number(it.qty_received || 0) - Number(it.free_qty || 0)), it.purchase_price, it.discount_pct, it.gst_rate), 0),
+  missing: items.some((it) => !Number(it.purchase_price)),
+});
+
 export default function PharmacyPurchasesGrn({ setNotice, onNavigate }: Props) {
   const [activeTab, setActiveTab] = useState<"grn" | "grn_history" | "pr" | "po" | "returns">("grn");
 
@@ -677,6 +695,40 @@ export default function PharmacyPurchasesGrn({ setNotice, onNavigate }: Props) {
       void loadData();
     } catch (err) {
       reportError(setNotice, err as any, "Verification failed");
+    }
+  };
+
+  // Amounts of a saved receipt (forgotten or mistyped rates), editable before and after verification.
+  const [amountsGrn, setAmountsGrn] = useState<GoodsReceipt | null>(null);
+  const [amountLines, setAmountLines] = useState<GoodsReceiptAmounts[]>([]);
+  const [savingAmounts, setSavingAmounts] = useState(false);
+
+  const openAmounts = (grn: GoodsReceipt) => {
+    const text = (v: unknown) => (v === null || v === undefined || Number(v) === 0 ? "" : String(Number(Number(v).toFixed(4))));
+    setAmountLines((grn.items || []).map((it: any) => ({
+      id: it.id, medicine_name: it.medicine_name, batch_no: it.batch_no || "",
+      billed: Math.max(0, Number(it.qty_received || 0) - Number(it.free_qty || 0)),
+      purchase_price: text(it.purchase_price), discount_pct: text(it.discount_pct), mrp: text(it.mrp),
+      selling_price: text(it.selling_price), gst_rate: text(it.gst_rate),
+    })));
+    setAmountsGrn(grn);
+  };
+
+  const saveAmounts = async () => {
+    if (!amountsGrn) return;
+    setSavingAmounts(true);
+    try {
+      await apiFetch(`/api/pharmacy/goods-receipts/${amountsGrn.id}/amounts`, {
+        method: "PUT",
+        body: JSON.stringify({ items: amountLines.map(({ id, purchase_price, discount_pct, mrp, selling_price, gst_rate }) => ({ id, purchase_price, discount_pct, mrp, selling_price, gst_rate })) }),
+      });
+      setNotice({ type: "success", message: `Amounts saved for ${amountsGrn.grn_no}.` });
+      setAmountsGrn(null);
+      void loadData();
+    } catch (err) {
+      reportError(setNotice, err as any, "Could not save the amounts");
+    } finally {
+      setSavingAmounts(false);
     }
   };
 
@@ -1345,6 +1397,7 @@ export default function PharmacyPurchasesGrn({ setNotice, onNavigate }: Props) {
                     <th style={{ padding: "0.6rem 0.75rem" }}>Supplier Invoice</th>
                     <th style={{ padding: "0.6rem 0.75rem" }}>Date</th>
                     <th style={{ padding: "0.6rem 0.75rem" }}>Classification</th>
+                    <th style={{ padding: "0.6rem 0.75rem", textAlign: "right" }}>Amount (₹)</th>
                     <th style={{ padding: "0.6rem 0.75rem" }}>Status</th>
                     <th style={{ padding: "0.6rem 0.75rem", textAlign: "center" }}>Stock Action</th>
                   </tr>
@@ -1359,6 +1412,10 @@ export default function PharmacyPurchasesGrn({ setNotice, onNavigate }: Props) {
                         <td style={{ padding: "0.6rem 0.75rem", fontWeight: 600 }}>{grn.supplier_invoice_no || "-"}</td>
                         <td style={{ padding: "0.6rem 0.75rem", color: "#64748b" }}>{grn.received_date || "-"}</td>
                         <td style={{ padding: "0.6rem 0.75rem", color: "#475569" }}>{grn.stock_source}</td>
+                        <td style={{ padding: "0.6rem 0.75rem", textAlign: "right", whiteSpace: "nowrap" }}>
+                          <strong>{receiptTotal(grn.items).total.toFixed(2)}</strong>
+                          {receiptTotal(grn.items).missing && <div style={{ color: "#b45309", fontSize: "0.72rem", fontWeight: 700 }}>Amount missing</div>}
+                        </td>
                         <td style={{ padding: "0.6rem 0.75rem" }}>
                           <span
                             style={{
@@ -1374,7 +1431,11 @@ export default function PharmacyPurchasesGrn({ setNotice, onNavigate }: Props) {
                             {grn.status}
                           </span>
                         </td>
-                        <td style={{ padding: "0.6rem 0.75rem", textAlign: "center" }}>
+                        <td style={{ padding: "0.6rem 0.75rem", textAlign: "center", whiteSpace: "nowrap" }}>
+                          <Button type="button" variant="secondary" style={{ padding: "3px 10px", fontSize: "0.78rem", marginRight: 8 }}
+                            aria-label={`Edit amounts for ${grn.grn_no}`} onClick={() => openAmounts(grn)}>
+                            Edit amounts
+                          </Button>
                           {!isVerified ? (
                             <Button
                               type="button"
@@ -1788,6 +1849,52 @@ export default function PharmacyPurchasesGrn({ setNotice, onNavigate }: Props) {
             </Button>
           </div>
         </div>
+      )}
+
+      {amountsGrn && (
+        <Modal open onClose={() => setAmountsGrn(null)} title={`Edit amounts – ${amountsGrn.grn_no}`}>
+          <div style={{ minWidth: 0, width: "100%" }}>
+            {amountsGrn.status === "verified" && (
+              <p className="muted" style={{ marginTop: 0, fontSize: "0.82rem" }}>
+                This stock is already added. Saving also updates the price of these batches and the supplier's balance; bills already raised do not change.
+              </p>
+            )}
+            <div style={{ overflowX: "auto" }}>
+              <table style={{ width: "100%", minWidth: 620, borderCollapse: "collapse", fontSize: "0.8rem" }}>
+                <thead>
+                  <tr style={{ textAlign: "left", color: "#64748b" }}>
+                    <th style={{ padding: 4 }}>Medicine / batch</th>
+                    <th style={{ padding: 4 }}>Qty</th>
+                    {AMOUNT_COLUMNS.map(([key, label]) => <th key={key} style={{ padding: 4 }}>{label}</th>)}
+                    <th style={{ padding: 4, textAlign: "right" }}>Amount (₹)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {amountLines.map((line, idx) => (
+                    <tr key={line.id} style={{ borderTop: "1px solid #e2e8f0" }}>
+                      <td style={{ padding: 4 }}><strong>{line.medicine_name}</strong><div className="muted">{line.batch_no}</div></td>
+                      <td style={{ padding: 4 }}>{line.billed}</td>
+                      {AMOUNT_COLUMNS.map(([key, label]) => (
+                        <td key={key} style={{ padding: 4 }}>
+                          <input className="ui-input" inputMode="decimal" style={{ width: 80, padding: "4px 6px" }} aria-label={`${label} for ${line.medicine_name}`}
+                            value={line[key]} placeholder="0"
+                            onChange={(e) => setAmountLines((prev) => prev.map((l, i) => (i === idx ? { ...l, [key]: filterDecimal(e.target.value) } : l)))} />
+                        </td>
+                      ))}
+                      <td style={{ padding: 4, textAlign: "right", fontWeight: 700 }}>{amountOf(line.billed, line.purchase_price, line.discount_pct, line.gst_rate).toFixed(2)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 12 }}>
+              <Button type="button" variant="secondary" onClick={() => setAmountsGrn(null)}>Cancel</Button>
+              <Button type="button" className="primary" disabled={savingAmounts} onClick={() => void saveAmounts()}>
+                {savingAmounts ? "Saving..." : "Save amounts"}
+              </Button>
+            </div>
+          </div>
+        </Modal>
       )}
 
       {/* New PR Modal */}

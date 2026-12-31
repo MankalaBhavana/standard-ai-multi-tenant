@@ -10,6 +10,7 @@ import ExportShareModal from "./components/ExportShareModal";
 import Toast from "./components/ui/Toast";
 import { useIdleLogout } from "./lib/useIdleLogout";
 import { useIpRequests } from "./lib/useIpRequests";
+import NotificationBell from "./components/NotificationBell";
 import type { IpRequest } from "./lib/useIpRequests";
 import SessionTimeoutWarning from "./components/SessionTimeoutWarning";
 import ConfirmDialog from "./components/ui/ConfirmDialog";
@@ -736,6 +737,19 @@ function App() {
     canAdmit ? `${user.username}:${user.hospital_id}` : null,
     announceIpRequests,
   );
+
+  // The bell only reports what this login can open.
+  const inMenu = (id: string) => sidebarNavItems.some((item) => item.id === id);
+  const bellAccess = {
+    showStock: inMenu("pharmacy-inventory"),
+    showNursing: inMenu("nurse-station") && hasPermission("patients.write"),
+    showOrders: inMenu("pharmacy-ip-dispense"),
+    showEmergency: inMenu("emergency-worklist"),
+    showIp: canAdmit,
+  };
+  const announceEmergency = useCallback((name: string, uhid: string) => {
+    setNotice({ type: "warning", message: `Emergency patient arrived: ${name} (${uhid}). See the Emergency Worklist.` });
+  }, []);
 
   const getDefaultPage = (currentUser: User | null) => {
     const currentPermissions = resolvePermissions(currentUser);
@@ -1530,6 +1544,15 @@ function App() {
           </button>
           <span className="mobile-top-bar-title">HospAI</span>
         </div>
+        {user && Object.values(bellAccess).some(Boolean) && (
+          <NotificationBell
+            key={`${user.username}:${user.hospital_id}`}
+            {...bellAccess} storageKey={`notify-removed:${user.username}:${user.hospital_id}`}
+            ipRequests={ipRequests}
+            onOpen={(target) => navigateToPage(target)}
+            onNewEmergency={announceEmergency}
+          />
+        )}
         <Container size="full">
         {!["dashboard", "analytics", "patients", "doctors-history", "diag-overview", "doctor-prescription", "op-queue-management", "add", "pre-booking", "ip-admission", "patient-journey", "discharge-summary", "patient-reach-ai", "bed-management", "inpatient-patients", "employees"].includes(page) && !page.startsWith("pharmacy-") && !isBillingRoute && !page.startsWith("reach-") && (
           <header className="topbar module-unified-topbar">

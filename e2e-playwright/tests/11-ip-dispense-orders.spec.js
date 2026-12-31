@@ -13,6 +13,9 @@ test('a doctor clinicals medicine reaches IP Dispense without a reload', async (
   const allot = await api.post('/api/bed/allot', { data: { patient_id: patient.uhid, ward: bed.ward, room_no: bed.room_no,
     bed_no: bed.bed_no, amount_per_day: 100, total_days: 1, total_amount: 100 } });
   expect(allot.status(), 'bed allotment').toBe(200);
+  const stay = (await (await api.get('/api/bed/occupancy')).json()).occupied.find((o) => o.patient_id === patient.uhid);
+  const vitals = await api.post(`/api/patients/${patient.uhid}/vitals`, { data: { bp: '118/76', pulse: 81, spo2: 98, admission_id: stay.admission_id } });
+  expect(vitals.status(), 'vitals').toBe(200);
   // two batches, so that an order for 10 has to take 4 from the earlier one and 6 from the later one
   const medicine = `Cartmed ${String(Date.now()).slice(-6)}`;
   for (const [batch_no, qty, expiry_date] of [['EARLY', 4, '2028-01-31'], ['LATE', 100, '2029-01-31']]) {
@@ -84,8 +87,15 @@ test('a doctor clinicals medicine reaches IP Dispense without a reload', async (
   expect(Object.fromEntries(stock.map((b) => [b.batch_no, b.qty_available]))).toMatchObject({ LATE: 94 });
   expect(stock.reduce((n, b) => n + b.qty_available, 0)).toBe(94);
   await check.dispose();
-  // the nurse can then give a dose; a later one asks for a reason, in a dialog that is on screen
+  // the doses now due are announced, with the patient's latest vitals
   await d.goto('/nurse-station');
+  await d.getByRole('button', { name: /^Notifications \(/ }).click();
+  const notices = d.getByRole('group', { name: 'Notifications' });
+  await expect(notices.getByRole('button', { name: /^Medicines to give/ })).toBeVisible();
+  await expect(notices).toContainText(new RegExp(`${patient.name}.*${medicine}.*(overdue since|due now|next at).*BP 118/76, Pulse 81`));
+  await d.screenshot({ path: 'output/nurse-notifications.png' });
+  await d.keyboard.press('Escape');
+  // the nurse can then give a dose; a later one asks for a reason, in a dialog that is on screen
   await d.locator('main').getByText(patient.name).filter({ visible: true }).first().click();
   const give = d.getByRole('button', { name: 'Administer', exact: true });
   await expect(give.first()).toBeVisible();

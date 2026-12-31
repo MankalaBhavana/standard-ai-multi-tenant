@@ -6156,6 +6156,76 @@ def list_goods_receipts(db):
 
 
 
+GRN_AMOUNT_FIELDS = {"purchase_price": None, "mrp": None, "selling_price": None, "discount_pct": 100.0, "gst_rate": 100.0}
+
+
+def update_goods_receipt_amounts(db, grn_id, lines):
+    """Change only the money on receipt lines (never quantities). For a verified receipt the
+    batch it stocked is re-priced too; bills already raised are left as they were. The supplier
+    ledger is worked out from these lines, so it follows by itself."""
+    if not lines:
+        raise ValueError("No amounts to update.")
+    changes = []
+    with get_connection(db) as conn:
+        cursor = conn.cursor()
+        cursor.execute("SELECT * FROM goods_receipts WHERE id = ?", (grn_id,))
+        grn = cursor.fetchone()
+        if not grn:
+            raise ValueError("GRN not found.")
+        for line in lines:
+            cursor.execute("SELECT * FROM goods_receipt_items WHERE id = ? AND grn_id = ?", (line.get("id"), grn_id))
+            item = cursor.fetchone()
+            if not item:
+                raise ValueError("That line does not belong to this GRN.")
+            new = {}
+            for field, ceiling in GRN_AMOUNT_FIELDS.items():
+                if field not in line:
+                    continue
+                raw = line[field]
+                if raw in (None, ""):
+                    new[field] = None if field == "selling_price" else 0.0
+                    continue
+                try:
+                    value = float(raw)
+                except (TypeError, ValueError):
+                    raise ValueError(f"{item['medicine_name']}: amounts must be numbers.")
+                if not (0 <= value < float("inf")) or (ceiling is not None and value > ceiling):
+                    raise ValueError(f"{item['medicine_name']}: {field.replace('_', ' ')} is out of range.")
+                new[field] = value
+            # REAL columns: compare at the precision they keep, so an untouched value is not a change.
+            new = {f: v for f, v in new.items()
+                   if (v is None) != (item[f] is None) or (v is not None and abs(v - float(item[f])) > 0.00005)}
+            if not new:
+                continue
+            cursor.execute(
+                f"UPDATE goods_receipt_items SET {', '.join(f'{f} = ?' for f in new)} WHERE id = ?",
+                (*new.values(), item["id"]),
+            )
+            changes.append({"line": item["id"], "medicine": item["medicine_name"],
+                            "from": {f: item[f] for f in new}, "to": new})
+            if grn["status"] != "verified":
+                continue
+            merged = {**dict(item), **new}
+            purchase_price = float(merged["purchase_price"] or 0)
+            mrp = float(merged["mrp"] or 0)
+            selling_price = float(merged["selling_price"] or 0)
+            unit_price = selling_price if selling_price > 0 else (mrp if mrp > 0 else purchase_price)
+            if str(item["unit_type"] or "").strip().lower() == "strip":  # stocked as tablets
+                per_strip = (_parse_pack_units(item["pack_size"], default=10) if item["pack_size"] else 0) or 10
+                unit_price, purchase_price, mrp = (round(v / per_strip, 4) for v in (unit_price, purchase_price, mrp))
+            cursor.execute(
+                """
+                UPDATE pharmacy_inventory SET unit_price = ?, purchase_price = ?, mrp = ?
+                WHERE medicine_name = ? AND batch_no IS NOT DISTINCT FROM ? AND expiry_date IS NOT DISTINCT FROM ?
+                  AND stock_source = ?
+                """,
+                (unit_price, purchase_price, mrp, item["medicine_name"], item["batch_no"], item["expiry_date"],
+                 item["stock_source"] or grn["stock_source"]),
+            )
+        conn.commit()
+    return changes
+
+
 def verify_goods_receipt(db, grn_id, actor=None):
     """The one place pharmacy stock actually increases. Accepted quantities
     add to qty_available, damaged quantities add to qty_damaged -- never
@@ -8598,6 +8668,65 @@ def list_unissued_medication_orders(db, patient_id, admission_id=None):
         cursor.execute(query + " ORDER BY wi.created_at ASC, wii.id ASC", tuple(params))
         return [dict(r) for r in cursor.fetchall()]
 
+
+
+def list_ward_medication_status(db, hospital_id):
+    """Per inpatient in a bed: doses overdue or due in the next 24 hours, doses not given in the
+    last 24 hours, orders pharmacy has not issued, and the latest vitals."""
+    now = _emar_now()
+    with get_connection(db) as conn:
+        cursor = conn.cursor()
+        cursor.execute(
+            """
+            SELECT b.patient_id, b.admission_id, b.ward, b.bed_no, TRIM(p.name || ' ' || COALESCE(p.last_name, '')) AS patient_name
+            FROM bed_allocations b
+            JOIN patients p ON p.patient_id = b.patient_id
+            JOIN admissions a ON a.id = b.admission_id
+            WHERE b.status = 'active' AND a.hospital_id = ?
+            ORDER BY b.ward, b.bed_no
+            """,
+            (hospital_id,),
+        )
+        patients = [dict(r) for r in cursor.fetchall()]
+        for patient in patients:
+            admission = (patient["admission_id"],)
+            cursor.execute(
+                """
+                SELECT e.id, e.medicine_name, e.dose, e.status, e.scheduled_time, e.notes
+                FROM emar_records e
+                LEFT JOIN ward_indent_items wii ON wii.id = e.indent_item_id
+                WHERE e.admission_id = ?
+                  AND ((e.status = 'pending' AND e.scheduled_time <= ? AND NOT COALESCE(wii.is_prn, FALSE))
+                    OR (e.status IN ('held', 'refused', 'missed') AND COALESCE(e.administered_at, e.scheduled_time) >= ?))
+                ORDER BY e.scheduled_time, e.id
+                """,
+                (patient["admission_id"], now + timedelta(hours=24), now - timedelta(hours=24)),
+            )
+            doses = [dict(r) for r in cursor.fetchall()]
+            patient["due"] = [
+                {**d, "overdue": d["scheduled_time"] < now - EMAR_EARLY_WINDOW, "upcoming": d["scheduled_time"] > now + EMAR_EARLY_WINDOW}
+                for d in doses if d["status"] == "pending"
+            ]
+            patient["not_given"] = [d for d in doses if d["status"] != "pending"]
+            cursor.execute(
+                """
+                SELECT wii.medicine_name FROM ward_indent_items wii
+                JOIN ward_indents wi ON wi.id = wii.indent_id
+                WHERE wi.admission_id = ?
+                  AND COALESCE(wii.status, 'pending') NOT IN ('cancelled', 'dispensed')
+                  AND COALESCE(wii.quantity_dispensed, 0) < wii.quantity_ordered
+                ORDER BY wii.id
+                """,
+                admission,
+            )
+            patient["awaiting_pharmacy"] = [r["medicine_name"] for r in cursor.fetchall()]
+            cursor.execute(
+                "SELECT bp, pulse, temperature, spo2, recorded_at FROM patient_vitals WHERE admission_id = ? ORDER BY recorded_at DESC, id DESC LIMIT 1",
+                admission,
+            )
+            vitals = cursor.fetchone()
+            patient["vitals"] = dict(vitals) if vitals else None
+        return patients
 
 
 def record_emar_status(db, emar_id, status, username, notes=None):

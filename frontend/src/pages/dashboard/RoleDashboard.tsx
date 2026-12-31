@@ -8,6 +8,7 @@ import PdfExportDropdown from "../../components/PdfExportDropdown";
 import { apiFetch, reportError } from "../../lib/api";
 import { generatePDFBlob, printPDF } from "../../lib/exportService";
 import type { StandardPdfPayload } from "../../lib/exportService";
+import { NotificationSlot } from "../../components/notificationSlot";
 import type { Notice, User } from "../../types";
 
 /**
@@ -363,6 +364,7 @@ export default function RoleDashboard({ user, onNavigate, onLogout, setNotice, d
               </button>
             )}
           />
+          <NotificationSlot />
           <div className="hosp-dashboard-profile-wrap" ref={profileRef}>
             <button type="button" className="hosp-dashboard-user" onClick={() => setProfileOpen((open) => !open)} aria-expanded={profileOpen} aria-haspopup="menu">
               <span className="hosp-dashboard-avatar">{(user?.full_name || user?.username || "U").slice(0, 2).toUpperCase()}</span>

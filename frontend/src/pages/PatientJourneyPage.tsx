@@ -1,3 +1,4 @@
+import { mergePharmacyRows } from "../lib/pharmacyHistory";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Dispatch, SetStateAction } from "react";
 import { apiFetch, reportError } from "../lib/api";
@@ -119,33 +120,6 @@ type JourneyStay = {
 type JourneyBill = {
   live: boolean; as_of?: string | null; since?: string | null; days_stayed: number; hours_stayed?: number | null; rate_per_day: number;
   bed_total: number; pharmacy_count: number; pharmacy_total: number; diag_count: number; diag_total: number; grand_total: number | null;
-};
-
-/** Pharmacy history: after the last row of each date, add a "Total for <date>" row that sums Qty and the money columns.
- *  A day with a single sale gets none: it would only repeat that row and read as a second purchase. */
-const withDateTotals = (columns: string[], rows: (string | number)[][]): { row: (string | number)[]; total: boolean }[] => {
-  const sumCols = columns.map((c) => /^(qty|amount|gst|total)/i.test(c));
-  const out: { row: (string | number)[]; total: boolean }[] = [];
-  let acc: number[] = columns.map(() => 0);
-  let count = 0;
-  const flush = (day: string) => {
-    if (!count) return;
-    if (count > 1) out.push({
-      total: true,
-      row: columns.map((_, ci) => (ci === 0 ? `Total ${day}` : sumCols[ci] ? Math.round(acc[ci] * 100) / 100 : "")),
-    });
-    acc = columns.map(() => 0);
-    count = 0;
-  };
-  rows.forEach((row, i) => {
-    const day = String(row[0] || "").slice(0, 10);
-    out.push({ row, total: false });
-    row.forEach((v, ci) => { if (sumCols[ci] && typeof v === "number") acc[ci] += v; });
-    count += 1;
-    const nextDay = i + 1 < rows.length ? String(rows[i + 1][0] || "").slice(0, 10) : null;
-    if (nextDay !== day) flush(day);
-  });
-  return out;
 };
 
 type ModuleHistory = { title: string; sections: { title: string; columns: string[]; rows: (string | number)[][]; note?: string | null }[] };
@@ -1369,7 +1343,7 @@ export default function PatientJourneyPage({ setNotice, onNavigate, selectedPati
         {historyLoading && <p style={{ color: "#64748b", fontSize: 13 }}>Loading history…</p>}
         {historyData && historyData.sections.map((sec) => (
           <div key={sec.title} style={{ marginBottom: 16 }}>
-            <div style={{ fontSize: 12, fontWeight: 800, color: "#334155", textTransform: "uppercase", margin: "0 0 6px" }}>{sec.title} ({sec.rows.length})</div>
+            <div style={{ fontSize: 12, fontWeight: 800, color: "#334155", textTransform: "uppercase", margin: "0 0 6px" }}>{sec.title} ({sec.title === "Pharmacy sales" ? mergePharmacyRows(sec.columns, sec.rows).length : sec.rows.length})</div>
             {sec.rows.length === 0 ? (
               <p style={{ color: "#94a3b8", fontSize: 13, margin: 0 }}>No records for this patient.</p>
             ) : (
@@ -1383,12 +1357,12 @@ export default function PatientJourneyPage({ setNotice, onNavigate, selectedPati
                     </tr>
                   </thead>
                   <tbody>
-                    {(sec.title === "Pharmacy sales" ? withDateTotals(sec.columns, sec.rows) : sec.rows.map((r) => ({ row: r, total: false }))).map(({ row, total }, ri) => (
-                      <tr key={ri} style={total ? { borderTop: "1px solid #cbd5e1", background: "#f8fafc" } : { borderTop: "1px solid #f1f5f9" }}>
+                    {(sec.title === "Pharmacy sales" ? mergePharmacyRows(sec.columns, sec.rows) : sec.rows).map((row, ri) => (
+                      <tr key={ri} style={{ borderTop: "1px solid #f1f5f9" }}>
                         {row.map((cell, ci) => {
                           const money = HISTORY_MONEY.test(sec.columns[ci] || "") && typeof cell === "number";
                           return (
-                            <td key={ci} style={{ padding: "6px 10px", textAlign: HISTORY_MONEY.test(sec.columns[ci] || "") ? "right" : "left", fontWeight: money || total ? 700 : 400, color: total ? "#0f172a" : undefined }}>
+                            <td key={ci} style={{ padding: "6px 10px", textAlign: HISTORY_MONEY.test(sec.columns[ci] || "") ? "right" : "left", fontWeight: money ? 700 : 400 }}>
                               {money ? formatCurrency(cell as number) : (cell === "" ? "—" : cell)}
                             </td>
                           );

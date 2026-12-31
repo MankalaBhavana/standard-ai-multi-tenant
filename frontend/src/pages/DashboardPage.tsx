@@ -19,6 +19,7 @@ import QuickActions from "../components/QuickActions";
 import { brandSystemLabel } from "../lib/branding";
 import SnapshotIcon, { paymentIconFor } from "../components/SnapshotIcons";
 import type { SnapshotIconName } from "../components/SnapshotIcons";
+import { NotificationSlot } from "../components/notificationSlot";
 import RoleDashboard, { isExecutiveDashboardUser } from "./dashboard/RoleDashboard";
 
 const SNAPSHOT_TONES: Partial<Record<SnapshotIconName, "amber" | "green" | "blue" | "teal">> = {
@@ -927,6 +928,7 @@ function ExecutiveDashboard({
               </button>
             )}
           />
+          <NotificationSlot />
           <div className="hosp-dashboard-profile-wrap" ref={dashboardProfileRef}>
             <button type="button" className="hosp-dashboard-user" onClick={() => setProfileOpen((open) => !open)} aria-expanded={profileOpen} aria-haspopup="menu">
               <span className="hosp-dashboard-avatar">{(user?.full_name || user?.username || "U").slice(0, 2).toUpperCase()}</span>

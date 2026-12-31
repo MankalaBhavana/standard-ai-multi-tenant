@@ -2,6 +2,9 @@
 
 Hospital management software for outpatient, emergency, inpatient, diagnostics, pharmacy and billing work, with patient engagement and multi-hospital administration.
 
+- Notification bell on every screen (on the dashboard it sits in the header beside your profile), which blinks while an emergency patient is active: emergency patients, patients waiting for admission, for nursing staff the medicines to give to admitted patients (overdue, due now or coming in the next 24 hours), doses held, refused or missed, orders still waiting for pharmacy and each patient's latest vitals, doctors' medicines still to be issued, and out-of-stock, low-stock, expired and soon-to-expire medicines; each login sees only what it has access to, and the list refreshes by itself
+- Notifications can be removed one at a time or a group at a time, and brought back; a removed one returns if its situation changes, or after a day if still unresolved (removal applies to that login on that device)
+
 ## Navigation
 - The side menu shows all of a user's modules on every screen, including the pharmacy screens
 - On desktop screens the side menu can be collapsed to a narrow icon-only bar to give pages more room, and expanded again; the choice is remembered on that device
@@ -50,6 +53,7 @@ Hospital management software for outpatient, emergency, inpatient, diagnostics, 
 - Certificates
 - Follow-up and re-visit booking
 - Patient 360°: one timeline of a patient's visits, vitals, prescriptions, tests, medicines and bills
+- Pharmacy history, in Patient 360° and the Patient Portal, shows each purchase once: the same medicine issued more than once on a day at the same price is one line with the combined quantity
 - The Patient 360° printed bill shows each charge and the payment against it together in one table
 - Doctors History: the patients seen by each doctor
 
@@ -64,6 +68,7 @@ Hospital management software for outpatient, emergency, inpatient, diagnostics, 
 - Inpatient list with admitted and discharged patients
 - Doctor Clinicals: daily progress notes, medicine orders and transfer to another doctor; the history for the stay lists both the notes and the medicines ordered
 - Nursing Station: vitals, care logs, nurse assignments and medication administration record
+- Example text shown inside empty fields is faded, so it is not mistaken for an entered value
 - Medication administration history: every dose given, held, refused, missed, discontinued or returned, with time, person and reason, is shown in Nursing Station and Doctor Clinicals; it also appears in Patient 360° (doses given, held, refused and missed) and in the Discharge Summary and its printout
 - Discharge Summary: AI-assisted draft from the patient's records, review, approval, finalisation and version history
 
@@ -83,6 +88,7 @@ Hospital management software for outpatient, emergency, inpatient, diagnostics, 
 - Overview of sales, cost, profit, returns and notifications
 - OP and IP dispensing, including ward indents
 - Medicines a doctor writes for an admitted patient (in Doctor Clinicals or Doctor Prescription) appear on that patient's IP Dispense screen without refreshing; one click adds the pending quantity to the dispense cart, using the earliest-expiry stock first, and dispensing it marks the order as issued
+- Goods receipt amounts (rate, discount, MRP, sale rate, GST) can be entered or corrected afterwards, also after the stock has been added; receipts saved without a rate are marked "Amount missing"
 - On OP sales, GST follows the rate entered when the stock was received (none entered means no GST), and a different GST percentage can be typed on the bill when needed
 - Stock overview showing each medicine's dosage, which can be entered or changed there
 - Stock by batch and expiry, stock ledger, physical count and adjustments

@@ -1,3 +1,4 @@
+import { mergePharmacyRows } from "../lib/pharmacyHistory";
 import { useCallback, useEffect, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import { PatientApiError, patientFetch } from "../lib/patientPortalApi";
@@ -846,24 +847,7 @@ function RecordsView({ kind, onExpired }: { kind: string; onExpired: () => void 
   if (error) return <p className="pp-error" role="alert">{error}</p>;
   if (!data) return <p className="muted">Loading…</p>;
   const isMoney = (c: string) => /^(amount|gst|total)/i.test(c);
-  // Pharmacy purchases: a "Total <date>" row after the last purchase of each day with two or more (Qty, Amount, GST and Total summed).
-  const shown: { row: (string | number)[]; total: boolean }[] = [];
-  if (kind === "pharmacy") {
-    let acc = data.columns.map(() => 0);
-    let count = 0;
-    data.rows.forEach((row, i) => {
-      const day = String(row[0] || "").slice(0, 10);
-      shown.push({ row, total: false });
-      count += 1;
-      row.forEach((v, ci) => { if ((isMoney(data.columns[ci]) || /^qty/i.test(data.columns[ci])) && typeof v === "number") acc[ci] += v; });
-      const next = i + 1 < data.rows.length ? String(data.rows[i + 1][0] || "").slice(0, 10) : null;
-      if (next !== day) {
-        if (count > 1) shown.push({ total: true, row: data.columns.map((c, ci) => (ci === 0 ? `Total ${day}` : isMoney(c) || /^qty/i.test(c) ? Math.round(acc[ci] * 100) / 100 : "")) });
-        acc = data.columns.map(() => 0);
-        count = 0;
-      }
-    });
-  } else data.rows.forEach((row) => shown.push({ row, total: false }));
+  const shown = kind === "pharmacy" ? mergePharmacyRows(data.columns, data.rows) : data.rows;
   return (
     <section className="pp-panel">
       <h1>{data.title}</h1>
@@ -872,7 +856,7 @@ function RecordsView({ kind, onExpired }: { kind: string; onExpired: () => void 
         <div style={{ overflowX: "auto" }}>
           <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 14 }}>
             <thead><tr>{data.columns.map((c) => <th key={c} style={{ textAlign: isMoney(c) ? "right" : "left", padding: "8px 10px", borderBottom: "2px solid #e2e8f0", whiteSpace: "nowrap" }}>{c}</th>)}</tr></thead>
-            <tbody>{shown.map(({ row: r, total }, i) => <tr key={i} style={total ? { background: "#f1f5f9" } : undefined}>{r.map((v, j) => <td key={j} style={{ padding: "8px 10px", borderBottom: "1px solid #f1f5f9", textAlign: isMoney(data.columns[j]) ? "right" : "left", fontWeight: total || /^total/i.test(data.columns[j]) ? 700 : 400 }}>{v === "" ? "—" : /^(amount|gst|total)/i.test(data.columns[j]) && typeof v === "number" ? rupees(v) : v}</td>)}</tr>)}</tbody>
+            <tbody>{shown.map((r, i) => <tr key={i}>{r.map((v, j) => <td key={j} style={{ padding: "8px 10px", borderBottom: "1px solid #f1f5f9", textAlign: isMoney(data.columns[j]) ? "right" : "left", fontWeight: /^total/i.test(data.columns[j]) ? 700 : 400 }}>{v === "" ? "—" : /^(amount|gst|total)/i.test(data.columns[j]) && typeof v === "number" ? rupees(v) : v}</td>)}</tr>)}</tbody>
           </table>
         </div>
       )}

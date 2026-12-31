@@ -19484,3 +19484,68 @@ label:has(> .required-star):not(:has(input, select, textarea)) { display: block;
 .ip-adm-field > label.ip-adm-label, .ip-adm-label-row { min-height: 22px; line-height: 22px; margin-bottom: 0 !important; }
 .ip-adm-label-row label.ip-adm-label { margin-bottom: 0 !important; line-height: 22px; }
 .ip-adm-label-row button { min-height: 0 !important; height: 22px; }
+
+/* Notification bell */
+.notify-bar { position: sticky; top: 8px; z-index: 100; display: flex; justify-content: flex-end; margin: 0 0 8px; pointer-events: none; }
+.notify-bar > * { pointer-events: auto; }
+.notify-bell { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; min-height: 0; padding: 0; border-radius: 999px; border: 1px solid #cbd5e1; background: #ffffff; color: #1B3B5A; cursor: pointer; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.12); }
+.notify-bell.has-items { border-color: #fca5a5; color: #BA1A1A; }
+.notify-count { position: absolute; top: -4px; right: -4px; min-width: 18px; padding: 1px 5px; border-radius: 999px; background: #BA1A1A; color: #ffffff; font-size: 0.66rem; font-weight: 800; line-height: 1.4; }
+.notify-panel { position: absolute; top: 46px; right: 0; width: min(380px, calc(100vw - 32px)); max-height: 70vh; overflow-y: auto; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 12px; box-shadow: 0 14px 32px rgba(15, 23, 42, 0.2); padding: 8px; }
+.notify-panel section + section { border-top: 1px solid #e2e8f0; margin-top: 4px; padding-top: 4px; }
+.notify-panel .notify-title { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; min-height: 0; padding: 6px 8px; border: 0; border-radius: 8px; background: transparent; font-weight: 800; font-size: 0.84rem; cursor: pointer; }
+.notify-panel .notify-title:hover { background: #f1f5f9; }
+.notify-panel .notify-title.red { color: #BA1A1A; }
+.notify-panel .notify-title.amber { color: #b45309; }
+.notify-panel ul { list-style: none; margin: 0; padding: 0 8px 4px; font-size: 0.8rem; color: #334155; }
+.notify-panel li { padding: 2px 0; overflow-wrap: anywhere; }
+.notify-more, .notify-empty { color: #64748b; }
+.notify-empty { margin: 0; padding: 8px; font-size: 0.82rem; }
+@media print { .notify-bar, .notify-slot { display: none !important; } }
+
+/* Bell inside the dashboard header, beside the profile */
+.notify-slot, .notify-inline { display: inline-flex; flex: none; }
+.notify-inline { position: relative; }
+.notify-bell.urgent { animation: notify-blink 1s ease-in-out infinite; }
+@keyframes notify-blink {
+  0%, 100% { background: #dc2626; border-color: #dc2626; color: #ffffff; box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.55); }
+  50% { background: #ffffff; border-color: #dc2626; color: #dc2626; box-shadow: 0 0 0 8px rgba(220, 38, 38, 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .notify-bell.urgent { animation: none; background: #dc2626; border-color: #dc2626; color: #ffffff; }
+}
+@media (max-width: 768px) {
+  .notify-inline .notify-panel { position: fixed; top: 70px; left: 10px; right: 10px; width: auto; }
+}
+
+/* Two-row overview header: the bell shares the profile's row, in the top right corner. */
+@media (min-width: 761px) {
+  .hosp-dashboard > .hosp-dashboard-top--compact > .hosp-dashboard-top-actions > .notify-slot { grid-area: 1 / 2 / 3 / -1; justify-self: end; align-self: center; margin: 0; }
+  .hosp-dashboard > .hosp-dashboard-top--compact > .hosp-dashboard-top-actions > .notify-slot:not(:empty) + .hosp-dashboard-profile-wrap { margin-right: 52px !important; }
+}
+
+/* Example text in empty fields is faded in every module, so it is not mistaken for an entered value. */
+input::placeholder, textarea::placeholder { opacity: 0.5 !important; }
+
+/* Removing notifications. The panel closes on outside clicks, so these stay inside it. */
+.notify-head { display: flex; align-items: center; gap: 4px; }
+.notify-head .notify-title { flex: 1; min-width: 0; }
+.notify-panel li:not(.notify-more) { display: flex; align-items: flex-start; gap: 6px; }
+.notify-panel li > span { flex: 1; min-width: 0; }
+.notify-panel .notify-clear, .notify-panel .notify-remove, .notify-panel .notify-restore { flex: none; min-height: 0; border: 0; border-radius: 6px; background: transparent; color: #64748b; box-shadow: none; cursor: pointer; }
+.notify-panel .notify-clear { padding: 4px 6px; font-size: 0.74rem; font-weight: 700; }
+.notify-panel .notify-remove { padding: 2px 7px; font-size: 0.78rem; line-height: 1.2; }
+.notify-panel .notify-restore { width: 100%; margin-top: 4px; padding: 6px; font-size: 0.78rem; font-weight: 700; }
+.notify-panel .notify-clear:hover, .notify-panel .notify-remove:hover, .notify-panel .notify-restore:hover { background: #f1f5f9; color: #BA1A1A; }
+
+/* Compact date calendar (dashboards and pharmacy overview). */
+.hosp-dashboard-calendar-popover { width: min(280px, calc(100vw - 24px)); padding: 0.6rem; border-radius: 14px; }
+.hosp-dashboard-calendar-popover .hosp-dashboard-calendar-selected { min-height: 0; margin-bottom: 0.45rem; padding: 0.3rem 0.5rem; border-radius: 10px; font-size: 0.86rem; }
+.hosp-dashboard-calendar-popover .hosp-dashboard-calendar-selected span { width: 26px; height: 26px; font-size: 0.75rem; box-shadow: none; }
+.hosp-dashboard-calendar-popover .hosp-dashboard-calendar-selects { gap: 0.4rem; margin-bottom: 0.3rem; }
+.hosp-dashboard-calendar-popover .hosp-dashboard-calendar-selects select { min-height: 0 !important; height: 32px !important; padding: 0 0.45rem !important; line-height: normal; border-radius: 8px; font-size: 0.8rem; }
+.hosp-dashboard-calendar-popover .hosp-dashboard-calendar-grid { gap: 2px; }
+.hosp-dashboard-calendar-popover .hosp-dashboard-calendar-grid .calendar-weekday { padding: 0.2rem 0; font-size: 0.62rem; }
+.hosp-dashboard-calendar-popover .hosp-dashboard-calendar-grid button { width: 30px; height: 30px; min-height: 0 !important; aspect-ratio: auto; justify-self: center; padding: 0; font-size: 0.76rem; box-shadow: none; }
+.hosp-dashboard-calendar-popover .hosp-dashboard-calendar-actions { margin-top: 0.35rem; }
+.hosp-dashboard-calendar-popover .hosp-dashboard-calendar-actions button { min-height: 0; padding: 0.3rem 0.55rem; border-radius: 8px; font-size: 0.8rem; }
